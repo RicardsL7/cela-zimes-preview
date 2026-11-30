@@ -1,0 +1,962 @@
+# Ceļa Zīmes — statuss
+
+## v131 — iestatījumu panelis (2026-11-03)
+
+**Kas mainīts** (tikai struktūra, izskats un piekļuve; funkcionalitāte un saglabātās vērtības `cz.*` tās pašas):
+- Panelis „Iestatījumi” ir bottom sheet ar vilkšanas rokturi; aizveras ar „Gatavs”, Esc vai velkot uz leju (> 90 px).
+- Grupas pēc svarīguma: **Braukšana** (brīdinājumi, ātruma brīdinājums, zīmju saraksts — paslēpts brīdinājumu režīmā kā līdz šim) → **Sastrēgumi** (rādīt; „Dalīties ar ātrumu anonīmi” ar īsu rindu + „Vairāk” ar pilno tekstu; „Šobrīd palīdz”) → **Izskats** (kartes stils un marķieru animācija — segmentu pogas, bultas krāsas 42 px ar ķeksīti) → **Konts un privātums** (Konts un dati, Lietošanas noteikumi, Privātuma politika — pilna platuma rindas ar ›) → **Par lietotni** (Datu avoti atverami) → **Izstrādātājam** (`#devBox`, nemainīts, pašā apakšā).
+- Rindas ≥ 56 px, visa rinda ir pieskāriena laukums; slēdži 52 × 32; segmentu pogas ≥ 44 px, aktīvā — akcenta fons ar baltu tekstu (tumšajā tēmā tumšāks zils, kontrasts 4,8:1).
+- Ikonas — inline SVG ar `currentColor`.
+- **Piekļuve ar 1 pieskārienu:** `#settingsBtn` pārcelts no ⋯ izvēlnes uz meklēšanas joslu (zobrata/slīdņu ikona labajā malā). Labās puses FAB pogu skaits nemainās; ⋯ izvēlnē paliek „Zīmes” (`#toggleSigns`) ar sarkano punktu, kā līdz šim.
+- Versijas: `style-gl.css?v=131`, `app-gl.js?v=131` abos index failos.
+
+**Pārbaude:** `node tests/run.js` — 131/131. Iestatījumu panelis pārbaudīts 320, 375 un 430 px platumā, gaišajā un tumšajā tēmā, ar un bez izstrādātāja bloka: nekas neiziet ārpus ekrāna, visas rindas ≥ 56 px. Kontrasts (WCAG AA): teksts 14,5 / 15,4; paskaidrojumi 5,0 / 6,9; aktīvā segmenta poga 6,5 / 4,8.
+
+## v132 — noņemta ⋯ poga
+
+- Kartes labajā pusē vairs nav ⋯ un „Zīmes / Brīdin.” pogas — tā dublēja slēdzi „Rādīt brīdinājumus kartē” iestatījumos (Braukšana).
+- Sarkanais punkts (brīdinājumi izslēgti) tagad ir uz iestatījumu pogas meklēšanas joslā.
+- Saglabātā vērtība cz.signsOn nemainās.
+- Versijas: style-gl.css v132, app-gl.js v132. Testi: 131/131.
+
+## v133 — vietu kontakti pēc kategorijām, poga „Zvanīt 112”
+
+- Īpašnieka lēmums (03.11.2026), places.js `PLACE_CONTACT_RULES`:
+  - nekā: degviela, kafija, pārtikas veikali, iepirkšanās, parki;
+  - tikai saite: stāvvieta;
+  - tālrunis + saite: elektroauto uzlāde, ēdiens, auto mazgātavas, aptiekas, medicīniskā palīdzība, viesnīcas;
+  - tikai tālrunis: ārkārtas palīdzība.
+- Lietotņu (App Store / Google Play) pogas vairs nerāda nevienā kategorijā. Meklēšanas rezultātiem (bez kategorijas) — tālrunis un saite.
+- „Ārkārtas palīdzība” sarakstā augšā liela sarkana poga „Zvanīt 112” (tel:112).
+- Versijas: places.js v133, style-gl.css v133, app-gl.js v133. Testi: 131/131.
+
+## v134 — nobrauktā maršruta daļa kļūst blāva (kā Waze)
+
+- Nobrauktā daļa aiz bultas vairs nav spilgta: to zīmē kā blāvu, caurspīdīgu līniju (`route-done-line`, necaurredzamība 0,22) zem galvenā maršruta, tā saplūst ar ceļu.
+- Griezums seko bultai arī tad, kad GPS ir vājš vai bulta nav piesaistīta maršrutam (līdz 70 m no tā) — spilgtā līnija vairs neizlien aiz bultas.
+- nav.js: `routeDone(route, along)`.
+- Versijas: nav.js v134, app-gl.js v134. Testi: 132/132.
+
+## v138 — radari ir acs
+
+- Radaru (stacionāro un mobilo) marķieris tagad ir acs: tumšajā kartē sarkana varavīksnene, gaišajā — zila. Tumšajā kartei acij ir gaiša apmale, lai neizplūst.
+- Kustīgie riņķi ap marķieri (pulse slāņi) nemainīti — acs centrs tajā pašā vietā (32; 24,5), smaile (32, 61).
+- alerts.js `radarEyeSvg`; versija alerts.js v138. Testi: 132/132.
+
+## v139 — ceļa remontdarbi: strādnieks
+
+- „Ceļa remontdarbi” marķieris kartē tagad ir strādnieks ar oranžu ķiveri un saulesbrillēm apaļajā spraudē (īpašnieka izvēle 03.11.2026). Spraudas galva un smaile tajā pašā vietā kā citiem brīdinājumiem.
+- alerts.js `roadWorkerPin`; versija alerts.js v139. Testi: 132/132.
+
+## v140 — remontdarbu spraude: lielāks aplis, mazāka adata
+
+- Aplis r 21 → 23 (centrs 32;28), adata īsāka un šaurāka; smaile tajā pašā vietā (32, 61). alerts.js v140. Testi: 132/132.
+
+## v141 — luksofori uz pusi mazāki (šoreiz arī brīdinājumu režīmā)
+
+- Iemesls, kāpēc v135–v137 neko nemainīja: brīdinājumu režīmā visām zīmēm ir `pin`, un izmēra izteiksmē `['has', 'pin']` tika pārbaudīts pirms luksofora. Tagad luksofora pārbaude ir pirmā.
+- `TRAFFIC_LIGHT_SCALE = 0.5` (signs-gl.js `signsIconSize`, app-gl.js `alertIconSize`). Citas zīmes un spraudas nemainītas.
+- Versijas: signs-gl.js v141, app-gl.js v141. Testi: 132/132.
+
+## v142 — punkti ↔ ikonas: agrāk un 2× ātrāk
+
+- Attālinot ikonas pārvēršas punktos jau pie tuvinājuma 14,3 (bija 12,6), tuvinot atpakaļ — 14,7 (bija 13). Tas ir apmēram uz pusi mazāk attālināšanas no parastā braukšanas tuvinājuma.
+- Pārejas animācija 2× ātrāka: „Uzlēciens” 170 ms (bija 340), „Pārveidošanās” 280 ms (bija 560).
+- Radaru punkti/marķieri pāriet tajā pašā attālumā (RADAR_ICON_FROM/FULL +1,7).
+- Versija: app-gl.js v142. Testi: 132/132.
+
+## v143 — punkti vēl agrāk un mazāki
+
+- Ikonas → punkti attālinot pie 15,2 (v142: 14,3), atpakaļ ikonās pie 15,6. Zemāk par ātras braukšanas kameras tuvinājumu (15,8), tāpēc braucot ikonas paliek redzamas.
+- Brīdinājumu punkti ~1/3 mazāki (`dotRadius`); radaru punktiem savs slānis — izmērs nemainīts. Radari pāriet pie 14,6–15,6.
+- Versija: app-gl.js v143. Testi: 132/132.
+
+## v144 — dzelzceļa pārbrauktuve: Andreja krusts
+
+- Pārbrauktuves marķieris tagad ir sarkanbaltais Andreja krusts (īpašnieka izvēle 04.11.2026), bez spraudas — kā luksofors, novietots tieši uz vietas (enkurs centrā) gan zīmju, gan brīdinājumu slānī.
+- alerts.js `railCrossSvg`, `ALERT_STANDALONE` (+ 'rail'); signs-gl.js un app-gl.js — enkurs centrā luksoforam un pārbrauktuvei.
+- Versijas: alerts.js v144, signs-gl.js v144, app-gl.js v144. Testi: 132/132.
+
+## v145 — satiksmes ierobežojumi vairs nerādās kartē
+
+- Brīdinājumu režīmā zīmes ar tipu „Satiksmes ierobežojums” (laika ierobežojumi, piem. „P–Pk 7–10, 16–20”) kartē vairs nezīmē — ne ikonas, ne punktus (īpašnieka lēmums 05.11.2026).
+- Dati paliek: kartīte „Pēc N m …” braucot tos joprojām rāda ar attālumu un aprakstu.
+- signs-gl.js `hideOnMap`; app-gl.js `signs.hideOnMap`. Versijas: signs-gl.js v145, app-gl.js v145. Testi: 132/132.
+
+## v146 — Android izmēģinājuma lietotne (GPS arī ar izslēgtu ekrānu)
+
+- `mobile/` — Capacitor 7 apvalks ap https://growlab.cc (appId `cc.growlab.celazimes`), spraudnis `@capacitor-community/background-geolocation` (priekšplāna serviss ar paziņojumu, `useLegacyBridge`, lai fonā neapstājas pēc 5 min).
+- app-gl.js: `nativeGeo()` / `startNativeGps()` — Android lietotnē vieta nāk no telefona (darbojas arī ar izslēgtu ekrānu); pārlūkā viss kā līdz šim.
+- `.github/workflows/android.yml` — GitHub pats uzbūvē APK pēc katras izmaiņas `mobile/` un ieliek to izlaidumā `android-test`:
+  https://github.com/RicardsL7/cela-zimes/releases/download/android-test/cela-zimes.apk
+- Nav pārbaudīts telefonā. Zināmi ierobežojumi: pieteikšanās ar Google lietotnē var nestrādāt (Google aizliedz iebūvētos pārlūkus), e-pasta saite atveras pārlūkā; ikona — Capacitor noklusējuma.
+- Versija: app-gl.js v146. Testi: 132/132.
+
+## A01 — tālruņa noplūde kopbraucienos (audits 07.11.2026)
+
+- Kļūda: pasažieris ar tiešu REST pieprasījumu varēja piedāvājumā nomainīt šoferi uz jebkuru lietotāju, atzīmēt to kā pieņemtu un redzēt šī cilvēka tālruni.
+- Labojums `supabase/rides-13-guard.sql` (divi slāņi):
+  - trigeris `ride_guard_participants`: klients nevar mainīt `ride_offers.driver_id/request_id/id` un `ride_requests.user_id/id`; servera funkcijas (kontu apvienošana u.c.) var;
+  - kolonnu tiesības: `authenticated` drīkst UPDATE tikai `status` abās tabulās, `anon` — neko (aizliedz arī pasažierim tieši mainīt `trip`, daļa no A03).
+- Lietotnes kods nemainās (tā jau sūta tikai `{status}`).
+- Pārbaude: `tests/rides-guard-test.sql` lokālā PostgreSQL ar pilnu shēmu — pirms labojuma uzbrukums izdodas (FAIL), pēc labojuma 30/30 PASS (uzbrukumi noraidīti; pieņemšana, tālrunis saskaņotam pārim, šofera/pasažiera RPC, atcelšana un kontu apvienošana strādā). JS: 133/133.
+- Produkcijā: jāpalaiž `rides-13-guard.sql` Supabase SQL redaktorā (ar īpašnieka atļauju), pēc tam faila beigās esošais pārbaudes vaicājums.
+
+## A02 — viens šoferis vienam pieprasījumam (audits 07.11.2026)
+
+- Kļūda: pieņemšana bija trīs atsevišķi pieprasījumi no pārlūka (pieņemt → „matched” → noraidīt pārējos). Divās cilnēs vai pēc tīkla kļūmes vienam pieprasījumam varēja būt divi pieņemti šoferi (lokāli pierādīts: 2) vai pieņemts piedāvājums ar atvērtu pieprasījumu.
+- Labojums `supabase/rides-14-accept.sql` (palaist PĒC rides-13-guard.sql):
+  - `ride_offer_accept(oid)` — viss vienā transakcijā, pieprasījums bloķēts (`for update`); otrs vienlaicīgs mēģinājums saņem `request_not_open`; atkārtots klikšķis uz to pašu piedāvājumu ir drošs (`already: true`);
+  - unikāls indekss `ride_offers_one_accepted` — ne vairāk kā viens pieņemts piedāvājums uz pieprasījumu (ja datubāzē jau ir pārkāpumi, indekss netiek veidots un tiek parādīts saraksts);
+  - trigeris `ride_guard_status`: klients tieši drīkst tikai piedāvājumam pending→declined, pending/accepted/declined→cancelled; pieprasījumam open/matched→cancelled. Pieņemt / „matched” / atvērt no jauna — tikai servera funkcijas.
+- Lietotne: rides.js izsauc `ride_offer_accept`; ja funkcijas serverī vēl nav (404 PGRST202), izmanto veco ceļu — tāpēc lietotne strādā gan pirms, gan pēc SQL palaišanas. Pogas „Pieņemt/Noraidīt” uz laiku atslēdzas, kļūda parādās saprotamā tekstā (`rideErrorText`); arī „Atcelt” kļūda vairs neiestrēgst.
+- Pārbaude lokālā PostgreSQL: `tests/rides-accept-test.sql` 32/32, `tests/rides-accept-parallel.sh` (divas sesijas vienlaikus) 6/6, `tests/rides-guard-test.sql` (A01) 30/30 ar abiem labojumiem. JS: 136/136.
+- Versija: rides.js v147, rides-ui.js v147.
+- Produkcijā: jāpalaiž `rides-14-accept.sql` (pēc `rides-13-guard.sql`) ar īpašnieka atļauju, pēc tam faila beigās esošais pārbaudes vaicājums.
+
+## A03 — brauciena gaita tikai uz priekšu (audits 07.11.2026)
+
+- Kļūda (lokāli pierādīta): šoferis pabeigtu braucienu varēja pārtīt atpakaļ (done → arrived), jaunu piedāvājumu izveidot uzreiz ar trip='onboard', un iesākta brauciena vidū atcelt to (pieprasījums atvērās no jauna, pasažierim esot mašīnā). Automātiskā atmaksa paļaujas uz to, vai pasažieris bija iekāpis — tātad to varēja apiet.
+- Labojums `supabase/rides-15-trip.sql` (palaist PĒC rides-13 un rides-14):
+  - `onboard_at` / `done_at` — iekāpšanas un pabeigšanas laiku uzliek datubāze vienu reizi; pēc tam to nevar mainīt neviens (arī servera funkcijas); esošajiem braucieniem aizpilda;
+  - trigeris `ride_guard_trip`: gaita tikai uz priekšu un tikai saskaņotam piedāvājumam, „Pabeigts” tikai pēc „Pasažieris iekāpa”; jauns piedāvājums vienmēr sākas ar tukšu gaitu; pēc iekāpšanas lietotne braucienu atcelt nevar (ne šoferis, ne pasažieris — trigeris `ride_requests_guard_started`);
+  - `ride_driver_update`: gaitu maina tikai, kamēr pieprasījums saskaņots; pieprasījumu 'done' liek tikai tiešām pabeigtam;
+  - `ride_refund_candidates`: „atcelts pirms iekāpšanas” = `onboard_at` nav uzlikts;
+  - īpašniekam ar roku labot: `set local cz.trip_repair = 'on'` (lietotnes lietotājiem nedarbojas).
+- Lietotne: tas pats noteikums demo krātuvē (`rideTripCheck`); saprotami kļūdu teksti; pasažiera „Jā, atcelt” kļūda neiestrēgst. Servera funkcija ride-pay nav jāmaina (tā skatās trip, kas vairs neiet atpakaļ).
+- Pārbaude lokālā PostgreSQL: `tests/rides-trip-test.sql` 39/39; A02 32/32, paralēlais 6/6, A01 30/30 ar visiem trim labojumiem. JS: 138/138.
+- Versija: rides.js v148, rides-ui.js v148 (arī admin.html).
+- Produkcijā: jāpalaiž `rides-15-trip.sql` (pēc `rides-13-guard.sql` un `rides-14-accept.sql`) ar īpašnieka atļauju, pēc tam faila beigās esošais pārbaudes vaicājums.
+
+## A04 — viena maksājuma lapa braucienam (audits 07.11.2026)
+
+- Kļūda: divi vienlaicīgi „Maksāt ar karti” pieprasījumi (divas cilnes, atkārtots pieprasījums pēc tīkla kļūmes) izveidoja divas Stripe maksājuma sesijas vienam braucienam; datubāzē palika pēdējā, bet apmaksāt varēja abas. Imitācijā pierādīts: 2 sesijas.
+- Labojums:
+  - `supabase/rides-16-checkout.sql`: `ride_payments.attempt` (mēģinājuma numurs, klients to mainīt nevar), `ride_checkout_begin` un `ride_checkout_save` (rindas bloķēšana; vecāks mēģinājums nepārraksta jaunāku; samaksātu nepārraksta);
+  - `supabase/functions/ride-pay/index.ts` (bloks `<checkout-flow>`): jaunu sesiju veido ar Stripe Idempotency-Key `cz-checkout-<brauciens>-<numurs>` — vienlaicīgi pieprasījumi saņem vienu sesiju; atvērtu sesiju atdod atkārtoti; jaunu veido tikai, ja vecā beigusies (citas summas gadījumā veco aizver); ja Stripe par veco sesiju neatbild — jaunu neveido. Stripe kļūdām saglabāts statuss un tips.
+  - Lietotne (pārlūks) nemainās — poga jau bija atslēgta klikšķa laikā, atgriešanās adrese vienāda.
+- Pārbaude: `tests/rides-checkout-test.sql` 17/17 (lokālā PostgreSQL); JS 147/147, t. sk. 2 un 10 vienlaicīgi pieprasījumi pret Stripe imitāciju → 1 sesija; TypeScript stingrā pārbaude bez kļūdām. Īstā Stripe testa vidē nav pārbaudīts.
+- Produkcijā (ar īpašnieka atļauju, šādā secībā): 1) `rides-16-checkout.sql` SQL redaktorā; 2) izvietot servera funkciju `ride-pay` (viens fails index.ts). Vecā ride-pay ar jauno SQL strādā; jaunā ride-pay bez SQL maksājuma lapu neatvērs.
+
+## A05 — daļēja vai gaidoša atmaksa vairs nav „atmaksāts” (audits 07.11.2026)
+
+- Kļūda: abas servera funkcijas atmaksu vērtēja dažādi, un jebkura atmaksa (arī daļēja vai vēl apstrādē esoša) skaitījās pilna: ride-pay 'status' to pierakstīja datubāzē kā „refunded”, „Atmaksāt” pēc daļējas atmaksas atteica („jau atmaksāts”) — pasažieris atlikumu nesaņemtu; gaidoša atmaksa, kas vēlāk neizdodas, palika „atmaksāta”.
+- Labojums — viena funkcija `refundState` (bloks `<refund-state>`, burtiski vienāds `ride-pay/index.ts` un `stripe-webhook/index.ts`; tests to pārbauda):
+  - skaita atsevišķi: atdots (tikai succeeded), apstrādē (pending / requires_action), neizdevušās; atlikums; stāvoklis none / partial / pending / full;
+  - datubāzē „refunded” — tikai, kad visa summa tiešām atdota; nolasa visas atmaksas (arī, ja vairāk par 10);
+  - „Atmaksāt”: pilna → „jau atmaksāts”; apstrādē → otru neveido; nav vai daļēja → atmaksā atlikumu; Idempotency-Key `refund-<brauciens>-<atdots>-<neizdevušās>` (vienāds vienlaicīgiem klikšķiem, jauns pēc daļējas vai neizdevušās); kļūdas gadījumā pārbauda vēlreiz (otrs dalībnieks varēja tieši tobrīd atmaksāt);
+  - webhook: arī refund.created / refund.updated / refund.failed / charge.refund.updated; samaksāts tiek pierakstīts arī, ja daļēji atmaksāts;
+  - lietotne (rides v149): „↩ Atmaksāts”, „↩ Daļēji atmaksāts X no Y” (šoferim poga atmaksā atlikumu), „↩ Atmaksa apstrādē”; atsevišķas ziņas.
+- Datubāze nemainās (SQL nav jāpalaiž).
+- Pārbaude: JS 152/152 (refundState visi stāvokļi; abu funkciju bloki vienādi; vecās kļūdas imitācija); TypeScript stingrā pārbaude abām funkcijām bez kļūdām. Stripe testa vidē nav pārbaudīts.
+- Produkcijā (ar īpašnieka atļauju): izvietot `ride-pay` un `stripe-webhook` (webhook — ar `--no-verify-jwt`, kā līdz šim). Ieteicams Stripe webhook iestatījumos pievienot notikumus refund.updated un refund.failed (bez tiem gaidošas atmaksas stāvokli atjauno lietotne, atverot braucienu).
+- Ja datubāzē jau ir maksājumi, kas kļūdas dēļ atzīmēti „refunded”, bet atmaksāti daļēji, — tos jāpārbauda Stripe panelī (atpakaļ uz „paid” statuss automātiski nemainās).
+
+## A06 — noteikumos aizpildīts pakalpojuma sniedzējs un kontakts (audits 07.11.2026)
+
+- `terms.html` un `privacy.html`: sniedzējs / pārzinis — Ričards Liepa, privātpersona, Latvija; kontakts — support.travel24@gmail.com (saite mailto:) visās 4 vietās; noņemtas piezīmes „vēl jāpapildina”; e-pasta sūtītājs — Supabase (kā šobrīd iestatīts).
+- Personīgais e-pasts publiski netiek rādīts (tests pārbauda, ka lapās ir tikai atbalsta adrese).
+- Dokumentu versijas nemainītas (2026-10-23 / 2026-11-01): aizpildīta tikai identitāte, lietotājiem atkārtoti piekrist nav jāprasa.
+- Pārbaude: JS 153/153. Juridiski nav pārbaudīts — pirms īstas naudas ieteicams parādīt juristam; ja Supabase iestatīs citu e-pasta sūtītāju (piem. Resend/Brevo SMTP), tas jāpieraksta privātuma politikas 7. punktā.
+
+## A07 — MapLibre 4.7.1 → 6.15.0 (audits 07.11.2026)
+
+- Ievainojamība GHSA-jrc7-96c5-q579 (CVE-2026-85061, kritiska): `DOM.sanitize()` izlaida katru otro bīstamo atribūtu — kartes autortiesību teksts (attribution) no ārēja stila / flīžu servera (OpenFreeMap) varēja izpildīt JavaScript lietotnē bez neviena klikšķa. Labots ≥ 6.4.1; 4.x/5.x labojuma nav. Lokāli pierādīts ar mūsu lietotni: ar 4.7.1 ļaunprātīgs attribution izpildījās (`__xss=1`), ar 6.15.0 — nē.
+- Izvēlēta 6.15.0 (izlaista 18.10.2026, ≥ 2 nedēļas veca; jaunākās 6.16.0 vēl neņemu).
+- Izmaiņas:
+  - `index.html` / `index-gl.html`: MapLibre 6 ir tikai ES modulis — `<script type="module">` uzliek `window.maplibregl`; visi nākamie skripti `defer` (pārlūks tos izpilda pēc moduļa, tajā pašā secībā); CSS 6.15.0. Darba pavediens (worker) ielādējas no unpkg caur pašas bibliotēkas blob pārvadu.
+  - `app-gl.js`: trūkstošie zīmju/brīdinājumu attēli — `setMissingStyleImageResolver` (MapLibre 6), rezervē `styleimagemissing`; `zoomLevelsToOverscale: undefined` (ceļu flīzes kā 4.x — ceļu indeksam tie paši gabali); skaidra ziņa, ja MapLibre neielādējas (nav interneta) vai pārlūkam nav WebGL2 (6.x WebGL1 vairs neatbalsta).
+  - `signs-gl.js`: `loadImage` atgriež solījumu (vienu uz attēlu; izpildās arī kļūdas gadījumā).
+  - Pārbaudīts, ka kods neizmanto 5.x/6.x noņemto API (map.transform, antialias opcija, `on().on()` ķēdes, setData 2. parametrs, iekļauti skripti).
+- Pārbaude: `tests/map-smoke.js` (Playwright, Chromium ar programmatūras WebGL) — 4.7.1 un 6.15.0 salīdzinājums: tie paši slāņi un avoti, kamera, marķieri, popup, maršruts, GPS bulta, brīdinājuma ikonas, stila maiņa — vienādi; ekrānuzņēmumi vienādi; 6.15.0 XSS neizpildās; bez WebGL / bez unpkg — ziņa ekrānā. JS 155/155.
+- Nav pārbaudīts: īstā OpenFreeMap karte ar flīzēm un fontiem (testa vidē tīkls bloķēts), īsts telefons / Android lietotne. Pēc izlaišanas vērts atvērt growlab.cc telefonā un pabraukt pa karti.
+- Produkcijā nekas nav jāpalaiž — GitHub Pages jau rāda jauno versiju.
+
+## A08 — testi atkārtojami arī Windows; automātiski testi GitHub (audits 07.11.2026)
+
+- `.gitattributes`: visi teksta faili ar LF rindu beigām (arī Windows ar core.autocrlf); attēli/arhīvi — bināri. `tests/run.js` turklāt pats pārvērš CRLF → LF (pārbaudīts: visas repozitorija kopija ar CRLF — 157/157).
+- `.github/workflows/tests.yml` („Testi”) — katrai izmaiņai main zarā un katram pull request, bez slepenām atslēgām:
+  - JS testi uz ubuntu-latest **un** windows-latest (Node 22);
+  - datubāze: PostgreSQL 16 → `tests/run-sql.sh` (visi 25 `supabase/*.sql` produkcijas secībā, drošības labojumi divreiz, 7 SQL scenāriji + 2 sesiju tests) — lokāli 190/190; kļūdas gadījumā kods 1 (pārbaudīts ar apzināti bojātu scenāriju);
+  - karte: `tests/map-smoke.js` ar to pašu MapLibre versiju, ko lieto lietotne (no oficiālā GitHub izlaiduma), Chromium; spriedums ar kodu 1; ekrānuzņēmums kā artefakts.
+- `tests/sql/supabase-stub.sql` — Supabase lomu / auth aizstājējs tikai testiem. Tests pārbauda, ka run-sql.sh sarakstā ir visi `supabase/*.sql` un visi `tests/*-test.sql` (jauns fails bez testa neaizies nepamanīts).
+- README: kā palaist testus lokāli.
+- Ieteicams (īpašniekam, GitHub iestatījumos): Settings → Branches → main → „Require status checks to pass” (Testi), lai izmaiņas bez zaļiem testiem nevar ielikt.
+
+## A09 — sakārtotas migrācijas, datubāzes pārbaude, jauns README (audits 08.11.2026)
+
+- `supabase/ORDER.txt` — vienīgais migrāciju secības saraksts (26 faili); `tests/run-sql.sh` 2. daļa uzbūvē datubāzi tieši pēc tā.
+- Pārbaudīts automātiski: katru vecāku failu palaižot atkārtoti pilnā datubāzē, 11 faili atjauno vecākas funkciju versijas (piem. `rides-2` atceltu A03 — `ride_driver_update`; `rides-7`, `reports`, `rides-9`, `stats-f16` — vecākus kontu/ziņojumu/statistikas kodus; `reports` un `coins-1` atkārtoti krīt ar kļūdu). Šiem failiem sākumā aizsardzība: ja `cz_migrations` rāda jaunākus — atsakās (`set cz.allow_rerun = 'on'` — apzinātai atkārtošanai). Pārējie paliek palaižami atkārtoti.
+- `supabase/rides-17-migrations.sql` — tabula `cz_migrations` (lietotnei neredzama), atzīmē 1–25, palīgfunkcijas `cz_migration_begin/done` nākamajām migrācijām; prasa, lai 1–25 jau palaisti.
+- `supabase/status.sql` — ģenerēts (`tests/gen-status.sh`), tikai lasošs „shēmas eksports”: salīdzina visas funkcijas (pēc teksta — neatkarīgi no PostgreSQL versijas), kolonnas, trigerus, politikas, indeksus, RLS, lietotnes tiesības un atzīmētās migrācijas; „VISS KĀRTĪBĀ” vai problēmu saraksts. CI pārbauda, ka tas ir aktuāls, ka uz pareizas datubāzes saka „VISS KĀRTĪBĀ” un ka pamana vecu funkcijas versiju.
+- `tests/sql/supabase-stub.sql`: funkciju noklusējuma tiesības kā Supabase (anon/authenticated var izsaukt jaunas funkcijas, ja fails neatsauc).
+- `supabase/MIGRATIONS.md` — failu tabula (ko dara, vai drīkst atkārtot), kā palaist migrāciju produkcijā, kā rakstīt jaunu, jauns Supabase projekts no nulles, rezerves kopijas un atjaunošana (ar brīdinājumu par trigeriem).
+- `README.md` pārrakstīts (pašreizējā arhitektūra, faili, datubāze, testi, ierobežojumi).
+- Pārbaude: SQL 212/212 (t. sk. 11 aizsardzības, status.sql), JS 161/161.
+- Pamanīts (nav labots; sk. A10 — datu noplūdes nav): Supabase noklusējuma dēļ `ride_driver_acct`, `traffic_report`, `report_type_ttl`, `coin_trust_factor` var izsaukt arī anon (faili atsauc tikai `public`).
+- Produkcijā: pēc 22–25 palaist arī `rides-17-migrations.sql`, tad `status.sql` (ar īpašnieka atļauju).
+
+
+## A10 — drošības politika (CSP), bez sveša JavaScript, rāmja aizsardzība (audits 08.11.2026)
+
+- GitHub Pages neļauj iestatīt HTTP galvenes, tāpēc CSP ir `<meta http-equiv="Content-Security-Policy">` katras lapas
+  (`index.html`, `index-gl.html`, `admin.html`, `privacy.html`, `terms.html`) `<head>` sākumā, uzreiz pēc `charset`:
+  - `script-src 'self'` — bez `unsafe-inline` / `unsafe-eval` / CDN; vienīgais iekļautais skripts (MapLibre imports) pārcelts uz `maplibre-load.js`;
+  - `connect-src` — tikai Supabase projekts un lietotnes izmantotie serveri (OpenFreeMap, OSM, Overpass, Mapillary, Photon,
+    Nominatim, OSRM, Open-Meteo); `admin.html` — tikai Supabase; juridiskās lapas — neko;
+  - `worker-src 'self'`, `object-src 'none'`, `frame-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `upgrade-insecure-requests`;
+  - `style-src` atļauj `'unsafe-inline'` (lietotne plaši lieto `style="…"`) un Google Fonts; `img-src https:` (Mapillary foto, zīmju attēli).
+  - `<meta name="referrer" content="strict-origin-when-cross-origin">`.
+- SRI vietā — **MapLibre no pašas lapas** (`vendor/maplibre-gl-6.15.0/`): SRI moduļa `import` un MapLibre worker (no CDN
+  tas tiek palaists caur `blob:` ar vēl vienu `import`) nevar pārbaudīt. `vendor/vendor.lock` — arhīvs no github.com
+  (oficiālais `dist.zip`, tas pats, ko lietoja kartes tests) un katra faila SHA-256; GitHub Actions „Bibliotēkas (vendor)”
+  (`.github/workflows/vendor.yml`, `tools/vendor.sh`) lejupielādē, pārbauda un saglabā failus. Worker tagad no tās pašas adreses.
+- `guard.js` (pirms visiem pārējiem): lapa rāmī (iframe) tiek paslēpta un mēģina atvērties pa visu logu — `frame-ancestors`
+  / `X-Frame-Options` meta tagā nedarbojas.
+- Android lietotne (Capacitor, `server.url`) ievieto savu skriptu tieši pēc `<head>` — pirms CSP meta taga, tāpēc to CSP
+  neietekmē; tests pārbauda, ka `<head>` paliek bez atribūtiem un CSP ir pirmais pēc `charset`.
+- Testi: `tests/run.js` +4 (CSP katrā lapā; katrs serveris, ko JS izsauc, ir `connect-src`; vendor/ SHA-256 = vendor.lock;
+  kartes tests) — 165/165. `tests/map-smoke.js`: CSP spēkā — 0 pārkāpumu kartē (stils, flīzes, glyph, ikonas, maršruts,
+  stila maiņa), worker ielādēts no `vendor/`, admin/privacy/terms bez pārkāpumiem, lapa svešā rāmī — `display: none`.
+  Pārbaudīts arī pretēji: izņemot serveri no CSP, abi testi krīt.
+- Nav iespējams bez cita hostinga (lēmums īpašniekam): HTTP galvenes (`frame-ancestors`, `X-Frame-Options`, CSP Report-Only
+  ziņojumi). Iespēja — Cloudflare priekšā growlab.cc (Transform Rules / Workers pievieno galvenes; tā pati CSP).
+- A09 piezīme pārbaudīta: `traffic_report` anon izsaukt NEVAR (`stats-f16` atsauc); `ride_driver_acct` bez pieslēgšanās
+  atgriež tukšu (`auth.uid()`), `report_type_ttl` / `coin_trust_factor` — tikai aprēķini bez datiem. Datu noplūdes nav;
+  tiesību sakārtošana (atsaukt anon palīgfunkcijām) — atsevišķs mazs darbs.
+- Versijas: `guard.js?v=151`, `maplibre-load.js?v=151`, `app-gl.js?v=151`.
+
+## A11 — regulāra vecu datu tīrīšana un brīdinājums par kļūmēm (audits 08.11.2026)
+
+- Problēma: veci dati tika dzēsti tikai tad, kad kāds rakstīja jaunus (`report_create`, `traffic_report`, `presence_update`);
+  ja neviens neraksta — dati palika ilgāk, nekā solīts `privacy.html` 9. punktā.
+- `supabase/cleanup-1.sql` (ORDER.txt Nr. 27; pirmā migrācija ar `cz_migration_begin/done`):
+  - `cz_cleanup()` — ziņojumi (ar atzīmēm, kaskādē) derīguma beigas + 2 d., ātruma mērījumi 28 d., mērījumu skaitītāji 1 d.,
+    vieta citu kartē 5 min bez atjaunošanas, konta pārneses kodi pēc derīguma, Stripe notikumu ID 90 d., novecojuši braucieni
+    (`ride_expire`), pg_cron vēsture 7 d. Katrs solis savā blokā — kļūda vienā neaptur pārējos, tiek pierakstīta.
+  - pg_cron darbs `cz-cleanup` ik 5 min (tātad vieta kartē pazūd ≤ 10 min — kā solīts); fails pats ieslēdz pg_cron.
+  - `cz_cleanup_runs` — katra palaišana (laiks, cik izdzēsts, kļūdas), 7 dienas; lietotnei neredzama.
+  - `cz_cleanup_status()` (tikai īpašniekam) — `admin.html` augšā sarkans brīdinājums, ja darbs nav ieplānots vai pēdējā
+    veiksmīgā > 20 min (ar pēdējo kļūdu); ja strādā — piezīme apakšā (cik 24 h izdzēsts). Fails vēl nav palaists → paskaidrojums.
+  - `cz_health()` (anon, bez datiem) — `.github/workflows/monitor.yml` „Uzraudzība” reizi stundā; ja tīrīšana nestrādā →
+    darbs neizdodas → GitHub e-pasts. Kamēr fails produkcijā nav palaists — tikai brīdinājums.
+  - `status.sql` (ģenerēts) — jauna pārbaude „plānotājs … nav ieplānots”.
+- Testi: `tests/cleanup-test.sql` (34: ko dzēš / ko atstāj katrā tabulā, kaskāde, braucieni, pieraksts, tiesības, kļūda vienā
+  solī, brīdinājums pēc 20 min, darbs noņemts); `supabase-stub.sql` — pg_cron aizstājējs; SQL 247/247, JS 167/167.
+- Privātuma politika nav mainīta (termiņi tie paši — tagad tos ievēro arī tad, ja neviens neraksta).
+- Versija: `admin.js?v=152`.
+- Produkcijā: pēc 22–26 palaist `cleanup-1.sql`, tad `status.sql` (ar īpašnieka atļauju).
+- 08.11.2026 produkcijā palaisti 22–27 (rides-13 … cleanup-1). Pirmajā `status.sql` palaišanā produkcijā pgcrypto funkcijas
+  rādījās kā „trūkst”: Supabase pgcrypto ir shēmā `extensions`, bet testu aizstājējs to lika `public`. Labots
+  (`tests/sql/supabase-stub.sql` — `with schema extensions`), `status.sql` pārģenerēts; lietotnes SQL pgcrypto nelieto.
+
+## A12 — paneļi ar tastatūru un ekrāna lasītāju (audits 08.11.2026)
+
+- Problēma: atvērtā panelī (iestatījumi, „Ziņot”, „Kopā”, Garāža …) tastatūras fokuss palika fonā; Esc strādāja tikai iestatījumos.
+- `sheets.js` (jauns, ielādējas pirms `auth.js`): vēro paneļu atribūtu `hidden` (MutationObserver) — atvēršanas vietas kodā nav jāmaina.
+  - `role="dialog"`; modālajiem (iestatījumi, Ziņot, „Kā ieslēgt?”, Garāža, Kopā) `aria-modal="true"`.
+  - Atverot fokuss — uz paneļa virsrakstu (ekrāna lasītājs nolasa nosaukumu); ja kods jau fokusēja lauku panelī — atstāj.
+  - Modālajiem fons ekrāna lasītājam paslēpts (`aria-hidden`), Tab / Shift+Tab riņķo panelī. Pilnekrāna pārklājumiem
+    (piekrišana, Garāžas pirkums) fons arī `inert`.
+  - Esc aizver augšējo paneli (caur tā pogu „Aizvērt”); piekrišanu — ne. Ja raksta meklēšanā ārpus paneļa — Esc pieder meklēšanai.
+  - Aizverot fokuss atgriežas uz pogas, ar ko atvēra (arī ja atvēra ar peli/pirkstu), citādi uz paneļa pogu rīkjoslā.
+  - Rīkjoslas pogām `aria-controls` + `aria-expanded` (atvērts / aizvērts).
+  - Ja panelī nomainās saturs un fokuss pazūd (piekrišanas solis „Nepiekrītu”, Garāžas dialogs) — fokuss atpakaļ panelī.
+- Apzināti: stāvēšanas un vietu paneļi ir ne-modāli (tajos vietu izvēlas, pieskaroties kartei); arī modālo paneļu laikā karti
+  var pavilkt — tāpēc `inert` fonam tikai pilnekrāna pārklājumiem (ne paneļiem, kas aizņem ekrāna apakšu).
+- Testi: kartes testā (Chromium) ar tastatūru — iestatījumi, Ziņot, stāvēšana, Garāžas pirkuma dialogs, piekrišanas ekrāns
+  jaunam lietotājam (fokuss, fons, Tab 40×, Esc, fokuss atpakaļ, aria-expanded); pretēji pārbaudīts — bez `sheets.js` tests krīt.
+  `tests/run.js` +2 (169/169).
+- Versijas: `sheets.js?v=153`, `style-gl.css?v=153`.
+
+## A13 — ārējo servisu kvotas: mērīšana, rinda, pauze, fona cilnes (audits 08.11.2026)
+
+- `netguard.js` (jauns, pirmais skripts): visi lapas `fetch` iet caur to.
+  - Mēra katram serverim (šodien / 7 d., kļūdas, 429/503, aizturēti, vidējais laiks) — iestatījumos ar `?dev=1`
+    („Tīkla pieprasījumi šajā ierīcē”), konsolē `czNet.stats()`; glabā tikai šajā ierīcē (localStorage, 7 dienas).
+  - Bezmaksas serveriem rinda pēc noteikumiem (Nominatim ≤ 1/s un 1 vienlaikus, OSRM ≤ 1/s, Overpass ≤ 2 vienlaikus) un
+    pauze pēc 429/503/502/504 vai kļūmes: 5 s → 10 s → … ≤ 5 min (Retry-After ≤ 10 min; Overpass pēc 429 ≥ 30 s).
+    Pauzē pieprasījumi uzreiz atgriež kļūdu — serveris netiek dauzīts. Bez interneta pauzi neliek.
+  - Supabase un pārējos tikai skaita (maksājumus/kontus neaptur).
+- Overpass: agrāk katrs vaicājums gāja abiem serveriem reizē (2× slodze); tagad veselākajam, otram — tikai pēc 4 s vai kļūdas.
+- **Atrasta kļūda:** ja Mapillary flīze neielādējās (serveris / internets), lietotne to mēģināja atkal ik 100 ms — kartes testā
+  512 pieprasījumi minūtē. Tagad pauze 5 s … 2 min (testā — 7).
+- Nominatim tikai pēc „Meklēt” (tā noteikumi aizliedz meklēšanu rakstīšanas laikā); rakstot — Photon.
+- Fona cilnē nepieprasa: laikapstākļi, „Kopā” bez aktīva brauciena (aktīvā — vieta jāsūta arī fonā); atgriežoties — uzreiz.
+  Ziņojumi, sastrēgumi, citi braucēji fonā neaptaujāja jau agrāk.
+- `README.md` — „Mērogošana un ārējie servisi”: slodze uz lietotāju stundā katram servisam un kur kura servisa robeža.
+  Galvenais: **Overpass publiskais serveris lietotnei kopā atļauj ~100 vaicājumus dienā** — jau ar dažiem desmitiem aktīvu
+  lietotāju jāpāriet uz iepriekš sagatavotiem datiem (kā `data/osm/cameras.json`) vai savu serveri. Mērķa lietotāju skaits —
+  īpašnieka lēmums.
+- Testi: `run.js` +7 (pauze, pieaugums, Retry-After, Nominatim rinda, Supabase neaptur, atcelšana rindā, katram CSP serverim
+  ierobežojums, Overpass/Mapillary/fona cilnes) — 176/176; kartes testā — netguard ieslēgts un skaita.
+- Avoti: Overpass — wiki.openstreetmap.org/wiki/Overpass_API; OSRM — github.com/Project-OSRM/osrm-backend/wiki/API Usage Policy;
+  Photon — github.com/komoot/photon/wiki; OpenFreeMap — openfreemap.org; Nominatim — operations.osmfoundation.org/policies/nominatim.
+- Versijas: `netguard.js?v=154`, `app-gl.js?v=154`, `rides-ui.js?v=154`, `style-gl.css?v=154`.
+
+## A14 — Android: lockfile, parakstīts laidiens, ierīces tests, saites lietotnē (audits 08.11.2026)
+
+- **Atkarības:** `mobile/package-lock.json` (precīzas versijas + kontrolsummas) — to uztur GitHub Actions
+  „Android atkarības (lockfile)” (`android-lock.yml`, bez instalēšanas skriptiem); `android.yml` būvē ar `npm ci`
+  (bez lockfile — skaidra kļūda). Node 22. Jauns spraudnis `@capacitor/app` (saites lietotnē).
+- **Parakstīts laidiens:** ja GitHub Secrets ir `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD` — parakstīts APK (telefonam, atjauninās virs vecā) un AAB (Google Play); versionCode = būvējuma
+  numurs. Atslēgas failu darbplūsma izdzēš arī kļūdas gadījumā; atslēgu izveido tikai īpašnieks (`mobile/README.md`).
+  Bez atslēgas — testa APK kā līdz šim (brīdinājums Actions).
+- **Saites lietotnē (e-pasta pieslēgšanās, Google, Stripe atgriešanās):** Android App Links — `patch-android.js` pievieno
+  `https://growlab.cc` filtru (autoVerify); `.well-known/assetlinks.json` darbplūsma izveido pati no parakstīšanas
+  sertifikāta (`_config.yml` — GitHub Pages to publicē); `app-native.js` lietotnē ielādē atvērto adresi (tikai savu
+  domēnu; to pašu otrreiz ne; žurnālā bez atslēgām), un auth.js / rides-ui.js to apstrādā kā pārlūkā.
+  Darbojas pēc parakstīta laidiena (verificēts domēns); līdz tam saites atveras pārlūkā kā agrāk.
+- **Ierīces tests:** `android.yml` darbs „device” — Android 14 emulatorā `mobile/scripts/device-test.sh`: instalēšana,
+  atļaujas, App Links filtrs, palaišana bez avārijas, growlab.cc ielāde, spraudņi, growlab.cc saite atveras lietotnē.
+  Laidienu lapā APK nonāk tikai, ja tests izdevās; ekrānuzņēmumi un logcat — artefakts `device-test`.
+  Ar roku (telefonā) — saraksts `mobile/README.md` (īsts GPS, e-pasts, Google, Stripe, TalkBack, 2 telefoni).
+- Testi: `run.js` +5 (181/181), t.sk. `patch-android.js` uz parauga Android projekta un `app-native.js` (vm).
+- **Ierīces tests atrada kļūdu:** lietotne ielādē dzīvo lapu (`server.url`), kurā nav `@capacitor/core`, tāpēc
+  `Capacitor.registerPlugin` tur neeksistē — ir tikai `Capacitor.Plugins.*`, ko ievieto Android apvalks. Gan saišu
+  apstrāde (`app-native.js`), gan **fona GPS (v146, `nativeGeo` app-gl.js)** klusām nestrādāja — lietotne lietoja parasto
+  pārlūka GPS. Tagad abi lieto `registerPlugin`, ja ir, citādi `Capacitor.Plugins.*`; `addWatcher` id der gan tieši,
+  gan kā Promise. Ierīces tests pārbauda arī `[cz-native] gatavs` (app-native.js lietotnē redz spraudni).
+- Versija: `app-native.js?v=156`, `app-gl.js?v=156`; Android `versionName` 0.2.0.
+
+## A15 — konta dzēšana neizdzēš otra dalībnieka braucienu un maksājumu (audits 08.11.2026)
+
+- **Problēma:** dzēšot kontu, datubāze kaskādē izdzēsa arī otra cilvēka datus — pasažiera braucienu ar šoferu
+  piedāvājumiem, šofera braucienus ar pasažieru maksājuma ierakstiem (`ride_payments` — saite ar Stripe), čatu, vērtējumus.
+  Kontu varēja dzēst arī brauciena vidū vai nepabeigtas atmaksas laikā.
+- **Īpašnieka lēmums (08.11.2026):** „anonīms ieraksts” + jauna privātuma politikas un noteikumu versija.
+- **`supabase/account-1-delete.sql` (Nr. 28):**
+  - `account_delete_check()` / `delete_my_account()` — nedzēš, ja ir aktīvs brauciens, maksājuma lapa atvērta < 24 h
+    vai samaksāts brauciens atcelts pirms iekāpšanas, bet atmaksa nav pabeigta (`account_busy`); viena dzēšana vienlaikus.
+  - Trigeris `profiles_erase_rides` (darbojas arī, ja lietotāju dzēš Supabase panelī) + ārējās atslēgas `ON DELETE SET NULL`:
+    braucieni bez vēstures — dzēsti; ar vēsturi — otram paliek bez dzēstā ID, adreses, piezīmes, precīzām koordinātām
+    (~1 km) un pēdējām atrašanās vietām; maksājuma ieraksts paliek. Dzēstā čata ziņas, tālrunis, profils, Stripe piesaiste,
+    vērtējumi par viņu — dzēsti; viņa doto vērtējumu zvaigznes paliek bez komentāra un autora. Ja abi dzēsuši — brauciens dzēsts.
+  - Vērtēt dzēstu lietotāju nevar (`other_deleted`); ziņot par braucienu — var.
+  - `status.sql` tagad pārbauda arī ārējo atslēgu darbību (CASCADE / SET NULL).
+- **Edge funkcijas** (jāizvieto): `ride-pay` `close` pārbauda `account_delete_check` pirms Stripe konta slēgšanas (409);
+  `stripe-webhook` un `sync` — ja pasažieris dzēsts, maksājumu pieraksta šofera vārdā.
+- **Lietotne v157** (`rides.js`, `rides-ui.js`, `auth.js`): dzēšot — vispirms pārbaude (nepabeigtu atmaksu mēģina pabeigt
+  uzreiz), iemesli latviski; tad Stripe konts, tad dzēšana. Ja datubāzē vēl nav Nr. 28 — nedzēš (vecā versija dzēstu otra
+  datus) un iesaka rakstīt atbalstam. Vēsturē — „Dzēsts lietotājs”, bez vērtēšanas formas.
+- **Politika:** `privacy.html` un `terms.html` versija 2026-11-08 (visiem vienreiz piekrišanas logs) — kas paliek otram,
+  kad kontu nevar dzēst.
+- Testi: `tests/account-delete-test.sql` (42), `run.js` +6 (187/187), `run-sql.sh` 290/290; vecākie migrāciju faili
+  ar `cz_migration_begin` (27) tagad paši atsakās palaisties pēc 28 (pārbaudīts).
+
+## A16 — citu braucēju punkti kartē vairs nav publiski izsekojami (audits 08.11.2026)
+
+- **Problēma:** braucēja punkts (~20 m, ik 20 s, virziens, tēls) bija nolasāms jebkuram, arī bez konta, 55 × 60 km
+  laukumā; rādīšana ieslēdzās kopā ar ātruma dalīšanu. Punktus varēja savienot ceļā un atrast mājas / darbu.
+- **Īpašnieka lēmums (08.11.2026):** atsevišķs slēdzis; ~150 m + pēc 1 min; redz tikai braucot, ap sevi.
+- **`supabase/presence-2-privacy.sql` (Nr. 29):** piekrišana `show_on_map` (≥ 2026-11-08) — ātruma dalīšana vairs
+  neieslēdz; ~150 m; redzams pēc ≥ 60 s nepārtrauktas braukšanas; atjaunošana ≥ 25 s; līdzšinējie punkti dzēsti.
+  `presence_nearby(mana vieta, ātrums)` — tikai `authenticated`, tikai ≥ 15 km/h, ≤ 15 km, ≥ 12 s; pirmās 60 s / 200 m —
+  tukšs; lēciens > 250 km/h — no jauna; skatītāja vieta (~50 m) `presence_viewers`, dzēsta apstājoties / pēc 10 min
+  (arī `cz_cleanup`). Vecā publiskā `presence_nearby(laukums)` dzēsta.
+- **Lietotne v158** (`presence.js`, `reports.js`, `traffic-gl.js`, `garage.js`, `auth.js`, `admin.js`): iestatījumos
+  „Rādīt mani citu kartē” (noklusēti izslēgts, piekrišana serverī); citus rāda tikai braucot (sava vieta, nevis kartes
+  laukums), bez konta — nerāda; ātruma dalīšanas teksts vairs nesola vietu citu kartē (versija nemainās — šaurāk).
+- **Politika** `privacy.html` 2026-11-08b (vēlreiz piekrišanas logs): §6 vieta citu kartē un citu redzēšana, §8 termiņi.
+- **Atlikušais risks:** viltots „brauciens” ar daudziem anonīmiem kontiem joprojām var redzēt punktus ap sevi (≤ 15 km,
+  ~150 m, ne biežāk kā ik 12 s) — daudz grūtāk nekā līdz šim, bet ne neiespējami.
+- Testi: `tests/presence-privacy-test.sql` (27), `run.js` +4 (191/191), `run-sql.sh` 318/318.
+
+## B01 (audits 2) — produkcija panākta (08.11.2026)
+
+- Pēc īpašnieka lūguma produkcijā palaisti SQL **28** (`account-1-delete.sql`) un **29** (`presence-2-privacy.sql`).
+  Pirms tam pārbaudīts stāvoklis (1–27, ārējās atslēgas CASCADE, vecā `presence_nearby` bija publiska); pēc tam
+  `status.sql` — **VISS KĀRTĪBĀ**; ārējās atslēgas — SET NULL; vecā publiskā `presence_nearby(laukums)` dzēsta, jaunā —
+  tikai pieteikušies; `cz_cleanup` un `cz_health` strādā; braucienu skaits nemainījās (28).
+- Edge funkcijas izvietotas no repozitorija (sha256 sakrīt): `ride-pay` (iepriekš bija 29.10. versija — bez A04 dubultā
+  maksājuma, A05 atmaksu un A15 labojumiem) un `stripe-webhook` (iepriekš 28.10. versija). Pirms izvietošanas —
+  `deno check`. `stripe-webhook` JWT pārbaude izslēgta (Stripe sūta bez JWT), startē bez kļūdām; `ride-pay` bez
+  pieteikšanās atbild 401.
+- Nav pārbaudīts: īsts maksājums / atmaksa Stripe testa režīmā (audits B18) un konta dzēšana ar īstu kontu dzīvajā vietnē.
+
+## B02 (audits 2) — atvērtie braucieni vairs neatklāj precīzu adresi un vārdu (08.11.2026)
+
+- **Problēma:** jebkurš pieteicies konts (arī tikko izveidots anonīms) nolasīja visus atvērtos pieprasījumus ar precīzām
+  koordinātām, adresi, piezīmi un pasažiera vārdu; arī jebkurš piedāvājums atvēra visu.
+- **`supabase/rides-18-open-privacy.sql` (Nr. 30):** `requests_read` — tikai pasažieris un šoferis ar pieņemtu
+  piedāvājumu (`was_accepted`). Šoferu sarakstam `ride_requests_open(laukums)` un `ride_requests_coarse(id)`: ~1 km,
+  apdzīvotā vieta, laiks, vietas, statuss, pasažiera vērtējums — bez vārda, adreses, piezīmes, konta ID; ne anon.
+- **Lietotne v159** (`rides.js`, `rides-ui.js`): saraksts no jaunās funkcijas (pirms SQL Nr. 30 — vecais ceļš);
+  kartītē „Pasažieris”, vieta „Ap Rīga (~1 km)”, vērtējums un paskaidrojums; gaidošie piedāvājumi — aptuveni,
+  pieņemtie — precīzi (navigācija pie pasažiera kā līdz šim). Pasažiera formā paskaidrots, ko šoferi redz.
+- **Politika:** `privacy.html` 3. punkts papildināts (redzamība samazinājās — versija nemainās).
+- **Produkcijā:** Nr. 30 palaists 08.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ; `requests_read` =
+  `(user_id = auth.uid()) OR ride_request_exact(id)`; `ride_requests_open` — ne anon; braucieni neskarti (28).
+- Testi: `tests/open-privacy-test.sql` (14), `run.js` +3 (194/194), `run-sql.sh` 333/333.
+
+## B03 (audits 2) — kopbrauciena maksa = ceļa izdevumu daļa, ne peļņa (08.11.2026)
+
+- **Problēma:** kopš v92 šoferis drīkstēja prasīt līdz 300 € jebkuram braucienam, un lietotne ietur 10 % komisiju.
+  Tas izskatās pēc komercpārvadājuma („par maksu profesionālas darbības veidā”, Autopārvadājumu likums 1. p. 26. p.),
+  kam vajag licences kartītes, ATD reģistrāciju un datu sūtīšanu VID pēc katra brauciena (MK Nr. 541).
+- **Īpašnieka lēmums:** modelis „izdevumu dalīšana”.
+- **`supabase/rides-19-cost-share.sql` (Nr. 31):** griesti = attālums × 1,3 × 12 c/km, vismaz 2 € (Rīga → Liepāja ≈ 30,44 €);
+  šoferu saraksts atdod `cap_cents`; `ride_fare_cap_cents` — ne anon.
+- **Lietotne v160** (`rides.js`, `rides-ui.js`, `auth.js`): tā pati haversina formula (cents sakrīt ar datubāzi), lauks
+  „Ceļa izdevumu daļa (neobligāti, līdz X)”, skaidrs paziņojums, ja summa par lielu; noteikumi lietotnē.
+- **Noteikumi:** `terms.html` — „Kopbraucieni ir izdevumu dalīšana…”, versija 2026-11-08b (piekrišanas logs no jauna).
+- **Juristam un grāmatvedim:** dokuments „Maksājumu juridiskā sagatavošana” (jautājumi, MK 541 prasības, kontrolsaraksts
+  pirms `PAY_LIVE`). Īsti maksājumi paliek izslēgti, līdz jurists to apstiprina.
+- **Produkcijā:** Nr. 31 palaists 08.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ; Rīga → Liepāja = 3044;
+  `ride_fare_cap_cents` un `ride_requests_open` — ne anon; gaidošu piedāvājumu nebija, braucieni neskarti (28).
+- Testi: `tests/cost-share-test.sql` (9), `run.js` +3 (197/197), `run-sql.sh` 343/343, kartes tests — kārtībā.
+
+## B04 (audits 2) — ārējie servisi: sagatavota pāreja uz maksas plāniem (10.11.2026)
+
+- **Īpašnieka lēmums:** šobrīd 0 €; maksas servisus pērk kopā ar īsto maksājumu ieslēgšanu (`PAY_LIVE`), jo tieši tad
+  lietotne kļūst komerciāla. Cenas un noteikumi — README „Ārējie servisi: pāreja uz komerciālu lietošanu”.
+- **`services.js` (jauns, v161):** visu maršruta, meklēšanas un laikapstākļu serveru adreses vienā vietā; citur kodā tās
+  vairs nav ierakstītas (`nav.js`, `park-gl.js`, `places.js`, `app-gl.js`).
+- **Rezerves maršruta serveris:** ja OSRM demo neatbild, saka „par daudz” vai ir pauzē — `osrmFetch` jautā FOSSGIS
+  (routing.openstreetmap.de, tas pats OSRM API). „Nav maršruta” (4xx) rezervei nejautā. Viens serveris — ≤ 12 s.
+- **`supabase/functions/weather` (jauna, NAV izvietota):** laikapstākļi ar Open-Meteo maksas atslēgu no Secrets;
+  vieta noapaļota ~1 km, 10 min kešs, ≤ 30/min no IP, tikai vajadzīgie lauki; bez atslēgas — 503 (bezmaksas API neizmanto).
+  Lietotne to izmantos, tiklīdz `services.js` norādīs uz to (pievieno publisko anon atslēgu galvenē).
+- **Atsauces „Datu avoti”:** saites uz OSM autortiesībām un Open-Meteo (CC BY 4.0), FOSSGIS maršruti, „Labot karti”.
+- **Blakus atrastas un labotas kļūdas:**
+  - A13 „vispirms veselākais Overpass serveris” nestrādāja: `czNet.health` citos skriptos ir netguard.js iekšējais
+    objekts (bez `.health`) — tagad `czNetHealth()`. Konsolē statistika: `window.czNet.stats()`.
+  - Iestatījumu panelī Tab izkrita no paneļa, ja aizvērtā „Datu avoti” bija saites — fokusa slazds tagad neskaita
+    aizvērtas `<details>` saturu (`sheets.js`).
+- **Versijas v161:** services, netguard, sheets, nav, places, app-gl, park-gl.
+- Testi: `run.js` 203/203 (+6 B04), kartes tests kārtībā, `tests/weather-fn-test.ts` (deno) 12/12.
+
+## B05 (audits 2) — atrašanās vietas vaicājumi vairs neiet uz Krieviju; politikā visi karšu pakalpojumi (10.11.2026)
+
+- **Overpass:** izņemts rezerves serveris maps.mail.ru (VK, Krievija) — no lietotnes (`services.js` → `CZ_SERVICES.overpass`,
+  `app-gl.js`), CSP, `netguard.js`, nakts datu skripta `tools/build-osm.mjs` un vecā `app.js`. Paliek overpass-api.de (FOSSGIS,
+  Vācija). ES alternatīvu Private.coffee (Austrija) pārbaudīju — 10.11. neatbildēja, OSM forumā (03.2026) minēts kā slēgts,
+  tāpēc nav pievienots. Ja overpass-api.de neatbild: Mapillary zīmes, radari (data/osm/cameras.json) un stāvēšanas dati
+  (data/osm) strādā; OSM zīmes jaunās vietās ielādēsies, kad serveris atgriezīsies. Rezervei — savs Overpass (B04).
+- **jsDelivr (Mapillary zīmju ikonas):** piesaistīts konkrētam commit `1465def…` (agrāk `@master` — saturs varēja mainīties).
+  Pārbaudīts: ikona ielādējas. Pašu mitināšana (1543 ikonas, 11 MB) — nav vajadzīga.
+- **Privātuma politika 2026-11-10:** 2. punktā visi ārējie pakalpojumi (arī FOSSGIS maršruti, jsDelivr, Overpass, OSM API);
+  7. punktā — kur tie atrodas (ES / pietiekama aizsardzība / ASV) un „Lietotne neizmanto serverus Krievijā”.
+  `CZ_PRIVACY_VERSION = '2026-11-10'` — lietotāji redzēs piekrišanas logu vēlreiz. Tests pārbauda, ka katrs CSP serveris ir minēts politikā.
+- Versijas v162: services, netguard, mapillary, app-gl, auth (index, index-gl, admin).
+- Testi: `run.js` 206/206 (+3 B05), kartes tests kārtībā.
+
+## B07 (audits 2) — viltoti anonīmi konti: CAPTCHA un nelietotu kontu dzēšana (10.11.2026)
+
+- **Īpašnieka lēmumi:** Cloudflare Turnstile tagad; anonīmus kontus dzēst pēc 180 dienām bez lietošanas.
+- **`captcha.js` (jauns, v163):** Turnstile žetons jaunam kontam un e-pasta saitei (`auth.js` → `gotrue_meta_security`).
+  Cloudflare skripts tiek ielādēts tikai tad, kad vajag žetonu. Braucot (> 10 km/h) un fonā (ātruma dalīšana) — tikai neredzamā
+  pārbaude: ja vajag darbību, logs netiek rādīts (kļūda `captcha_needed`, teksts „Kad esi apstājies, mēģini vēlreiz”).
+  Kamēr `rides-config.js` → `captchaSiteKey` ir tukšs, nekas nemainās. CSP: `challenges.cloudflare.com` script-src un frame-src
+  (index, index-gl, admin).
+- **`supabase/account-2-anon-cleanup.sql` (Nr. 32):** `cz_anon_cleanup()` katru nakti (pg_cron „cz-anon-cleanup”, 02:23 UTC) —
+  anonīmi konti bez e-pasta, 180 d. bez pieslēgšanās (pēc `auth.sessions`); izlaiž aktīvu braucienu / maksājumu / šofera Stripe
+  kontu; ≤ 500 reizē; pieraksts `cz_cleanup_runs`. `account_erase()` — viena dzēšana arī `delete_my_account`.
+- **Privātuma politika 2026-11-10b:** Cloudflare (3. un 7. punkts), 180 dienas (8. punkts) — piekrišanas logs vēlreiz.
+- Versijas v163: captcha, auth, rides-config, rides-ui, traffic-gl, style-gl, admin.css.
+- Testi: `run.js` 213/213 (+7 B07), `run-sql.sh` (+ anon-cleanup-test), kartes tests kārtībā.
+- **Produkcijā:** Nr. 32 palaists 10.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ. growlab.cc (v163): CSP atļauj
+  Turnstile, Cloudflare skripts netiek ielādēts, atverot lietotni; ar Cloudflare testa atslēgām žetons iegūts, bez loga — `captcha_needed`.
+- **10.11.2026 (v164):** Turnstile logrīks izveidots (growlab.cc, Managed); publiskā Site Key ielikta `rides-config.js` — lietotne sūta žetonu.
+- **10.11.2026 — IZDARĪTS:** īpašnieks ieslēdza Supabase CAPTCHA (Turnstile, Secret Key tikai Supabase); anonīmās pieteikšanās
+  limits 30 stundā no IP (jau bija). Pārbaude growlab.cc: e-pasta saites pieprasījums ar Turnstile žetonu izdevās.
+
+## B06 (audits 2) — personīgais e-pasts publiskajā Git vēsturē (10.11.2026)
+
+- **Pārbaudīts:** repozitorija failos (arī visā vēsturē) personīgā adrese nav; tā ir tikai commit autora laukā (410 commit),
+  jo GitHub web lapa commit veido ar konta galveno e-pastu.
+- **Īpašnieks:** GitHub → Settings → Emails — „Keep my email addresses private” un „Block command line pushes that expose my email”.
+- **Vecā vēsture netiek pārrakstīta** (īpašnieka lēmums): adrese jau ir publiska, pārrakstīšana prasītu force push un sabojātu kopijas.
+- **Aizsardzība nākotnei:** CI darbs „Commit autori” (`tools/check-authors.sh`) — jaunajos commit (push / PR diapazonā) autoram
+  un iesniedzējam jābūt `…@users.noreply.github.com` vai `noreply@github.com`; žurnālā raksta tikai domēnu. Tests `run.js`
+  pārbauda visus repozitorija failus, ka tajos nav personīgu e-pastu (tikai atbalsta adrese).
+- **10.11.2026:** īpašnieks ieslēdza abus GitHub iestatījumus; B06 commit jau ar noreply autoru, CI „Commit autori” zaļš.
+- Testi: `run.js` 216/216 (+3 B06).
+
+## B08 (audits 2) — radaru datus varēja sabojāt bez konta (10.11.2026)
+
+- **Īpašnieka lēmumi:** konta nav — izveido anonīmo neredzami; balsis glabā 30 dienas.
+- **`supabase/radars-2-votes.sql` (Nr. 33):** `radar_report` un `radar_bad` tikai `authenticated` (anon tiesības atņemtas);
+  `radar_votes` — viena balss no konta katram radaram (g/b), 30 dienas (pg_cron „cz-radar-votes” 02:37 UTC), kontu dzēšot —
+  uzreiz. Limiti no konta: ≤ 120 ziņojumi/h, ≤ 100 jauni radari/diennaktī, ≤ 100 „nav radara”/h; kopējie griesti 50 000.
+  `good` / `bad` palielinās tikai par jaunu kontu (agrāk — par katru izsaukumu). `radar_list` bez izmaiņām.
+- **Lietotne (app-gl.js v165):** ziņojumam un „nav radara” — konta žetons (`token({ create: true, interactive: false })`);
+  ja neizdodas — 10 min pauze, ziņojumi paliek rindā.
+- **Privātuma politika 2026-11-10c:** radaru ziņošanai vajag anonīmu kontu; ieraksts 30 dienas (2., 3. un 8. punkts).
+- Testi: `run.js` 219/219 (+3 B08), `run-sql.sh` (+ radar-votes-test, 17 pārbaudes), kartes tests kārtībā.
+- **Produkcijā:** Nr. 33 palaists 10.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ. growlab.cc — v165 (privātums 2026-11-10c).
+
+## B09 (audits 2) — visu lietotāju vārdus un auto varēja izlistēt (10.11.2026)
+
+- **`supabase/rides-20-profiles-privacy.sql` (Nr. 34):** `profiles_read` vairs nav `true` — `profile_visible(id)`: savs profils;
+  pasažierim — šoferi, kas piedāvāja braucienu; šoferim — pasažieris, kurš pieņēma viņa piedāvājumu (arī vēsturē).
+  Indeksi `ride_offers_driver_idx`, `ride_requests_user_idx`.
+- Lietotne nav jāmaina: tā lasa profilus tikai šajos gadījumos (savs, `offersFor`, `myOffers`); vēsture un administrators —
+  servera funkcijas (security definer).
+- **Privātuma politika:** 3. punkts precizēts (redzamība samazināta — jauna piekrišana nav vajadzīga, versija tā pati).
+- Testi: `run.js` (+2 B09), `run-sql.sh` (+ profiles-privacy-test, 14 pārbaudes; open-privacy-test atkārtoti).
+- **Produkcijā:** Nr. 34 palaists 10.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ.
+
+## B10 (audits 2) — šofera Stripe konta ID varēja ierakstīt pats (10.11.2026)
+
+- **Problēma:** politika „driver_accounts insert own” pārbaudīja tikai `user_id` — caur REST varēja ierakstīt jebkuru `acct_…`.
+  Naudu tas nenovirzīja (ride-pay pirms maksājuma pārbauda Stripe konta `cz_user`), bet ieraksts bija nepatiess.
+- **`supabase/rides-21-driver-accounts.sql` (Nr. 35):** insert politika dzēsta; `anon`/`authenticated` — bez INSERT/UPDATE;
+  `driver_account_link(user, acct)` — tikai `service_role`; viens Stripe konts — vienam lietotājam.
+- **ride-pay:** konta piesaiste — `linkDriverAccount` → `rpc/driver_account_link` ar servisa atslēgu; ja Nr. 35 vēl nav
+  palaists (404 / PGRST202) — vecais ceļš. Secība produkcijā: 1) izvietot ride-pay, 2) palaist Nr. 35.
+- Testi: `run.js` (+2 B10, linkDriverAccount izpildīts ar imitācijām), `run-sql.sh` (+ driver-accounts-test, 11 pārbaudes).
+- **Produkcijā (10.11.2026, ar īpašnieka atļauju):** ride-pay izvietota no repozitorija (sha256 sakrīt, bez pieteikšanās
+  atbild 401 „Nav pieteicies”), tad Nr. 35; `status.sql` — VISS KĀRTĪBĀ.
+
+## B11 (audits 2) — galvenais zars nav aizsargāts; vietnē nonāca arī sarkani starpposmi (10.11.2026)
+
+- **Īpašnieka lēmums:** izvietot tikai pēc zaļiem testiem; main aizsargāt pret dzēšanu un force push; PR nav obligāts.
+- **`tests.yml`:** jauns darbs `deploy` — `needs: [js, sql, authors, map]`, tikai main (ne PR), `actions/jekyll-build-pages`
+  (tas pats Jekyll un `_config.yml`), `upload-pages-artifact`, `deploy-pages`; atļaujas `pages: write`, `id-token: write` tikai šim darbam.
+- **Robotu darbplūsmas** (`osm-data`, `vendor`, `android-lock`, `android`): pēc `git push` — `gh workflow run tests.yml --ref main`
+  (`actions: write`), lai arī to izmaiņas tiktu pārbaudītas un izvietotas.
+- **Vajag īpašnieku (GitHub iestatījumi):** 1) Settings → Pages → Source = GitHub Actions; 2) Settings → Branches → Add rule
+  `main` (bez atzīmēm: aizliedz dzēšanu un force push).
+- Testi: `run.js` (+2 B11).
+
+## B12 (audits 2) — lietotnes kļūdas produkcijā nebija redzamas (11.11.2026)
+
+- **`errlog.js` (jauns, v166):** `error` + `unhandledrejection` → `rpc/client_error`; attīrīšana (e-pasti, JWT, atslēgas, URL
+  parametri, koordinātas, garas ciparu virknes), tikai šīs vietnes faila nosaukums; ≤ 5 lapas ielādē, katra kļūda vienreiz;
+  ignorē tīkla pārtraukumus, paplašinājumus, „Script error.”, ResizeObserver; lietotnē — tikai ar piekrišanu (`czConsentOk`).
+  Ielādējas pirmais pēc `guard.js` (index.html, index-gl.html, admin.html). `czReportError(e, 'kur')` — ziņošanai no koda.
+- **`supabase/client-errors.sql` (Nr. 36):** `client_errors` (diena + nospiedums, skaitītājs), `client_error` (anon, ≤ 300 jaunas/d),
+  `admin_client_errors`, 30 d. (pg_cron „cz-client-errors”).
+- **admin.html (v166):** cilne „Kļūdas” (pēdējās 7 dienas; šodienas skaits uz cilnes).
+- **Privātuma politika:** 2. un 8. punkts precizēts (bez jaunas piekrišanas — nav personas datu).
+- Testi: `run.js` (+3 B12), `run-sql.sh` (+ client-errors-test, 10 pārbaudes).
+- **Produkcijā:** Nr. 36 palaists 11.11.2026 ar īpašnieka atļauju; `status.sql` — VISS KĀRTĪBĀ. Pārbaude: `client_error` bez konta → true;
+  `admin_client_errors` bez konta → atteikts. growlab.cc ielādē `errlog.js?v=166`.
+
+## B13 (audits 2) — nebija datubāzes rezerves kopiju (11.11.2026)
+
+- **Lēmums (īpašnieks):** bez maksas — privāts repozitorijs `RicardsL7/cela-zimes-backup` ar GitHub Actions (Supabase Pro
+  $25/mēn. atteikts). Kopija šajā publiskajā repozitorijā atmesta: artefakti publiski.
+- **`cela-zimes-backup`:** `backup.yml` katru nakti 03:17 — pārbauda, ka repozitorijs privāts; `pg_dump` public + auth; pārbaude
+  (≥ 30 tabulas, auth.users, izmērs); AES-256 (`BACKUP_PASSPHRASE`) + atšifrēšanas pārbaude; artefakts 14 dienas; `LAST.md`
+  (lai GitHub neaptur ieplānoto darbu). Pirmā kopija 11.11.2026 02:49 — zaļa (53 s, 103 KB).
+- Īpašnieks: izveidoja privāto repozitoriju, nomainīja datubāzes paroli, ielika Secrets `SUPABASE_DB_URL` (Session pooler)
+  un `BACKUP_PASSPHRASE`.
+- **`supabase/MIGRATIONS.md`:** „Datu rezerves kopija un atjaunošana (B13)” — atšifrēšana, pg_restore jaunā projektā, pārbaudes.
+- **`tools/restore-cron.sql`**, **`tools/backup-counts.sql`** (jauni).
+- **Testi:** `run-sql.sh` (+4: pg_dump → jauna datubāze → status.sql, rindu skaits, pazaudēti cron darbi → restore-cron.sql),
+  `run.js` (+2 B13: cron saraksts, nekāda datubāzes eksporta šī repozitorija darbplūsmās, README).
+- **Nav pārbaudīts:** īsta atjaunošana no šīs kopijas jaunā Supabase projektā (ieteicams reizi gadā).
+
+## B14 (audits 2) — nebija bezsaistes režīma (11.11.2026)
+
+- **`sw.js` (jauns, service worker, `CZ_SW_VERSION` 167):** lietotnes lapa un visi tās faili (no `index-gl.html` uzstādot; vecās
+  `?v=` versijas dzēš), `data/` (vispirms tīkls, 6 s), pamatkartes stils (vispirms tīkls) un flīzes/burti/ikonas (≤ 4000,
+  30 d.; OSM flīzes 7 d.), Mapillary zīmju ikonas (jsDelivr, piesaistīts commit). Lapa — vispirms tīkls, bez tīkla / > 8 s —
+  saglabātā; nesaglabāta lapa — „Nav interneta” lapa. Nekad: Supabase, Mapillary API/flīzes, maršruti, meklēšana, admin.*, POST.
+  Citu failu kešus (`cz-api-v1`, `cz-mly-tiles-v1`) neaiztiek.
+- **`pwa.js` (jauns, v167):** reģistrē `sw.js` (`updateViaCache: 'none'`; ne Android lietotnē — tur noņem); paziņojums
+  „Nav interneta” / „Internets atkal ir” zem meklēšanas joslas (navigācijas laikā — zem pagrieziena joslas).
+- **PWA:** `manifest.webmanifest`, `icons/` (192, 512, maskable 512, apple-touch 180; avots `icons/icon.svg`).
+  index.html / index-gl.html: manifests, ikonas, `pwa.js?v=167`, `style-gl.css?v=167`.
+- **`tools/sw-kill.js`:** avārijas izslēgšana (sw.js vietā) — noņem sw.js un tā kešus, bez pārlādes cilpas.
+- **Privātuma politika** 2. punkts: ierīcē glabājas arī lietotnes faili un apskatītās kartes daļas (bez jaunas piekrišanas).
+- **Testi:** `run.js` (+6 B14), `tests/offline-smoke.js` (jauns, CI darbā „Kartes dūmu tests”): reģistrācija, kešs (nav
+  Supabase/admin/Mapillary), bez tīkla lapa + skripti + kartes stils + paziņojums, admin.html netiek rādīts no keša,
+  tīkls atpakaļ, Android (Capacitor) — nereģistrē, avārijas izslēgšana. `map-smoke.js` — `serviceWorkers: 'block'`.
+- **Nav pārbaudīts:** īstā telefonā (Android Chrome, iPhone Safari) — instalēšana un bezsaiste; Android lietotnē bezsaistes
+  palaišana paliek kā līdz šim (`mobile/www/index.html`).
+
+## B15 (audits 2) — 33 skripti, viss ielādējas uzreiz; versijas ar roku (11.11.2026)
+
+- **`tools/build.mjs` (jauns):** izvietojot — esbuild saspiešana (bez apvienošanas, sintakse netiek pārveidota; pārbauda
+  globālos nosaukumus un sintaksi) un `?v=` → satura jaucējvērtība (sha256, 10 zīmes). Bez `--minify` — bez atkarībām.
+- **CI (`tests.yml`):** darbs „Kartes dūmu tests” — `git archive` kopija → build → `map-smoke.js` un `offline-smoke.js`
+  būvētajai vietnei → artefakts `vietne`; darbs „Vietne” to izvieto (Jekyll `source: ./site`, bez checkout). esbuild 0.25.5.
+- **`lazy.js` (jauns, v168):** 9 faili (≈ 1/3 koda: „Kopā”, stāvēšana, Garāža, citi braucēji) — pēc `app-gl.js` init;
+  `data-init` funkcijas; agrs spiediens uz pogu tiek atcerēts; rezerve — pēc lapas `load`. `app-gl.js` v168: `czLazyStart()`.
+- **`sw.js` v168:** uzstādot neielādē vēlreiz nemainīgus failus (`?v=`, `vendor/`), kas jau ir kešā; ja ierīce zina, ka tīkla nav
+  (`navigator.onLine === false`), lapu, datus un kartes stilu atdod no keša uzreiz (negaida tīkla kļūdu).
+- **`offline-smoke.js`:** kartes stila pārbaude — vai ielādēts tieši testa stils (avots „t”), nevis `map.isStyleLoaded()`, kas gaida
+  arī visus lietotnes atjauninātos avotus (lokāli ≈ 1 no 7 reizēm false — tests bija nestabils).
+- **Testi:** `run.js` (+6 B15; 3 vecie pielāgoti vēlajai ielādei), `map-smoke.js` (vēlā ielāde: visi faili, init; „Kopā” uzspiests,
+  kamēr `rides-ui.js` vēl ielādējas — atveras pēc ielādes), `offline-smoke.js` (vēlā ielāde bez tīkla no keša; hash versijas).
+- **Nav pārbaudīts lokāli:** esbuild saspiešana (šeit nav pieejama) — to pārbauda CI ar tiem pašiem testiem būvētajai vietnei;
+  ja tie neizdodas, vietne netiek izvietota.
+
+## B16 (audits 2) — grūti uzturams kods un mantotie faili (27.11.2026)
+
+- **Dzēsti** `app.js`, `basemap.js`, `roads.js`, `signlayer.js`, `style.css` (1 315 rindas, nekur neielādēti).
+- **`index-gl.html` → pāradresācija** (`redirect.js`: `location.replace('./' + ?parametri + #)`, bez JS — `<noscript>` meta
+  refresh); lietotnes lapa tikai `index.html`. `sw.js` v169: uzstādot lasa `index.html`; bez tīkla `/index-gl.html` → saglabātā lapa.
+- **`app-gl.js` (3 641 → 1 982 rindas) daļās:** `app-osm-gl.js` (586), `app-alerts-gl.js` (551), `app-reports-gl.js` (266),
+  `app-places-gl.js` (272), `app-start.js` (`init()`). Kods pārcelts bez izmaiņām (pārbaudīts: rindas sakrīt, izņemot galvenes).
+- **`tools/check-js.mjs` + `tools/check-js.d.ts` (jauni):** TypeScript pārbaude pa lapām (index.html, admin.html, sw.js);
+  CI — typescript 6.0.3. Šobrīd: 0 kļūdas, 12 brīdinājumi (neizmantoti nosaukumi — `VEHICLE_PROFILES`, `cachedRoute` u.c.;
+  atstāti, jo nekaitē). Pārbaudīts, ka tā atrod pārrakstītu nosaukumu, dubultu deklarāciju, dubultu atslēgu, switch bez break;
+  ja `tsc` nav vai konfigurācija kļūdaina — neizdodas (nevis „0 kļūdas”).
+- **Testi:** `run.js` (+4 B16; 45 vietas ar `index-gl.html` pārveidotas; app-gl.js teksta testi lasa visas daļas — `czAppSrc()`),
+  `map-smoke.js` (atver `index.html`; pāradresācija `index-gl.html?code=abc#tok=1` → `/?code=abc#tok=1`).
+
+## B17 (audits 2) — testi pārbauda uzvedību, ne tekstu (27.11.2026)
+
+- **E2E ar īstiem Supabase servisiem** (`tests/e2e/`): `stack.js` (PostgreSQL + Supabase Auth v2.199.0 + PostgREST v12.2.3 +
+  37 migrācijas, bez Docker), `bootstrap.sql` (lomas kā Supabase, pg_cron aizstājējs), `rides-flow.js` (26 soļi, 2 cilvēki caur
+  lietotnes pogām — sk. README „Uzvedības testi (B17)”). CI darbs `e2e` (fiksētas versijas + SHA-256); `deploy` gaida arī to.
+  Lokāli: viena nestabila reize (šoferis vēl nebija saņēmis GPS vietu) — tests tagad gaida GPS kā telefonā; pēc tam 7 reizes pēc kārtas zaļš (~40 s).
+- **E2E atrada kļūdu:** konta izveidē piekrišanas (noteikumi, privātums) serverī tika ierakstītas divreiz (divi vienlaicīgi
+  `syncConsent`). `auth.js` — vienlaicīgi izsaukumi apvienoti (+ `run.js` tests, kas bez labojuma neizdodas).
+- **SQL uzvedības tests atrada kļūdu:** viens konts, divreiz izsaucot `report_vote(…, 'gone')`, varēja viens pats paslēpt jebkuru
+  ziņojumu (`no_streak`). Labojums `supabase/reports-2-vote-once.sql` (Nr. 37): tā pati balss no tā paša konta netiek skaitīta otrreiz.
+  Produkcijā palaists 27.11.2026 (ar īpašnieka atļauju); `status.sql` — VISS KĀRTĪBĀ.
+- **Jauni SQL scenāriji:** `reports-test.sql` (14), `ratings-stats-test.sql` (36), `permissions-test.sql` (20) — aizstāj SQL
+  faila teksta pārbaudes `run.js` (133 → 50). Divi vecie teksta testi pārbaudīja jau aizstātu failu (coins-2 `presence_nearby`
+  anon tiesības — A16 tās noņēma; reports.sql „2 dažādi vairs nav” — coins-1 to mainīja).
+- **Versijas:** 48 pārbaudes ar konkrētiem `?v=` numuriem dzēstas (versiju nosaka būvēšana, B15); viena pārbaude — katram lapas
+  failam ir `?v=` un fails eksistē. B11 `deploy needs` tests — vairs ne konkrēts teksts, bet „visi darbi”.
+- **Nav pārbaudīts lokāli:** E2E uz būvētās (saspiestās) vietnes (esbuild šeit nav); E2E CI vidē pārbauda pirmais CI palaidiens.
+
+## B18 (audits 2) — kartes maksājumi Stripe testa režīmā (28.11.2026)
+
+- **`PAYMENTS-TEST.md` (jauns):** 12 soļi ar īstu Stripe testa režīmu (Connect konts, 4242, 3-D Secure, atcelšana → automātiska
+  atmaksa, šofera atmaksa, daļēja atmaksa panelī, noraidīta karte, „Resend” webhook, strīds `…0259`, divas cilnes), webhook
+  notikumu saraksts, rezultātu tabula un `PAY_LIVE` priekšnosacījumi.
+- **`stripe-webhook`:** strīdi `charge.dispute.created/updated/closed/funds_withdrawn/funds_reinstated` — brauciena ID no
+  maksājuma, `stripe_events` (`dispute_needs_response`, `dispute_closed_lost` …) un žurnālā (termiņš); statuss nemainās.
+  Agrāk strīdi tika ignorēti — īpašnieks par tiem uzzinātu tikai no Stripe e-pasta.
+- **`tools/pay-check.sql`, `tools/pay-recent.sql` (jauni, tikai lasa):** problēmu pārbaude un pēdējie maksājumi ar webhook
+  notikumiem; `run-sql.sh` tos palaiž tikai lasīšanas transakcijā.
+- **Testi:** `run.js` — visa webhook programma ar viltotu Stripe / datubāzi (5 jauni; F19 teksta tests aizstāts; teksta
+  pārbaudes 1148 → 1136); `run-sql.sh` +2. `deno check` abām funkcijām (Stripe bibliotēka — tipu aizstājējs, jo npm šeit nav).
+- **Izvietots 28.11.2026:** `stripe-webhook` (Supabase panelī; kods sakrīt ar repozitoriju — SHA-256 `c41ea7e2252412f8…`;
+  „Verify JWT” izslēgts kā līdz šim).
+- **28.11.2026:** īpašnieks Stripe testa webhook pievienoja 5 strīdu notikumus (kopā 14).
+- **Atlikts līdz lietotnes palaišanai:** `PAYMENTS-TEST.md` 12 soļi ar diviem paša testa kontiem. Bez tiem `PAY_LIVE` neieslēgt.
+
+## B19 (audits 2) — Android parakstītais laidiens: pārbaudes, lai pirmais laidiens izdodas (28.11.2026)
+
+- **Kas bija:** A14 cauruļvads gatavs, bet nekad nav palaists ar atslēgu; nepareizs GitHub Secrets → neskaidra Gradle kļūda;
+  parakstītais APK emulatorā netika pārbaudīts (testēja tikai testa APK); neviens nepārbaudīja, vai jaunā versija
+  atjauninās virs iepriekšējās; Android darbplūsmas uz `ubuntu-latest` (tagad 26.04 — tā pati problēma kā testiem).
+- **`mobile/scripts/signing-check.sh` (jauns):** pirms būvēšanas pārbauda atslēgu — nav faila / nepilns base64 / nav atslēgas
+  fails / nepareiza parole / nepareizs alias (parāda esošos) / PKCS12 ar atšķirīgu atslēgas paroli / JKS nepareiza
+  atslēgas parole / nav privātā atslēga / derīgums beidzies → kļūda latviski; derīgums < 22.10.2033 → Play brīdinājums.
+  Paroles neizdrukā; atslēgas fails 600. `ANDROID_KEY_ALIAS` (celazimes) un `ANDROID_KEY_PASSWORD` (= faila parole) vairs nav obligāti.
+- **`mobile/scripts/verify-release.sh` (jauns):** pēc būvēšanas — APK paraksts derīgs (v2), parakstītājs viens un tieši mūsu
+  sertifikāts (tas pats SHA-256, kas assetlinks.json), nav debuggable, pakotne, versionCode; AAB — paraksts un sertifikāts.
+  assetlinks.json SHA-256 tagad nāk no pārbaudītā faila (darbplūsmā vairs nav `keytool -storepass`).
+- **`mobile/scripts/release-test.sh` (jauns), darbs „device”:** parakstītais laidiens emulatorā — uzinstalē iepriekšējo
+  publicēto APK, jauno virsū (cits paraksts → „PARAKSTS ATŠĶIRAS”, mazāks versionCode → kļūda), palaišana bez avārijām,
+  App Links stāvoklis (informācijai). Publicē tikai pēc abiem ierīces testiem.
+- **Visas darbplūsmas** — `ubuntu-24.04` (android, android-lock, monitor, osm-data, vendor; tests jau bija).
+- **`mobile/README.md`:** soli pa solim (Windows keytool ceļš, `-storetype PKCS12`, viena parole, rezerves kopija,
+  tabula ar 2 obligātiem + 2 neobligātiem Secrets), telefona tests 10 soļos ar rezultātu tabulu, Play prasības jauniem
+  personīgajiem kontiem (12 testētāji 14 dienas).
+- **Testi:** `run.js` +6 (263/263) — visi trīs skripti palaisti ar viltotiem `keytool` / `apksigner` / `aapt` / `adb` (14 +
+  7 + 6 gadījumi); regulāro izteiksmju skaits nepalielinājās.
+- **Nav pārbaudīts:** īsta atslēga GitHub Actions (to izveido tikai īpašnieks), īsts telefons, Play konts.
+- **Jādara īpašniekam:** `mobile/README.md` 1.–6. solis (atslēga, 2 Secrets, Run workflow), telefona tests, vēlāk Play konts.
+
+## B20 (audits 2) — valodas: latviešu, angļu, krievu (28.11.2026)
+
+- **Lēmums (īpašnieks):** „visas valodas” → iebūvētas latviešu, angļu un krievu; citām — angļu versija + pārlūka tulkotājs;
+  jaunu iebūvētu valodu var pievienot ar vienu vārdnīcas failu.
+- **`i18n.js` (jauns, `<head>`):** valoda — `?lang=` → saglabātā (`cz.lang`) → pārlūka valoda (latviešu, ja tā sarakstā;
+  krievu, ja pirmā; citādi angļu); vārdnīcu ielādē tikai vajadzīgo (latviešu lietotājiem nekas papildus); tulko tekstu un
+  `title` / `aria-label` / `placeholder` / `alt`, arī vēlāk pievienoto (MutationObserver); `{*}` — mainīgie (iekšā arī
+  tulko, piem. tēla vārdu); pārlūka logi (`confirm`); saites uz privātuma politiku / noteikumiem → tulkojums;
+  `<html lang>`. Pirmā atvēršana — valodas logs virs piekrišanas loga (fokuss tajā, Tab riņķo).
+- **`i18n-en.js`, `i18n-ru.js` (1380 teksti), `i18n-skip.json` (211 — kods, ne teksts):** visi lietotnes teksti — JS,
+  `index.html`, servera kļūdas (SQL `raise exception`, Edge Functions). `tools/i18n-extract.mjs` — izvilkšana (bez
+  komentāriem un regulārajām izteiksmēm; `${…}` un `'teksts: ' + x` → `{*}`; HTML pa gabaliem).
+- **Iestatījumi → Valoda** (latviešu / English / Русский; mainot — pārlādē).
+- **`privacy-en/ru.html`, `terms-en/ru.html`:** pilni tulkojumi ar piezīmi, ka noteicošā ir latviešu versija; latviešu
+  lapās — saites uz tulkojumiem.
+- **Testi:** `run.js` +6 (269/269) — izvēle, tulkotājs, vārdnīcu pilnība un mainīgo skaits, izvilkšana, `index.html`,
+  tulkoto lapu versijas; kartes dūmu tests — jauns lietotājs ar angļu pārlūku → logs → „Русский” → krieviski (piekrišana,
+  iestatījumi, „Kopā”, „Garāža” bez latviešu teksta), `?lang=en`, 4 jaunās lapas bez CSP pārkāpumiem; E2E — valodas
+  izvēle pirms piekrišanas (26/26); bezsaistes tests — vārdnīcas kešā.
+- **Nav pārbaudīts:** krievu tulkojumu kvalitāte (vērts, lai izlasa dzimtās valodas runātājs); garu tekstu izkārtojums
+  šauros ekrānos visās panelēs; tulkoto juridisko tekstu atbilstība (jurists).
+- **Netulkots:** admin lapa, Supabase e-pasta vēstules, Android bezsaistes lapa.
+
+## B21 (audits 2) — pārāk mazi pieskāriena laukumi (28.11.2026)
+
+- **„Kā ieslēgt?”** (statusa josla, ja atrašanās vieta liegta): 74 × 22 → 90 × 46 px; **kartes atsauču saites**
+  (© OpenStreetMap, OpenFreeMap, Mapillary): 12 → 34 px augstas. Ar `padding` + negatīvu `margin` — teksts un izkārtojums
+  tieši tādi paši kā agrāk (pārbaudīts ekrānuzņēmumā).
+- Pārbaudīta visa lietotne (galvenais skats, iestatījumi, „Kopā”, „Garāža”, ziņošana, vietas, stāvēšana, ar un bez
+  atrašanās vietas): citu laukumu < 24 × 24 nav. Divi `select` iestatījumos ir paslēpti (tos aizstāj 44 px pogas).
+  Saites teikumu vidū („Par lietotni”) — WCAG izņēmums.
+- **Tests:** kartes dūmu tests mēra visus redzamos laukumus (galvenais skats ar atvērtām kartes atsaucēm, iestatījumi,
+  bez atrašanās vietas atļaujas — statusa josla un ziņošanas logs); ar veco CSS tas ir sarkans (pārbaudīts).
+
+## B22 (audits 2) — ride-pay CORS tikai lietotnes adresēm (28.11.2026)
+
+- **Kas bija:** `ride-pay` atbildēja ar `Access-Control-Allow-Origin: *` — jebkura vietne varēja sūtīt pieprasījumus
+  (darbībām vajadzēja lietotāja JWT, tāpēc tiešs risks mazs).
+- **Tagad:** `corsFor()` — atļautas tikai lietotnes adreses (kā `weather`: growlab.cc, www.growlab.cc, ricardsl7.github.io,
+  localhost izstrādei) un Capacitor (`https://localhost`, `capacitor://localhost`); `Vary: Origin`; priekšpārbaude 204.
+  Svešai adresei — 403 jau pirms pieteikšanās pārbaudes (ne Stripe, ne datubāze netiek aiztikti). Visām atbildēm (arī
+  kļūdām) ir pareizais Allow-Origin, lai lietotne redz kļūdas tekstu.
+- **Testi:** `run.js` +3 (272/272) — visa `ride-pay` programma Node vidē: 7 atļautas adreses (priekšpārbaude, atbilde,
+  kļūda), 8 svešas (arī `growlab.cc.evil…`, `http://growlab.cc`, `null`) → 403 bez neviena pieprasījuma; bez Origin —
+  kā līdz šim; nevienā funkcijā nav `*`.
+- **Izvietots 28.11.2026** (Supabase panelī; kods sakrīt ar repozitoriju — SHA-256 `5c618eebd3ce0ded…`; „Verify JWT” ieslēgts
+  kā līdz šim). Pārbaudīts dzīvajā vietnē: no https://growlab.cc priekšpārbaude iziet (vārti noraida tikai nederīgu JWT —
+  401), no https://supabase.com pārlūks pieprasījumu bloķē.
+
+## B23 (audits 2) — piekrišanas logs retāk un ar „kas mainījies” (28.11.2026)
+
+- **Kas bija:** politikas versijas 2026-11-08, 08b, 10, 10b, 10c — piekrišanas logs vairākas reizes dažās dienās, bez ziņas,
+  kas mainījies → pieradums spiest „Piekrītu” nelasot.
+- **Kārtība (README — B23):** būtiskas izmaiņas krāj vienā laidienā (abi dokumenti kopā, ≥ 14 dienas starp laidieniem —
+  tests); nebūtisks precizējums — ieraksts „(precizējums, bez jaunas piekrišanas)”, versija nemainās.
+- **Piekrišanas logs:** ja agrāk piekrita vecākai versijai — zem „ir mainīti” saraksts „kas mainījies” (tikai izmaiņas kopš
+  viņa versijas, līdz 6; `auth.js` `CZ_POLICY_CHANGES`, `czPolicyChangesSince`), arī angliski un krieviski.
+- **Noteikumiem** pievienota sadaļa „9. Izmaiņas” (vēsture 2026-11-08, 2026-11-08b); abos dokumentos — kārtības teksts un
+  ieraksts „2026-11-28 (precizējums, bez jaunas piekrišanas)”. **Versijas nemainītas** — lietotājiem logs neparādās.
+- **Testi:** `run.js` +4 (276/276); vecie testi vairs nav piesieti konkrētai versijai (salīdzina ≥), tāpēc nākamā
+  politikas izmaiņa tos nelauž; kartes dūmu tests — lietotājs ar veco piekrišanu redz logu ar 3 izmaiņām; E2E 26/26.
+
+## B24 (audits 2) — tabulu tiesības tikai vajadzīgās (28.11.2026)
+
+- **Kas bija:** Supabase noklusējums — `anon` un `authenticated` lomām VISAS tiesības gandrīz visās tabulās (arī TRUNCATE,
+  kas neievēro RLS). No datu noplūdes sargāja tikai RLS; maciņa, monētu, ziņojumu, klātbūtnes, statistikas, adminu tabulas
+  būtu atvērtas, ja kāds kļūdas pēc pievienotu politiku vai izslēgtu RLS. Jaunas tabulas automātiski saņēma visu.
+- **Labots:** `supabase/grants-1-tables.sql` (SQL Nr. 38) — viss nost, `authenticated` atpakaļ tikai to, ko lietotne dara
+  tieši (10 tabulas; `ride_offers` / `ride_requests` mainīt — tikai `status`; `ride_payments` — tikai lasīt; `user_reports` —
+  tikai pievienot). `anon` tabulām tieši — nekas (bez konta viss iet caur funkcijām). Jaunām tabulām automātisku tiesību nav.
+- **status.sql** pārbauda arī TRUNCATE / REFERENCES / TRIGGER, kolonnu tiesības visām tabulām un ziņo par jaunu tabulu ar
+  lietotnes tiesībām.
+- **Testi:** SQL 1041/1041 (jauns `tests/grants-test.sql` — 21 pārbaude: precīzs saraksts, lietotnes ceļš caur lietotnes
+  lomām, atteikumi; kopbraucienu scenāriji vēlreiz gala datubāzē); `run.js` +3 (279/279) — katram lietotnes un ride-pay
+  tiešajam tabulas izsaukumam ir tiesības un katrai tiesībai ir izmantotājs; E2E 26/26.
+- **Produkcijā palaists 28.11.2026** (ar īpašnieka atļauju; fails sakrīt ar repozitoriju — SHA-256 `8fb3e8db51b35d48…`),
+  pēc tam `status.sql` (jaunā, ar tiesību pārbaudēm) → VISS KĀRTĪBĀ.
+- **Pārbaudīts dzīvajā vietnē 29.11.2026 (īpašnieks, dators + iPhone):** brauciens → piedāvājums → pieņemšana → precīza vieta
+  šoferim → čats abos virzienos → iekāpa → pabeigts → vērtējumi — bez kļūdām. Tajā pašā reizē atrasta un labota iPhone
+  kļūda: valodas izvēles logs nereaģēja (piekrišanas logs to padarīja „inert”; sheets.js / i18n.js, kartes dūmu tests).
+
+## Tarifs licencētiem pārvadātājiem (29.11.2026, īpašnieka lēmums „B — īsts pārvadājums”)
+
+- **Kas:** licencētam (īpašnieka apstiprinātam) pārvadātājam cena pēc tarifa — iekāpšana 1,00 € + 0,50 €/km + 0,15 €/min,
+  mazākā 2,50 €; to aprēķina un fiksē datubāze (šoferis nemaina), pasažieris redz sadalījumu un „Licencēts pārvadātājs” pirms
+  pieņemšanas. Šoferi bez licences — kopbrauciens ar izdevumu griestiem kā līdz šim (B03). Lauks „Ceļa izdevumu daļa
+  (neobligāti, līdz 2,00 €)” → „Ceļa izdevumi, līdz X €” (tikai bez licences).
+- **Licence:** šoferis iesniedz (pārvadātājs, ATD atļaujas Nr., auto numurs) → admin.html „Šoferi” → apstiprina / atsaka.
+- **Fails:** `supabase/fares-1-tariff.sql` (SQL Nr. 39); `rides.js`, `rides-ui.js`, `admin.*`, `ride-pay` (Stripe produkta
+  nosaukums „Brauciens” pārvadātājam); noteikumi un privātuma politika 2026-11-29 (lv/en/ru) — lietotājiem logs „ir mainīti”.
+- **Testi:** SQL 1146/1146 (jauns `tests/fares-test.sql` — 32), `run.js` 282/282 (JS formula = SQL), E2E 31/31 (licences
+  iesniegšana → apstiprināšana → tarifa cena → pasažieris redz sadalījumu), kartes un bezsaistes dūmu testi.
+- **Produkcijā 29.11.2026** (ar īpašnieka atļauju): SQL Nr. 39 (SHA-256 `98587935d9383db7…`) → `status.sql` VISS KĀRTĪBĀ;
+  `ride-pay` izvietots (kods = repozitorijs, `9f8fbb6f1ec05d29…`, „Verify JWT” ieslēgts).
+- **Juridiski (pirms PAY_LIVE):** platformas pienākumi (ATD, VID dati par braucieniem), čeki, nodokļi — jurists (B03).
+- **29.11.2026, īpašnieka lēmums:** lietotnes komisiju lietotājiem vairs nerāda („ar karti tu saņem X €”, „cenu mīnus 10 %
+  komisija”, „pirms lietotnes komisijas”); šoferis redz tikai cenu. Komisija paliek noteikumos (5. punkts) — tests to pārbauda.
+  „Licencēts pārvadātājs” un tarifa sadalījums paliek.
+
+## ☰ Izvēlne, iestatījumi pa sadaļām, tumšais režīms pēc saules (29.11.2026)
+
+- **Īpašnieka vēlme (kā Waze):** ☰ izvēlne augšā pa kreisi; iestatījumi pa sadaļām; Kartes attēlojums — tumšais režīms
+  (pēc saules / gaišs / tumšs / kā telefonā), 3D / Auto / 2D, ziemeļi augšā, automātiska tālummaiņa; gaišais / tumšais —
+  visai lietotnei (karte + paneļi), pēc saullēkta / saulrieta tavā vietā.
+- **Faili:** `theme.js`, `menu.js` (jauni), `index.html`, `style-gl.css`, `app-gl.js`, `sheets.js`, tulkojumi (lv / en / ru).
+- **Testi:** `run.js` 287/287 (saullēkts / saulriets Rīgā ±4 min pret zināmām vērtībām, izvēles, CSS, kamera, izvēlne);
+  kartes dūmu tests (☰ ar tastatūru un peli, Esc, fokuss, iestatījumu apakšlapas, tumšais ↔ gaišais maina fona krāsu un
+  kartes stilu, pieskāriena laukumi ≥ 44 px visās lapās un izvēlnē, krievu valodā nav latviešu teksta); bezsaistes tests;
+  E2E 31/31. Pārbaudīts iPhone SE un iPhone 13 izmērā (lv / ru / en).
+
+## Gājēju pārejas atpakaļ kartē + brīdinājums tuvojoties (29.11.2026)
+
+- **Īpašnieka vēlme:** dizains „C” (dzeltens rombs ar gājēju un zebru) dienai un naktij; pārejas atkal redzamas kartē;
+  signāls, kad šoferis tuvojas pārejai (kā Waze: kartīte „Pēc X m” + pulsējoši apļi ap ikonu).
+- **Kā:** jauns brīdinājuma tips `crossing` (grupa „infra”, nav kopsavilkumā, punkti tikai no tuvinājuma 12); kartīte un
+  pulss ≤ 150 m priekšā, lai pāreja neaizsedz svarīgākus brīdinājumus tālāk. Skaņa / balss — vēl nav (iespējams vēlāk).
+- **Faili:** `alerts.js`, `signs-gl.js`, `app-gl.js`, `app-alerts-gl.js`.
+- **Testi:** `run.js` 287/287, kartes dūmu tests (ikona + pulss parādās / pazūd), bezsaistes tests, E2E 31/31, tipu pārbaude 0 kļūdu.
+- **Labojums (29.11.2026, īpašnieka vēlme):** gredzeni ap pāreju zili un kustas tāpat kā ap radariem (iepriekš dzelteni).
+- **Labojums — par daudz pāreju (29.11.2026, īpašnieks):** kartē bija katra zīme atsevišķi (pie vienas pārejas 2–4 Mapillary
+  zīmes + OSM mezgls), pārejas ar luksoforu un ietvju / veloceliņu pārejas, kas nav uz brauktuves. Tagad: pārejas ar luksoforu
+  (OSM `crossing=traffic_signals` vai ≤ 25 m no luksofora) nerāda — brīdina luksofors; OSM pāreja tālāk par 4 m no auto ceļa
+  ass — nerāda; tuvas pārejas (≤ 30 m) kartē apvieno vienā ikonā (priekšroka manam ceļam un OSM mezglam).
+- **Labojums — „M” nav skolas zīme:** Mapillary „bērni” trijstūris pašā brauktuvē (tuvāk ass nekā 60 % no ceļa malas) ir
+  mācību auto zīme uz jumta — to nerāda un par to nebrīdina. Ceļa malā stāvošās īstās zīmes paliek.
+- **Faili:** `signs.js` (`classifyNode`), `signs-gl.js` (`isNoise`, `_mergeClose`), `roads-gl.js` (`edge`), `app-gl.js`.
+  Testi `run.js` 1d–1f (290/290), kartes un bezsaistes dūmu testi.
+- **Labojums — autoskolas „M” kā „Dzelzceļa pārbrauktuve” (29.11.2026, īpašnieks):** Mapillary dzelzceļa brīdinājuma zīmi rāda
+  tikai, ja ≤ 320 m ir īsta OSM pārbrauktuve (`railway=level_crossing`; vietas glabā `SignStore.addAnchor` pirms dublikātu
+  atmešanas). Noteikums „trijstūris pašā brauktuvē = uz mašīnas” tagad attiecas uz visām brīdinājuma zīmēm (`warning--*`),
+  ne tikai „Bērni”. Tests `run.js` 1g (291/291).
+- **Labojums — pāreja uz Akmens tilta virs ūdens (29.11.2026, īpašnieks):** Mapillary zīmes vietu aprēķina no foto, un tā var
+  būt nobīdīta par desmitiem metru (zīme stāv krastā pie luksofora, bet kartē bija uz tilta). Brīdinājumu režīmā gājēju pārejas
+  (ikona, kartīte, gredzeni) tagad ņem TIKAI no OSM `highway=crossing` mezgliem — tie ir precīzi uz ceļa. OSM pāreju vairs neizmet
+  kā Mapillary zīmes dublikātu (`dupOfSign` — zīmju režīmā rāda zīmi). Luksoforu vietas glabā pirms dublikātu atmešanas
+  (`addAnchor('signals')`), lai pāreja pie luksofora vienmēr tiek atpazīta. Tests `run.js` 1h (292/292).
+- **Labojums — „55 radari” uz Vienības gatves (29.11.2026, īpašnieks):** dzīvajā lapā pārbaudīts — 5 „radari” 100 m garumā bija
+  Mapillary zīmes `information--camera--g2` (kameras simbols; bieži videonovērošanas zīme, viena zīme atpazīta vairākās bildēs,
+  vieta aprēķināta no foto). Neviena OSM radara tur nav. Brīdinājumu režīmā radari tagad tikai no OSM `highway=speed_camera`
+  un lietotāju ziņojumiem; Mapillary „kamera” zīmes paliek tikai zīmju režīmā. Tests `run.js` 1h.
+- **Precizējums (29.11.2026, īpašnieks: Waze rāda vienu radaru pie luksofora Vienības gatve × K. Ulmaņa gatve):** Mapillary
+  „kamera” zīmes ir plāksnes ap radaru, tāpēc tās vairs neizmet, bet apvieno: ja ≤ 300 m ir OSM radars — rāda tikai to; citādi
+  visas plāksnes ≤ 200 m → viens radars pie tuvākā luksofora (≤ 150 m no plākšņu vidus), citādi plākšņu vidū
+  (`SignStore.camPlace`, arī attālinātā kartē). Tests `run.js` 1i (293/293).
+- **Labojums (29.11.2026, īpašnieks: „radars strādā uz VISĀM pusēm” — Vienības × K. Ulmaņa gatve):** apvienotais radars vairs
+  nestāv pie viena luksofora, bet krustojuma vidū (visu luksoforu ≤ 60 m vidū), un tas attiecas uz visiem virzieniem — arī braucot
+  pa šķērsielu (`match` → `allWays`, maršruta meklēšana plāksnēm līdz 200 m no ceļa). Tests `run.js` 1j (4 virzieni, 294/294).
+
+## Garāža: lapsai Mythic tērpi (29.11.2026)
+
+- **Īpašnieka vēlme:** „Lapsas skiniem nav Mythic uztaisīti”. Citiem 7 tēliem bija 2 Mythic (1200 / 1500), lapsai — nevienas.
+- **Jauni:** „Deviņastu lapsa” (`kitsune`, 1200 — balta gara lapsa ar 9 astēm, sarkanām zīmēm un ziliem gara uguntiņiem) un
+  „Ziemeļblāzma” (`aurora`, 1500 — tumši zila lapsa ar ziemeļblāzmas lentēm, ledus kroni un zvaigznēm). Abām — Mythic
+  mirdzums ap tēlu kā citiem tēliem (`foxAura`). Faili: `skins.js` (`SKIN_ART`), `tools/skins/build.js`, `skins/kitsune*.svg`,
+  `skins/aurora*.svg`, tulkojumi EN / RU.
+- **Datubāze:** `supabase/skins-2-fox-mythic.sql` (Nr. 40) — 2 rindas `public.skins`. Produkcijā palaists 29.11.2026 ar
+  īpašnieka atļauju (fails pārbaudīts pēc SHA-256), pēc tam `status.sql` — VISS KĀRTĪBĀ.
+- **Testi:** `run.js` (10 lapsas, 80 tērpi), `skins-test.sql` (80, 16 Mythic, katram tēlam 2), `status.sql` atjaunots.
+
+## Garāža: otrā Mythic kārta — katram tēlam vēl 2 (29.11.2026)
+
+- **Īpašnieka vēlme:** „katram tēlam pa 2 mythic skiniem”. Tagad katram no 8 tēliem 12 tērpi: 3 parasti, 3 reti, 2 episki, 4 Mythic
+  (1200 / 1500 / 2000 / 2500). Kopā 96.
+- **Jaunas tēmas** (`tools/skins/sets.js` `M2`, `X`): lava, mežs (ragi + lapu vainags), neons (vizieris + shēmas), sakura, zibens
+  (negaisa mākonis), kristāls, okeāns (koraļļu kronis + trijzobis), konfektes, spoki, mehānisms (sk. labojumu zemāk).
+  Lapsai — „Zibens lapsa” un „Saules lapsa” (`skins.js` `SKIN_ART.thunder`, `.solar`). Tulkojumi EN / RU.
+- **Esošo tērpu kārtas numuri nemainās** (jaunie — `sort` 501…), `coins-3-skins.sql` ģenerēts no jauna (tās pašas esošās rindas).
+- **Datubāze:** `supabase/skins-3-mythic-2.sql` (Nr. 41) — 16 rindas. Produkcijā palaists 29.11.2026 ar īpašnieka atļauju
+  (fails pārbaudīts pēc SHA-256), pēc tam `status.sql` — VISS KĀRTĪBĀ.
+- **Testi:** `run.js` (96, katram 3/3/2/4), `skins-test.sql` (96, 32 Mythic, katram 4), `status.sql` atjaunots.
+- **Labojums (29.11.2026, īpašnieks: „negribu vispār kaut ko latvisku — šī nav latviešu aplikācija”):** Jāņu tēma izņemta.
+  „Jāņu lapsa” → „Saules lapsa” (`solar`, saules stari, zelts), „Jāņu pūce” → „Mehāniskā pūce” (`owl-mehaniska-puce`, misiņa
+  brilles, zobrati). `supabase/skins-4-replace-2.sql` (Nr. 42): jaunās rindas, vecās paslēptas (`active = false`, nevis dzēstas),
+  ja kāds veco nopircis / uzvilcis — pārcelts uz jauno. Tests `skins-replace-test.sql`. Produkcijā palaists 29.11.2026
+  ar atļauju (SHA-256 pārbaudīts), `status.sql` — VISS KĀRTĪBĀ.
+- **Turpmāk:** tēmas un saturs — starptautiski, bez Latvijas kultūras tēmām (latviešu valoda ir tikai saziņas valoda ar īpašnieku).
+
+## Navigācija: balta pagrieziena bulta uz maršruta (29.11.2026)
+
+- **Īpašnieka vēlme:** kā Waze — tuvojoties pagriezienam, uz maršruta līnijas balta bulta, kas parāda, kur griezties.
+- **Kā:** `turnArrowGeom` (`nav.js`) — kad līdz nākamajam manevram ≤ 600 m, ņem maršruta posmu 30 m pirms un 25 m pēc
+  pagrieziena (ne aiz mašīnas) + bultas gala virzienu; taisni, izbraukšana un galamērķis — bez bultas, aplis — ar bultu.
+  Kartē (`app-gl.js`): avots `turn-arrow`, slāņi `turn-arrow-casing` (tumša mala), `turn-arrow-line` (balta),
+  `turn-arrow-head` (trijstūris, pagriezts pa ceļu); no tuvinājuma 13; atjauno katrā navigācijas solī, pazūd pēc pagrieziena.
+- **Testi:** `run.js` (attālums, sākums / beigas, virziens, taisni / aplis / galamērķis), kartes dūmu tests (slānis, ikona, dati).
+
+## Meklēšana, maršruta izvēle un tulkojumi (29.11.2026, īpašnieka 3 piezīmes)
+
+1. **Spidometrs meklējot:** kamēr atvērts meklēšanas rezultātu saraksts, spidometrs un sānu pogas (Kopā / Ziņot / Garāža /
+   Stāvēt) paslēpti (`style-gl.css`, `html:has(#results:not([hidden]))`); maršruta priekšskatījumā spidometra nav (kā Waze).
+2. **Maršruta izvēle:** kartītei augšā rokturis (`#routeGrip`). Velc uz leju vai pieskaries — kartīte saraujas līdz galamērķim,
+   laikam un pogām, karte pielāgojas un redzami visi piedāvātie maršruti ar laikiem (izvēlas, pieskaroties līnijai / laikam);
+   velc uz augšu / pieskaries — atkal pilna. Jauns galamērķis — vienmēr pilna. `setRouteCardCollapsed`, `installRouteCardGrip`.
+3. **Jaukti teksti angliski** („Parking allowed 70 m no galamērķa”, „iela bez nosaukuma · bez laika ierobežojuma”,
+   „🚗 Šobrīd neviens nepalīdz…”, „13 × skolas zona / bērni”, „Järfälla, Zviedrija”). **Pamatcēlonis:** kods saliek tekstus no
+   gabaliem, bet tulkotājs (`i18n.js`) tulkoja tikai veselus tekstus vai {*} paraugus ar precīziem mainīgajiem. **Labojums:**
+   tulkotājs tagad (ierobežotā dziļumā) tulko mainīgo gabalus arī pēc paraugiem, „a · b” — pa daļām, emocijzīmi / „13 × ”
+   priekšā — pārējo, mazo sākuma burtu — kā ar lielo. Teksta izvilkšana (`tools/i18n-extract.mjs`) vairs neizlaiž divu vārdu
+   latviešu tekstus bez garumzīmēm („tuvu krustojumam”) — atrasti un iztulkoti 12. Valstu nosaukumi meklēšanā — lietotnes valodā
+   (`Intl.DisplayNames`, `photonCountry`). Tests ar īstajām vārdnīcām: angliski / krieviski nepaliek latviešu vārdu.
+- **Testi:** `run.js` 297/297, kartes dūmu tests (kartīte saraujas / atveras, spidometrs meklējot paslēpts), bezsaistes, E2E.
+- **Papildinājums (29.11.2026, īpašnieks):** tas pats rokturis stāvēšanas panelim („Kur stāvēt pie galamērķa?” un „Vai drīkstu
+  šeit stāvēt?”): velc uz leju / pieskaries — paliek tikai virsraksts, karte parāda visu pārbaudīto apkārtni (~260 m) ar
+  iekrāsotajām ielām; velc uz augšu — atkal saraksts ar „Braukt”. Pieskaroties ielai, panelis atveras ar tās skaidrojumu.
+  `park-gl.js` (`setParkSheetCollapsed`, `parkFrameMap`, `installParkGrip`), `#parkGrip`.
+
+## Stāvēšana un laiki visā pasaulē — 1. solis (29.11.2026)
+
+- **Īpašnieks:** „tam vajadzētu strādāt visā pasaulē — šī nav tikai latviešu aplikācija”.
+- **Bija:** viss laiks (zīmju laiki, darba laiki, stāvēšana) vienmēr Latvijas laikā; stāvēšanas attālumi (pāreja, krustojums,
+  pietura, pārbrauktuve, tilts, tunelis) — Latvijas CSN visur, arī ārzemēs → ārzemēs varēja būt nepareizs „drīkst / nedrīkst”.
+- **Tagad:**
+  - Laika josla pēc vietas (bezsaistē): `vendor/tz-lookup-11.8.0.js` (photostructure/tz-lookup, CC0), `czTzAt`,
+    `timesSetZone` (`times.js`). Braucot — pēc GPS (`onFix`), stāvēšanai — pēc pārbaudāmās vietas (`parkContext` → `ctx.zone`).
+    Darba laiki (`places.js`) un stāvēšanas laiki (`parking.js`) — vietējā laikā. Svētku dienas (PH) zināmas tikai Latvijai.
+  - Valstu noteikumu profili `PK_RULES` (atslēga — laika josla): Latvija pārbaudīta (stingri, ar CSN atsaucēm). Citur
+    (`PK_RULES_GENERIC`): zīmes un OSM stāvēšanas atzīmes vērtē tāpat (tās ir starptautiskas), bet attālumu noteikumi tikai kā
+    brīdinājums, un rezultāts nekad nav „droši drīkst” — „Drīksti, bet pārbaudi” + paskaidrojums; pārliecība samazināta.
+- **Nākamie soļi:** pārbaudīti profili pa valstīm (LT, EE, FI, PL, DE, SE, GB, US …) pēc oficiālajiem noteikumiem; svētku dienas
+  citām valstīm; zīmju papildplāksnītes citās valodās.
+- **Testi:** `run.js` 299/299 (laika joslas, LV stingri / ārzemēs brīdinājums, zīme visur, vietējais laiks), kartes dūmu tests
+  (tz-lookup lapā), bezsaistes tests.
+
+## Globālais audits — zars `global-audit` (29.11.2026; nav vēl main, nav izvietots)
+
+Uzdevums: „VISS DARBOJAS VISUR” — katra funkcija jebkurā valstī, laika joslā, valodā. Audits un plāns — `docs/GLOBAL-AUDIT.md`
+(apstiprināts). Latvijā uzvedība nemainās (testi to pārbauda).
+- **3. posms — pamati:** valsts pēc koordinātām bezsaistē (`country.js`, `data/borders.json` no country-coder, ISC; robežas
+  šķērsošana → `cz-country`); valstu dati `data/countries.js` (LV `verified` ar avotu MK Nr. 279, likumi.lv; citas `unknown` →
+  droša noklusējuma uzvedība); `units.js` (km/h↔mph, m↔ft/jūdzes), `geo.js` (antimeridiāns, haversine). Stāvēšana pēc valsts.
+- **K1+K2 — ātrums:** zīmes skaitlis valsts vienībā (mph ASV / GB), noklusējuma ātrumi un OSM `XX:urban` tikai pārbaudītām valstīm;
+  spidometrs un ierobežojums vietējā vienībā; kamēr valsts nezināma — aptuveni, bez pārsniegšanas brīdinājuma.
+- **K3 — braukšanas puse:** zīmju piesaiste virzienam, maršruta zīmes un stāvēšanas puse pēc valsts (kreisās puses satiksme GB, JP,
+  AU, IN …). Testi Rīgā, Londonā, Tokijā.
+- **K4 — serveris visā pasaulē (sagatavots, NAV palaists produkcijā — palaiž īpašnieks):** `supabase/global-1-anywhere.sql` (Nr. 43)
+  — ziņojumi, radari, braucēju punkti jebkur; antimeridiāns; limiti pastiprināti (≤ 40 ziņojumi diennaktī, servera aizsardzība,
+  radaru griesti); `radar_list_area`; RLS pārbaude. Atcelšana `supabase/rollback/global-1-anywhere-rollback.sql`, rezerves kopijas
+  instrukcija — `supabase/MIGRATIONS.md` → „Visā pasaulē — Nr. 43”. Lietotne strādā ar abām servera versijām: ziņojumu apgabals
+  jebkur (≤ 3° × 8°, pāri antimeridiānam — divi), radari ap braucēju (`radar_list_area`, vecajā serverī — `radar_list`).
+- **Īpašnieka K4 pārskats — Nr. 44–47 (sagatavoti, NAV palaisti; katram atcelšana):** 44 — radaru apgabals pāri antimeridiānam
+  (Fidži); 45 — blīvā apgabalā atgriežas 5000 tuvākie centram; 46 — kopskaits no skaitītāja (trigeri), ne `count(*)` katrā
+  ziņojumā; 47 — `radar_report` / `radar_bad` kļūdas kā kodi (`no_auth`, `bad_input`), lietotne tos tulko. Testi:
+  `global-radar-test.sql` (20), visa atcelšanas ķēde 47 → 43 → 47.
+- **K5 — radaru / policijas brīdinājumi pēc likuma:** pārbaudīts oficiālos avotos un ierakstīts `data/countries.js` ar saitēm:
+  **Vācija** — StVO § 23 (1c) (vadītājs nedrīkst lietot ierīces funkciju, kas rāda satiksmes uzraudzību); **Francija** — Code de la
+  route R413-15 V (ierīces, kas informē par kontroles iekārtu vietu) un L130-11 (iestāde var aizliegt pārraidīt ziņas par kontrolēm);
+  **Šveice** — SVG Art. 98a un ASTRA skaidrojums (arī stacionārās kameras). Tur lietotne radarus un policiju nerāda, neziņo, par tiem
+  nejautā un nedalās; ziņošanas logā un robežu šķērsojot — paskaidrojums visās valodās. Noteicošā ir braucēja valsts (GPS), bez GPS —
+  punkta valsts. Teritorija bez saviem datiem (FX — Francijas kontinentālā daļa) ņem vecākvalsts noteikumus. Citur — kā līdz šim.
+- **K6 — „Braukt kopā” ārpus pārbaudītām valstīm:** maksas braucieni lietotnē tikai valstīs ar `status: 'verified'` un
+  `legal.ridePayments` (pašlaik — Latvija); valūta no `money.currency`. Noteicošā — paņemšanas vieta. Citur — tikai bezmaksas
+  kopbrauciens: šoferim nav cenas lauka un tarifa, pasažierim nav „Maksāt ar karti”, Stripe pieslēgšanu neprasa, un visur paskaidrots
+  kāpēc (lv / en / ru, valsts nosaukums lietotāja valodā). Valsts nezināma → bez maksas. **Serverī (sagatavots, NAV izvietots —
+  vajag tavu atļauju):** `ride-pay` checkout atsaka (409), ja paņemšanas vieta nav atļautā valstī; valūta (arī Stripe kontam) no
+  `pay-regions.ts`, kas ģenerēts no `data/countries.js` + robežām (`tools/build-pay-regions.mjs`, tests pārbauda, ka aktuāls).
+- **A2 — attālumi vietējās vienībās:** maršruta kartīte, norādes, „nākamā zīme”, vietas, stāvēšana, kājām līdz galamērķim,
+  kopbraucieni — mph valstīs (ASV, Lielbritānija …) ft / mi; iestatījumos „Mērvienības” (Automātiski / km/h, km / mph, mi),
+  spidometrs mainās uzreiz. Latvijā — kā līdz šim.
+- **A3 — apdzīvota vieta:** tikai pēc kodiem (Mapillary vērtība, OSM `city_limit`, OSM zona), nekad pēc tulkota nosaukuma; kartes
+  vietu rādiusi („ciemi mazi”) tiek lietoti tikai pārbaudītā valstī (vajadzīgi tikai valsts noklusējuma ātrumam).
+- **A6 — antimeridiāns:** Mapillary flīzes (garums normalizēts, 180° — pēdējā flīze), zīmju apgabals, OSM šūnas (Overpass
+  apgabals nekad nav visa Zeme — puses pa kārtai), sastrēgumi, ziņojumi un radari — pāri antimeridiānam divās daļās.
+  Sastrēgumu kavējums maršrutam, kas pats šķērso antimeridiānu, netiek rēķināts (datu tur nav).
+- **V1+V2 — valoda nosaukumos un meklēšanā:** kartes un vietu / ielu nosaukumi `name:<lietotāja valoda>` → vietējais `name`
+  (latviski — kā līdz šim); Nominatim `accept-language` lietotāja valodā; Photon angliski `lang=en` (krieviski Photon neatbalsta —
+  vietējais), kešatmiņa pa valodām.
+- **V4 — laiks pēc valodas:** ierašanās laiks `czClock` (lietotāja lokāle); `czLocale` ņem ierīces reģionu, ja valoda sakrīt
+  (angliski ASV ierīcē — en-US, 12 h). Latviski — kā līdz šim.
+- **V7 — laikapstākļu vienības:** °F, kur tā ir ikdienas vienība (ASV u.c.; units.js `CZ_FAHRENHEIT`), vējš mph un redzamība mi
+  mph valstīs (Lielbritānijā — °C un mph); iestatījuma izvēle noteicošā. Latvijā — kā līdz šim.
+- **V8 — zīmju laika nosacījumu josla:** ieraksta `timezone` ir zīmes vietas josla (`czTzAt`), ne cieti Rīga (Latvijā — tas pats).
+- **V3 — svētku dienas:** zināmas tikai Latvijai (`timesHolidaysKnown`); citur, ja stāvēšanas noteikumā ir „svētku dienās”,
+  lietotne brīdina, ka svētki nav zināmi (nevis klusi pieņem „nav svētki”). Latvijā — kā līdz šim.
+- **V5 — valodu arhitektūra:** lapai `dir` pēc valodas (arābu / ivrits u.c. — `rtl`, kad tās pievienos), `czPlural` (daudzskaitlis
+  pēc `Intl.PluralRules` — latviešu „nulles”, krievu „few / many” formas). Jaunas valodas — vārdnīca + `LANGS`.
+- **Z1 — skaitļi un datumi:** norādes, monētas, kopbraucienu statistika, OSM datu datums — lietotāja lokālē (`czLocale`), ne
+  cieti `lv-LV` (iekšējais HH:MM salīdzināšanai paliek). Latviski — kā līdz šim.
+- **Z2 — sākuma vieta bez GPS:** pēc ierīces laika joslas (`czGuessHome`: joslas apgabala viduspunkts ar tz-lookup, ~7 ms;
+  bez tā — pēc UTC nobīdes un puslodes). Tēmas „pēc saules” rezerve — tāpat. Europe/Riga → Rīgas centrs, kā līdz šim.
+- **Z3:** Turnstile pārbaude lietotāja valodā (`czLang`); e-pasta piemērs `tavs@example.com` (bija `@epasts.lv`).
+- **Z5 — saullēkts / saulriets:** vietas saules dienā (pēc garuma), ne ierīces pusnaktī; polārā nakts / diena — kā līdz šim.
+- **Z4 — monētu diena lietotāja joslā (Nr. 48, sagatavots, NAV palaists):** josla pēc ziņojuma vietas serverī (`cz_tz_at`:
+  Latvija + 10 km — vienmēr Europe/Riga, citur 0,5° režģis no tz-lookup), maiņa ≤ reizi 7 dienās, maiņa skaitītāju nenodzēš,
+  jauna diena tikai, ja šodiena ir vēlāk — dubultas monētas ar joslas maiņu neiegūst. Testi `global-coin-tz-test.sql` (14).
+- **Z6 — atstāts:** `data/plate-times.json` — dati par Latvijas zīmēm, citām valstīm nav datu.
+- **V6 — Overpass rezerve:** `overpass.private.coffee` (Private.coffee, Austrija, serveri Vācijā; bez limitiem, bet
+  „ierobežo vienlaicīgus”, POST) — automātiski, ja `overpass-api.de` 4 s neatbild, kļūdās vai ir pauzē pēc 429. Limiti
+  ierīcē (netguard): ≤ 2 vienlaicīgi, ≥ 1 s, pēc 429 ≥ 30 s; šūnu kešs 3 dienas. Pārlūks User-Agent mainīt neļauj —
+  identificē Referer (growlab.cc). Serveri citos kontinentos (ovp.dresel.systems) NAV pievienoti — nav zināms uzturētājs
+  un serveru valsts (B05). Privātuma politikā — precizējums (bez jaunas piekrišanas; B23 14 dienu noteikums).
+- **5. posms — testi visā pasaulē:** 12 vietas (valsts, puse, vienības, josla, maksājumi, radaru likums, temperatūra) un robežas
+  LV → LT, FR → CH. **6. posms — gala atskaite:** `docs/GLOBAL-AUDIT.md` beigās.
+- **Produkcijā 30.11.2026 (ar īpašnieka atļauju):** rezerves kopija #23 → Nr. 44, 45, 46, 47 pa vienam, pēc katra `status.sql`
+  VISS KĀRTĪBĀ. Atrasts: Nr. 43 funkcijām produkcijā bija `\r` (Windows ielīmēšana) — `status.sql` tagad salīdzina bez `\r`
+  (72898c6; tests run-sql.sh). `ride-pay` izvietots (APP_URLS + pay-regions.ts); Stripe — testa režīms (nav PAY_LIVE).
+  Nr. 48 — NAV palaists (pēc preview testa). Merge ar main — NĒ.
+- **PREVIEW / TESTS:** `tools/build-preview.mjs` — sk. README „PREVIEW / TESTS versija”.
+- **Testi:** `run.js` 325/325, `run-sql.sh` 1368, E2E 31/31 (t.sk. `global-anywhere-test.sql` 30 un atcelšana), kartes un bezsaistes dūmu
+  testi, E2E 31/31, koda pārbaude 0 kļūdu.
+- **Nākamie:** K5 (radaru brīdinājumu likumība pa valstīm, ar oficiāliem avotiem), K6 (maksas braucieni tikai `verified` valstīs),
+  A2/A3/A6, V1–V8, Z1–Z6, 5. posms (testi visām vietām un robežām), 6. posms (atskaite).

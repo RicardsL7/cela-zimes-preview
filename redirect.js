@@ -1,0 +1,1 @@
+function czRedirectTarget(e){return e.pathname.replace(/index-gl\.html$/,"")+(e.search||"")+(e.hash||"")}typeof location<"u"&&/index-gl\.html$/.test(location.pathname)&&location.replace(czRedirectTarget(location)),typeof module<"u"&&(module.exports={czRedirectTarget});
