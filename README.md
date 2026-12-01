@@ -155,6 +155,19 @@ GitHub tos palaiž automātiski katrai izmaiņai (cilne **Actions** → „Testi
 - **E2E — kopbrauciens caur lietotni** (Playwright + Chromium + lokāls PostgreSQL + Supabase Auth un PostgREST programmas):
   `PGHOST=localhost PGUSER=postgres PGPASSWORD=… CZ_E2E_BIN=<mape ar auth, postgrest> node tests/e2e/rides-flow.js` — sk. „Uzvedības testi (B17)”.
 
+## B1 pilottests: AI zīmju nolasīšana (01.12.2026, tikai testa vide)
+
+Mape `b1-pilot/` (sk. tās README): 31 atvērtais foto ar licencēm, pareizās atbildes, Edge Function
+`supabase/functions/b1-pilot` (izvieto **tikai** atsevišķā testa projektā `cela-zimes-test`, nekad produkcijā) un vērtējums
+`node tools/b1-score.mjs <rezultāti>`. Lēmumu „drīkst / nedrīkst” pieņem `parking.js`, nevis AI. Lietotnē nekas nemainās.
+
+## B1: zīmes no foto (01.12.2026, tikai PREVIEW)
+
+Stāvēšanas kartītē „Nofotografēt zīmes” (`sign-read.js`): foto ≤ 1280 px bez EXIF → `supabase/functions/b1-read` (tikai testa
+projektā `cela-zimes-test`) → Gemini 3.1 Flash-Lite ES galapunktā nolasa zīmes → lēmums `b1-core.js` + `parking.js`. Redzams tikai
+preview versijā (`window.CZ_B1_URL` no `tools/build-preview.mjs`). Izvietošana testa projektā: `node tools/b1-bundle.mjs` →
+`b1-read/deploy.ts` Supabase panelī (Verify JWT izslēgts), SQL `b1-pilot/sql/b1-read-quota.sql`. Tests: `node tests/b1-smoke.js . <prefikss>`.
+
 ## Visa pasaule: laika joslas un valstu noteikumi (29.11.2026)
 
 - Laiku vērtē vietējā laika joslā (`vendor/tz-lookup-11.8.0.js`, `czTzAt`, `timesSetZone` — `times.js`), nevis vienmēr Latvijā.
@@ -272,13 +285,6 @@ GitHub tos palaiž automātiski katrai izmaiņai (cilne **Actions** → „Testi
 - **Maksas braucieni (K6):** tikai valstīs ar `status: 'verified'` un `legal.ridePayments` (`ridePaymentsAt`, `rideFreeOnlyText` —
   rides.js); citur „Braukt kopā” ir bezmaksas kopbrauciens. Jauna valsts ar maksājumiem = datu ieraksts pēc juridiskas pārbaudes.
 - **Audits, plāns un statuss:** `docs/GLOBAL-AUDIT.md`.
-
-### Kopienas zīmju pārbaude (B3, 01.12.2026 — SQL Nr. 49, vēl nav produkcijā)
-
-Tikai ar stāvošu mašīnu: stāvot ≥ 10 s lietotne var vienreiz pajautāt par tuvāko zīmi (≤ 50 m) — „Pareiza / Nepareiza /
-Nav zīmes”. Serveris (`supabase/signs-1-checks.sql`) pārbauda to pašu (stāv, attālums, GPS, limiti); monētas — tikai, kad vēl
-vismaz 2 cilvēki atbild tāpat. Zīmes, kuras kopiena atzīmējusi kā „nav / nepareiza”, kartē netiek zīmētas (nekas netiek
-dzēsts); kopienas apstiprinātai ātruma zīmei — ✓ (B4). Atsevišķas atbildes glabā 12 mēnešus.
 
 ### PREVIEW / TESTS versija (30.11.2026)
 
