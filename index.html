@@ -11,9 +11,9 @@
   <script src="guard.js?v=441350795d"></script>
   <script src="errlog.js?v=345f7c3dcb"></script>
   <!-- B20: valodas — i18n.js ielādē vajadzīgo vārdnīcu (šie tagi netiek izpildīti, tikai norāda failu un versiju) -->
-  <script type="text/x-cz-i18n" data-lang="en" src="i18n-en.js?v=5f8184dbf3"></script>
-  <script type="text/x-cz-i18n" data-lang="ru" src="i18n-ru.js?v=931f9a88c1"></script>
-  <script src="i18n.js?v=d32261df07"></script>
+  <script type="text/x-cz-i18n" data-lang="en" src="i18n-en.js?v=228e5768bc"></script>
+  <script type="text/x-cz-i18n" data-lang="ru" src="i18n-ru.js?v=25223d86d2"></script>
+  <script src="i18n.js?v=71e1c7396f"></script>
   <!-- Gaišs / tumšs pēc saules (theme.js) — pirms CSS, lai naktī lapa uzreiz ir tumša -->
   <script src="theme.js?v=64225fbcef"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
   <link rel="stylesheet" href="vendor/maplibre-gl-6.15.0/maplibre-gl.css">
-  <link rel="stylesheet" href="style-gl.css?v=81e4d64369">
+  <link rel="stylesheet" href="style-gl.css?v=9fea9c8559">
 </head>
 <body>
   <div id="map" aria-label="Karte"></div>
@@ -568,15 +568,32 @@
   <!-- Piekrišana noteikumiem (pirmajā atvēršanā) -->
   <div id="consentGate" class="consent-gate" hidden role="dialog" aria-modal="true" aria-labelledby="consentTitle">
     <div class="consent-card" data-step="ask">
+      <!-- A2: valodas izvēle tajā pašā logā (agrāk — atsevišķs logs virs šī) -->
+      <div class="consent-lang" role="group" aria-label="Valoda · Language · Язык" data-noi18n>
+        <button type="button" class="consent-lang-opt" data-lang="lv" lang="lv">Latviešu</button>
+        <button type="button" class="consent-lang-opt" data-lang="en" lang="en">English</button>
+        <button type="button" class="consent-lang-opt" data-lang="ru" lang="ru">Русский</button>
+        <button type="button" class="consent-lang-other" data-lang="other"><span lang="en">Other</span> · <span lang="lv">Cita</span></button>
+      </div>
+      <p class="consent-lang-hint" hidden data-noi18n lang="en">The app opens in English — use your browser's “Translate” to read it in your language.</p>
       <h2 id="consentTitle">Laipni lūdzam Ceļa Zīmēs</h2>
       <p id="consentUpdated" class="consent-upd" hidden>Lietošanas noteikumi vai privātuma politika ir mainīti — lūdzu, iepazīsties ar jauno versiju.</p>
       <ul id="consentChanges" class="consent-changes" aria-label="Kas mainījies" hidden></ul>
-      <p>Ceļa Zīmes rāda ceļa zīmes, ātruma ierobežojumus un radarus, ved pa maršrutu un palīdz braukt kopā. Lai lietotu lietotni, jāpiekrīt lietošanas noteikumiem un privātuma politikai.</p>
-      <ul class="consent-list">
-        <li>Atrašanās vietu lietotne izmanto kartei, navigācijai un brīdinājumiem; maršruta aprēķinam un meklēšanai vieta tiek nosūtīta karšu pakalpojumiem.</li>
-        <li>Konts tiek izveidots tikai tad, ja izmanto „Kopā” (kopbraucienus), ziņo par notikumu uz ceļa vai pats ieslēdz ātruma dalīšanu.</li>
-        <li>Ātruma dalīšana sastrēgumu kartei ir atsevišķa, brīvprātīga izvēle — to vari ieslēgt vai izslēgt jebkurā brīdī.</li>
+      <!-- A2: īsā versija (3 rindas); pilnais teksts — zem „Lasīt vairāk” un dokumentos. Saturs un piekrišana nemainās. -->
+      <ul class="consent-short">
+        <li>Ceļa zīmes, ātrums un radari, maršruts un kopbraucieni.</li>
+        <li>Atrašanās vieta — kartei, navigācijai un brīdinājumiem; maršrutam un meklēšanai tā tiek nosūtīta karšu pakalpojumiem.</li>
+        <li>Konts — tikai „Kopā”, ziņošanai vai ātruma dalīšanai.</li>
       </ul>
+      <details class="consent-more">
+        <summary>Lasīt vairāk</summary>
+        <p>Ceļa Zīmes rāda ceļa zīmes, ātruma ierobežojumus un radarus, ved pa maršrutu un palīdz braukt kopā. Lai lietotu lietotni, jāpiekrīt lietošanas noteikumiem un privātuma politikai.</p>
+        <ul class="consent-list">
+          <li>Atrašanās vietu lietotne izmanto kartei, navigācijai un brīdinājumiem; maršruta aprēķinam un meklēšanai vieta tiek nosūtīta karšu pakalpojumiem.</li>
+          <li>Konts tiek izveidots tikai tad, ja izmanto „Kopā” (kopbraucienus), ziņo par notikumu uz ceļa vai pats ieslēdz ātruma dalīšanu.</li>
+          <li>Ātruma dalīšana sastrēgumu kartei ir atsevišķa, brīvprātīga izvēle — to vari ieslēgt vai izslēgt jebkurā brīdī.</li>
+        </ul>
+      </details>
       <p class="consent-links"><a href="terms.html" target="_blank" rel="noopener">Lietošanas noteikumi</a> · <a href="privacy.html" target="_blank" rel="noopener">Privātuma politika</a></p>
       <div class="consent-btns">
         <button type="button" class="btn ghost" data-act="decline">Nepiekrītu</button>
@@ -618,7 +635,7 @@
   <script defer src="rides-config.js?v=13f26f4062"></script>
   <script defer src="app-native.js?v=a825503c80"></script>
   <script defer src="captcha.js?v=5a322bf2bb"></script>
-  <script defer src="auth.js?v=cea506d1ad"></script>
+  <script defer src="auth.js?v=22eda451ab"></script>
   <script defer src="mly-config.js?v=1cc6345658"></script>
   <script defer src="traffic.js?v=1d41f255e1"></script>
   <script defer src="lazy.js?v=e4f55ac570"></script>
