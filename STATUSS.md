@@ -995,4 +995,25 @@ bezmaksas) → B3 (SQL Nr. 49) → B1 (SQL Nr. 50, AI pēc pilottesta) → B2. M
   **Kartē ātruma, aizlieguma un stāvēšanas zīmes ap lietotāju NERĀDA** — paliek v145 lēmums: kartē tikai brīdinājumi
   (pārejas, luksofori, skolas, radari u.c.), pārējās zīmes — tikai kartītē „nākamā zīme”. Nepievienot no jauna; `tests/run.js`
   tests „A3 noraidīts” to sargā.
+- **A4 — uzticamība bez ārējiem serveriem (bezmaksas varianti 1–3):**
+  1. **Latvijas zīmju dati bez Overpass:** nakts darbplūsma (`osm-data.yml`) no Geofabrik PBF ar `osmium tags-filter` un
+     `tools/build-osm-signs.mjs` sagatavo `data/osm-signs/f_<r>_<k>.json` (faili pa 0,05°; elementi Overpass formā — tas pats
+     saturs kā `buildQuery`, tests salīdzina). Lietotne (`osm-local.js`) Latvijā vispirms ņem tos, Overpass — tikai ārpus tiem;
+     šūna pilnībā Latvijā bez faila = tur datu nav (Overpass nejautā). Līdz pirmajai nakts palaišanai `index.json` ir tukšs
+     (`files: []`) — tad kā līdz šim (Overpass). Ja ievadē par maz datu, vecos failus nepārraksta.
+  2. **Ilgāks kešs:** Overpass neatbild → saglabātās šūnas līdz 14 dienām (`cachePrune` — 14 d.); maršrutam — nakts datu faili
+     gar maršrutu iepriekš (`osmPrefetchRoute`, ≤ 60 faili; sw.js tos saglabā bezsaistei).
+  3. **Skaidri paziņojumi:** „OSM serveris neatbild — rādu saglabātās ceļa zīmes (līdz 14 dienām vecas)” / „… šeit pagaidām
+     nav; mēģinās vēlreiz”; meklēšana — „serveris neatbild” (nevis „nekas netika atrasts”), Photon kļūmē — ieteikums nospiest
+     „Meklēt” (Nominatim rezerve); maršruts — „Maršruta serveri šobrīd neatbild” (nevis „neizdevās atrast”).
+  **Labojums plānam:** stāvēšanas pārbaude Latvijā Overpass neizmanto (ceļi — no kartes flīzēm, pārejas / pieturas —
+  `data/osm`); 1. posma plānā rakstītais „ceļu līnijas nāk tikai no Overpass” bija kļūda. Bez Overpass trūka OSM zīmju un
+  `maxspeed` — to tagad sedz `data/osm-signs`. Osm-data.yml palaists citā zarā → testi tajā zarā (`--ref "$GITHUB_REF_NAME"`).
+  Testi: run.js (A4: filtri = buildQuery, XML → elementi, faili), kartes tests (nakts dati, saglabātie, paziņojumi), E2E 31/31.
+- **OSM nakts dati — rezerves avots (atrasts A4 laikā):** `osm-data.yml` main zarā neizdevās 29. un 30.11. (Geofabrik no
+  GitHub serveriem nav sasniedzams, curl 7) — Latvijas `data/osm` nav atjaunoti kopš 28.11. Tagad: Geofabrik (ar atkārtojumiem
+  arī savienojuma kļūdām), tad OpenStreetMap France ikdienas izgriezums; derīgumu pārbauda `osmium fileinfo`.
+- **Ātruma apļa paskaidrojums krieviski / angliski** (atrasts ar īstiem `data/osm-signs` datiem — kartes tests): salikts teksts
+  „Ātrums nav zināms · atļauts 20 km/h” vārdnīcā neatbilda un palika daļēji latviski. Tagad tulko pa daļām („Tavs ātrums {*}”,
+  „atļauts {*}”, „atļauts aptuveni {*}”, „{*} km/h”). Pirmā nakts datu palaišana zarā: 76 471 elements, 2400 faili, ~30 MB.
 
