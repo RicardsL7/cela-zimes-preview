@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="lv">
 <head>
-  <script src="preview.js?v=10f38d2"></script>
+  <script src="preview.js?v=fd80c9f"></script>
   <meta name="robots" content="noindex, nofollow">
   <meta charset="utf-8">
   <!-- A10: drošības politika (CSP) — kādus resursus lapa drīkst ielādēt. GitHub Pages neļauj HTTP galvenes, tāpēc meta tags.
@@ -11,8 +11,8 @@
   <script src="guard.js?v=441350795d"></script>
   <script src="errlog.js?v=345f7c3dcb"></script>
   <!-- B20: valodas — i18n.js ielādē vajadzīgo vārdnīcu (šie tagi netiek izpildīti, tikai norāda failu un versiju) -->
-  <script type="text/x-cz-i18n" data-lang="en" src="i18n-en.js?v=228e5768bc"></script>
-  <script type="text/x-cz-i18n" data-lang="ru" src="i18n-ru.js?v=25223d86d2"></script>
+  <script type="text/x-cz-i18n" data-lang="en" src="i18n-en.js?v=04ecbe5d08"></script>
+  <script type="text/x-cz-i18n" data-lang="ru" src="i18n-ru.js?v=500fae8413"></script>
   <script src="i18n.js?v=71e1c7396f"></script>
   <!-- Gaišs / tumšs pēc saules (theme.js) — pirms CSS, lai naktī lapa uzreiz ir tumša -->
   <script src="theme.js?v=64225fbcef"></script>
@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
   <link rel="stylesheet" href="vendor/maplibre-gl-6.15.0/maplibre-gl.css">
-  <link rel="stylesheet" href="style-gl.css?v=9fea9c8559">
+  <link rel="stylesheet" href="style-gl.css?v=94e4578f6d">
 </head>
 <body>
   <div id="map" aria-label="Karte"></div>
@@ -132,7 +132,7 @@
 
   <!-- v129: spidometrs — mans ātrums, aplis (cik tuvu atļautajam), atļautā ātruma zīme blakus.
        Pārsniedzot: skaitlis sarkans, sarkanā svītra uzpildās (+30 km/h = pilna), zīme pulsē. (id limitBadge — vēsturisks) -->
-  <div id="limitBadge" class="limit-badge speedo" hidden aria-live="off"><span id="speedValue" class="speedo-num">–</span>
+  <div id="limitBadge" class="limit-badge speedo" hidden aria-live="off" role="button" tabindex="0"><span id="speedValue" class="speedo-num">–</span>
     <small class="speedo-unit" aria-hidden="true">km/h</small>
     <svg class="speedo-ring" viewBox="0 0 100 100" aria-hidden="true">
       <circle class="sr-ticks" cx="50" cy="50" r="45.5" pathLength="120"/>
@@ -619,7 +619,7 @@
   <script defer src="mapillary.js?v=2c13b169fd"></script>
   <script defer src="roads-gl.js?v=b3f826646d"></script>
   <script defer src="basemap-gl.js?v=e8eb7a4c90"></script>
-  <script defer src="speedlimit.js?v=efdea3fdf8"></script>
+  <script defer src="speedlimit.js?v=1d86b3d2c3"></script>
   <script defer src="signs-gl.js?v=020854d16f"></script>
   <script defer src="nav.js?v=cfad98839b"></script>
   <script defer src="vendor/tz-lookup-11.8.0.js"></script>
@@ -640,9 +640,9 @@
   <script defer src="traffic.js?v=1d41f255e1"></script>
   <script defer src="lazy.js?v=e4f55ac570"></script>
   <script defer src="menu.js?v=f3494b189d"></script>
-  <script defer src="app-gl.js?v=bdce6d324b"></script>
+  <script defer src="app-gl.js?v=3c32c88830"></script>
   <!-- B16: app-gl.js daļas (tas pats globālais tvērums) un palaišana — tieši šajā secībā -->
-  <script defer src="app-osm-gl.js?v=8de0ddd13f"></script>
+  <script defer src="app-osm-gl.js?v=8bd015eecd"></script>
   <script defer src="app-alerts-gl.js?v=2f522f1ca6"></script>
   <script defer src="app-reports-gl.js?v=c680b574e9"></script>
   <script defer src="app-places-gl.js?v=0db38643e4"></script>
