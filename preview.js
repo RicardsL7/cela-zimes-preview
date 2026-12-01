@@ -6,7 +6,7 @@ window.CZ_B1_URL = 'https://imhewfxwxkxfdxxenugz.supabase.co/functions/v1/b1-rea
     if (document.getElementById('czPreviewBadge')) return;
     var b = document.createElement('div');
     b.id = 'czPreviewBadge';
-    b.textContent = 'PREVIEW / TESTS · 4e78c92';
+    b.textContent = 'PREVIEW / TESTS · f4d3775';
     b.setAttribute('role', 'note');
     b.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;' +
       'background:#c62828;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.06em;padding:5px 10px;' +
