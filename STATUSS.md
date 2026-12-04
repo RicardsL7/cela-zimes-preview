@@ -1100,3 +1100,22 @@ Pēc īpašnieka brauciena (Jūrmalas gatve → Anniņmuižas bulvāris) atrast�
 - Produkcijas lietotāji 02.12.2026 (tikai lasīšana): 52, aktīvi 30 dienās — 14 (50 anonīmi ierīču konti, 13 aktīvi; 2 ar e-pastu, 1 aktīvs).
 - Testi: run.js 328/328, SQL 1405/1405, karte un bezsaiste (avots un būvētā vietne), E2E 31/31, koda pārbaude 0 kļūdas.
 
+## growlab.cc tikai testētājiem (zars `access-gate`, 02.12.2026) — PR, produkcijā vēl nav
+
+- DNS jau Cloudflare (pelēks mākonītis → GitHub Pages). Plāns: Cloudflare Access ar e-pasta kodu, komanda `celazimes`;
+  Cloudflare iestata īpašnieks (soļi plānā), DNS starpniekošanu ieslēdz pēdējo.
+- Kods: manifests ar sīkdatnēm (`crossorigin="use-credentials"`), Android `allowNavigation` Access domēnam,
+  noindex visās lapās no `tools/build.mjs` (`CZ_NOINDEX`), `robots.txt` bez `Disallow`. Juridisko lapu teksts nav mainīts —
+  atzīmi ieliek tikai būvēšana.
+- Produkcijas lietotāji 02.12.2026 (tikai lasīšana): 52, aktīvi 30 dienās — 14 (50 anonīmi ierīču konti, 13 aktīvi; 2 ar e-pastu, 1 aktīvs).
+- Testi: run.js 328/328, SQL 1405/1405, karte un bezsaiste (avots un būvētā vietne), E2E 31/31, koda pārbaude 0 kļūdas.
+
+## Dienas veikals (zars `item-shop`, 04.12.2026) — preview ar testa projektu, produkcijā vēl nav
+
+- Īpašnieka lēmumi: variants A (pirkt tikai dienas veikalā); cenas bez pieauguma, starpība agrākajiem pircējiem (`refund`);
+  veikals Nr. 49 (B3 / PR #4 vēlāk → Nr. 50); sērija visiem, apvienojot — tikai viena (lielākā) konta sērijas monētas; braucot slēgta visa Garāža.
+- SQL `supabase/shop-1-daily.sql` (Nr. 49) + `rollback/` — produkcijā NAV palaists (tikai ar atļauju, pēc rezerves kopijas).
+- Lietotne: `shop.js` (cilne „Veikals”, taimeris, sērija, pirkšana, slēgšana braucot, „Jauns”), `garage.js` (cilnes, „Šodien veikalā” /
+  „Gaidi veikalā”), `skins.js` (4 līmeņi), `admin.js` („Pirkumi” → „Atsaukt”), EN / RU teksti.
+- Testi: SQL 1492/1492 (t. sk. `shop-test.sql` 47, `shop-buy-parallel.sh` 4), run.js 331/331, karte, bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
+
