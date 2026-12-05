@@ -203,6 +203,27 @@ GitHub tos palaiž automātiski katrai izmaiņai (cilne **Actions** → „Testi
 - **Braucot** (≥ 10 km/h) visa Garāža slēgta („Garāža pieejama stāvot”); atveras, kad < 5 km/h vismaz 3 s.
 - „Jauns” uz Garāžas pogas, kamēr šīs dienas piedāvājums nav redzēts. Bez interneta — pēdējais piedāvājums, pirkt nevar.
 - SQL: `supabase/shop-1-daily.sql` (Nr. 49) + `rollback/`; testi `tests/shop-test.sql`, `tests/shop-buy-parallel.sh`.
+## Navigācija: logi pēc laika līdz manevram / objektam (05.12.2026)
+
+- **Pagrieziena logs** (`nav-guide.js` `navBannerUpdate`): ikdienā **nav redzams** (vairs nav „Turpini taisni X km”). Parādās
+  `banner.showS` (30) s pirms pagrieziena pēc pašreizējā ātruma, robežās `minM`…`maxM` (150…1000 m; pilsētā ~400 m). Parādījies —
+  piesaistās manevram līdz pagriezienam (nemirgo, arī stāvot pie luksofora). Tuvāk — 2. brīdinājums un „Tagad” kā līdz šim.
+  Izgaist (`nav-gone`, 0,6 s) `afterTurnM` (25) m pēc pagrieziena. Nākamais pagrieziens < `thenM` (300) m — logā uzreiz „Pēc tam”.
+  Sākumā `startFlashS` (5) s un pēc pārrēķināšanas `rerouteFlashS` (4) s virziens īsi redzams. Apakšējā josla — visu laiku.
+- **Brīdinājuma logs** (`nav-alerts.js`, `#nextSign`): **tikai** ātruma radari / kameras un dzelzceļa pārbrauktuves (`alerts.types`);
+  luksofori, pārejas, ierobežojumi u.c. — tikai kartē. Parādās `alerts.showS` (20) s pirms objekta (250…900 m: pilsētā ~280 m,
+  ārpus ~500 m, šosejā ~720 m), tikai uz mana ceļa manā virzienā (maršrutā `routeSignsAhead`, bez — `signsAheadOnRoad`).
+  Paliek līdz objektam, izgaist `afterM` (30) m aiz tā; nogriežoties — pazūd uzreiz. Divi tuvāk par `groupM` — tuvākais ar „+1”.
+  Radars: attālums, ierobežojums tajā vietā (kameras OSM `maxspeed` → maršruta ātruma zīme pirms tās → OSM ceļš → pašreizējais);
+  ātrāk par atļauto (+`overKmh`) — sarkans un viens signāls. Pārbrauktuve: ar / bez barjeras (OSM `crossing:barrier`).
+  Vidējā ātruma posmi — OSM `type=enforcement` + `enforcement=average_speed` (from / to / maxspeed), tikai navigācijā.
+  K5 — radari tikai, kur atļauts (`alertLegal`). Skaņa (WebAudio): viens maigs signāls parādoties, vēl viens tikai pārsniedzot.
+- OSM kameras `direction` grādos → kameras virziens (pretējās joslas radars netiek rādīts); `forward` / `backward` vēl netiek
+  izmantots (vajag ceļa virzienu) — tādas kameras rāda abos virzienos.
+- Visas robežas — `data/nav-cues.json` (`banner`, `alerts`; jūdzēm — `imperial.banner` / `imperial.alerts`).
+- GPS diagnostikas rinda — tikai `window.CZ_PREVIEW === true` (to iestata tikai `tools/build-preview.mjs`); testi pārbauda.
+- `tests/nav-lag.js` — simulēts brauciens 50 un 90 km/h: logs pēc laika, pazūd pēc pagrieziena, radara logs pirms / aiz radara.
+
 ## Navigācija: pakāpeniski brīdinājumi, bez aizkaves (02.12.2026)
 
 - **Brīdinājumi pa posmiem** (`nav-guide.js`): tālu — „Turpini taisni X km” + „Pēc tam: …”; 1. brīdinājums (sagatavoties);
@@ -275,26 +296,16 @@ GitHub tos palaiž automātiski katrai izmaiņai (cilne **Actions** → „Testi
   atrod katru tiešo izsaukumu `rides.js`, `auth.js`, `traffic-gl.js`, `ride-pay` un pārbauda, ka tiesības ir.
 - Ja lietotnē parādās „permission denied for table …” — trūkst tieši vienas tiesības; NEdod „grant all”.
 
-## Piekrišanas modelis un politikas izmaiņas (05.12.2026 — vienkāršots; jāapstiprina juristam pirms merge; aizstāj B23)
-- **Pirmajā atvēršanā — viens ekrāns:** valoda, īss teksts, „Pēc izvēles” slēdži brīvprātīgajām funkcijām (noklusēti izslēgti,
-  nav obligāti) un viena poga **„Piekrītu un turpināt”**. Atzīmētās funkcijas ieslēdzas tikai pēc pogas (`czGateFeaturesApply`).
-  „Nepiekrītu” — maza saite blakus pogai. Privātuma politika ir informācija (VDAR 13. pants), nevis līgums.
-- **Ikdienā — nekādu logu un joslu.** Ātruma dalīšanas uznirstošais jautājums (navigācijā / braucot) ir noņemts.
-- **Būtiska izmaiņa** (jauns mērķis, saņēmējs, ilgāka glabāšana…): `CZ_POLICY_CHANGES` ieraksts ar `consent: false, material: true`,
-  lapā `GGGG-MM-DD (paziņojums, bez jaunas piekrišanas): …` → **vienu reizi** nebloķējoša josla „Kas mainījies” (`#policyNotice`);
-  parādot uzreiz saglabājas `cz.policy.seen` (tikai ierīcē), tāpēc otrreiz nerādās.
-- **Nebūtiska izmaiņa:** `material: false` (vai tikai lapā `(precizējums, bez jaunas piekrišanas)`) → **nekas netiek rādīts**;
-  jaunā versija dokumentā un ieraksts iestatījumos **„Privātums” → „Kas mainījies”** (`#policyChanges`, pēdējās 8).
-- **Līguma izmaiņa, kurai vajag piekrišanu** (to lemj jurists): `consent: true` → piekrišanas ekrāns nākamajā atvēršanā. Pašlaik nevienai.
-- Versija (`CZ_PRIVACY_VERSION` / `CZ_TERMS_VERSION`) = jaunākā ieraksta versija; serverim (`user_consents`) — versija, kurai lietotājs
-  tiešām piekrita.
-- **Brīvprātīgās funkcijas** (piekrišana — VDAR 6. panta 1. punkta a apakšpunkts): ātruma dalīšana, „Rādīt mani citu kartē”, vēlāk B3 un B1.
-  Piekrist var: pirmajā ekrānā; iestatījumos „Privātums” (slēdzis ar mērķa tekstu); vai **kopā ar darbību** — `czFeatureUse({ id, version,
-  title, text, action: 'Piekrītu un fotografēt', run })`: ja vēl nav piekritis, kartīte ar mērķi un pogām „Atcelt” / „Piekrītu un …”;
-  nospiežot — saglabā un uzreiz izpilda. **Nav „Ne tagad / jautāt pēc 30 dienām”.** Atsaukšana — iestatījumos „Privātums”.
-- `tests/run.js` pārbauda: `CZ_POLICY_CHANGES` = lapu ieraksti; lapas versija = `auth.js`; tulkojumos tie paši ieraksti; josla tikai
-  `material: true` un vienreiz; pirmā ekrāna slēdži izslēgti; `czFeatureUse` bez „Ne tagad”. Kartes dūmu tests — pirmais ekrāns ietilpst
-  telefona ekrānā, josla bez loga.
+## Privātuma politikas un noteikumu izmaiņas (B23)
+- **Būtiska izmaiņa** (jauni dati, jauns saņēmējs, ilgāka glabāšana, jauns pienākums lietotājam) → jauna versija:
+  `privacy.html` / `terms.html` „Versija” un izmaiņu ieraksts sadaļā „Izmaiņas”, tā pati versija `auth.js`
+  (`CZ_PRIVACY_VERSION` / `CZ_TERMS_VERSION`), īss teksts `CZ_POLICY_CHANGES` (to rāda piekrišanas logā „kas mainījies”)
+  un tulkojumi (`*-en.html`, `*-ru.html`, vārdnīcas). Lietotājiem parādās piekrišanas logs.
+- **Būtiskas izmaiņas krāj vienā laidienā:** abus dokumentus maina vienā dienā, starp laidieniem ≥ 14 dienas (tests).
+- **Nebūtisks precizējums** (skaidrāks formulējums, mazāka datu apstrāde, tulkojums) → tikai ieraksts
+  „GGGG-MM-DD (precizējums, bez jaunas piekrišanas): …”, versiju **nemaina** — logs neparādās (kā `TR_SHARE_VERSION`, A16).
+- `tests/run.js` (B23) pārbauda: lapas versija = `auth.js` = jaunākā piekrišanu prasošā izmaiņa; `CZ_POLICY_CHANGES` = lapu
+  ieraksti; 14 dienu noteikums; tulkojumos tie paši ieraksti. Kartes dūmu tests — logs ar „kas mainījies” vecas versijas lietotājam.
 
 ## Maksājumu funkcijas CORS (B22)
 - `ride-pay` pieņem pārlūka pieprasījumus tikai no lietotnes adresēm: `https://growlab.cc`, `https://www.growlab.cc`,
