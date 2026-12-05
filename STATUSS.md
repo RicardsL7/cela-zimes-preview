@@ -1017,89 +1017,6 @@ bezmaksas) → B3 (SQL Nr. 49) → B1 (SQL Nr. 50, AI pēc pilottesta) → B2. M
   „Ātrums nav zināms · atļauts 20 km/h” vārdnīcā neatbilda un palika daļēji latviski. Tagad tulko pa daļām („Tavs ātrums {*}”,
   „atļauts {*}”, „atļauts aptuveni {*}”, „{*} km/h”). Pirmā nakts datu palaišana zarā: 76 471 elements, 2400 faili, ~30 MB.
 
-## Navigācijas labojumi (zars `nav-fixes`, 02.12.2026) — preview, produkcijā vēl nav
-
-Pēc īpašnieka brauciena (Jūrmalas gatve → Anniņmuižas bulvāris) atrastās 4 problēmas + papildinājumi:
-1. **Pakāpeniski brīdinājumi** — tālu „Turpini taisni X km” / „Pēc tam”; 1. un 2. brīdinājums; „Tagad”. Robežas `data/nav-cues.json`
-   (pilsēta / ārpus / šoseja, metri un sekundes, jūdzes). Pirms tam kartīte vienmēr rādīja nākamo manevru, attālums pa 50 m.
-2. **Aizkave** — cēlonis: 0,9 s animācija no vecās vietas + GPS punkta vecums + `maximumAge: 1000`. Tagad paredzēšana pēc
-   punkta laika un ātruma, bulta katrā kadrā. `tests/nav-lag.js`: 27,6 → 4,3 m (50 km/h), 49,6 → 7,3 m (90 km/h).
-3. **Valodas** — saliktie teksti („Pagriezies pa kreisi” + „: iela”) netika tulkoti; tagad pilni teikumi + tests visiem tekstiem.
-4. **Bulta pret tekstu** — OSRM `continue` + `uturn` (Kurzemes prospekts): teksts „taisni”, ikona U. Tagad viens manevra veids.
-- Papildus: auto-zoom no 2. brīdinājuma (atpakaļ 30 m pēc pagrieziena), lielāka bulta uz maršruta pie krustojuma,
-  pozīcijas bulta 58 → 66 px (zem krustojuma), preview — GPS aizkaves rādītājs.
-- SQL nav. B1 šajā zarā nav (atsevišķs PR); preview būvēts no abiem zariem kopā.
-- Testi: run.js 332/332, SQL 1405/1405, karte, bezsaiste (arī būvētā vietne), E2E 31/31, `nav-lag.js`, koda pārbaude 0 kļūdas.
-
-
-## B1 pilottests — AI zīmju nolasīšana, tikai testa vide (01.12.2026, zars `b1-pilot`, NAV apvienots)
-
-- **Īpašnieka lēmumi:** sākam tikai ar Google Cloud — Gemini 3.1 Flash-Lite un Claude Haiku 5.5, abi Vertex AI ES galapunktā
-  `eu` (`aiplatform.eu.rep.googleapis.com`); Mistral izlaižam, pievienosim tikai, ja abi neatbildīs prasībām. Testa funkcija
-  un skripts — tikai testa vidē; produkcijā nekas netiek izvietots un SQL nav.
-- **Testa vide:** atsevišķs bezmaksas Supabase projekts `cela-zimes-test` (izveido īpašnieks; preview izmanto produkcijas
-  projektu, abi GitHub repozitoriji ir publiski — tur testa rezultātiem un īpašnieka foto nav vietas).
-- **Kas izdarīts:** `supabase/functions/b1-pilot/` (Edge Function: tikai `service_role`, ≤ 8 foto izsaukumā, EXIF noņemts,
-  `{"dry": true}` bez AI, rezultāti privātā krātuvē; `prompt.json` — viena instrukcija un JSON shēma abiem modeļiem;
-  Claude — `tool_use` ar to pašu shēmu, Gemini — `responseSchema`); `tools/b1-pilot-lib.mjs` + `tools/b1-score.mjs` (lēmums
-  ar `parking.js` — tas pats kods, kas lietotnē — un mērījumi); `tools/b1-prepare.js` (foto izgriešana pārlūkā);
-  `b1-pilot/` — 31 Wikimedia Commons foto ar licencēm (`SOURCES.md`), pareizās atbildes un 3 laiki (`truth.json`), README.
-- **Panoramax:** Rīgā ~1000 publisku bilžu, bet pie 157 pārbaudītajām OSM stāvvietu zīmēm (≤ 25 m) — neviena; pilotā 0.
-- **Izmaksas:** pilottests ≈ 0,10–0,15 USD (Google), Supabase testa projekts — 0.
-- **Nākamie soļi:** īpašnieks — testa projekts, Google atslēga (Secrets `B1_GOOGLE_SA_JSON`), ~10 foto čatā; Claude — krātuve,
-  funkcijas izvietošana testa projektā, foto augšupielāde, palaišana, vērtējums (`b1-pilot/README.md`).
-- Testi: `run.js` +5 (B1: foto un licences, lēmums, vērtējums, funkcija, izgriešana). `i18n-extract` izlaiž `b1-pilot`
-  (lietotāji tās tekstus neredz).
-- **01.12.2026, testa projekts `cela-zimes-test` (imhewfxwxkxfdxxenugz; īpašnieks izveidoja):** krātuve `b1-pilot` (privāta),
-  funkcija `b1-pilot` izvietota (Verify JWT izslēgts — piekļuvi pārbauda kods ar servera atslēgu; bez atslēgas → 403, pārbaudīts),
-  31 Commons foto augšupielādēti `in/` (caur pagaidu `b1-img` — paneļa CSP neļauj upload.wikimedia.org; pēc tam izdzēsta).
-  Pārbaudes režīms: 31 foto, atslēga ir. **Haiku nav** (Google izmēģinājuma konts neatļauj Marketplace modeļus) — tests tikai ar Gemini.
-  **Gemini `eu` galapunktā izmēģinājuma kontā lielākoties atbild 403 „Access requires an eligible paid billing account”** (arī ar
-  pauzēm un atkārtojumiem); 5 foto izdevās (c00, c04, c05, c07, c10 — visi pareizi). Palaišana apturēta; lēmums par pilnu kontu —
-  īpašniekam.
-- **01.12.2026, pilottests ar Gemini 3.1 Flash-Lite (`eu`, pilns Google konts, 31 Commons foto):** r1 (instrukcija p1) — 0 nepareizu
-  „JĀ”, zīmes 96,6 %, papildzīmes 100 %, „nevar noteikt” 6,5 %, **2 foto ar kļūdainām zīmēm** (c60: tāla „braukt aizliegts” nolasīta
-  kā „stāvēt aizliegts”; c81: P ar maksu nosaukta „paid_zone”) → neatbilst. Instrukcija p2 (balts aplis ≠ aizliegums; P ar maksu =
-  parking; zīmes aizmugure nav papildzīme) → r2: **0 nepareizu „JĀ”, zīmes 100 %, papildzīmes 100 %, „nevar noteikt” 3,2 % (c11),
-  izdomātas 0, p90 1,4 s → atbilst prasībām.** Izmaksas: abas palaišanas ≈ 0,065 USD (149 tūkst. ievades + 15 tūkst. izvades tokenu);
-  ~1,1 USD uz 1000 foto. Rezultāti: `b1-pilot/results/r1-gemini.json`, `r2-gemini.json`. **Piesardzība:** p2 uzlabota pēc tiem pašiem
-  foto — jāpārbauda ar neredzētiem foto (īpašnieka ~10; Commons maz laika papildzīmju).
-
-## B1 funkcija — zīmes no foto (01.12.2026, zars `b1-feature`, NAV apvienots; tikai PREVIEW + testa projekts)
-
-- **Kas:** stāvēšanas kartītē poga „Nofotografēt zīmes” → telefona kamera → foto pagriež pēc EXIF orientācijas, samazina līdz
-  ≤ 1280 px, pārkodē JPEG (EXIF, arī GPS, nepaliek) → `b1-read` (testa projektā) → Gemini 3.1 Flash-Lite (`eu`, instrukcija p2)
-  nolasa zīmes → lēmumu pieņem `b1-core.js` ar `parking.js parkVerdict` (foto zīmes = ctx.signs; „tikai ar atļauju / invalīdiem /
-  elektroauto” stāvvieta mums = stāvēt aizliegts tajā laikā; maksa un ilgums kā OSM; vietas noteikumi — pārejas, krustojumi — paliek).
-  Kartīte: „JĀ līdz … / JĀ, par maksu / NĒ — apstāties aizliegts / NĒ — stāvēt nedrīkst / NEVAR DROŠI NOTEIKT”; nolasītās zīmes
-  sarakstā („tavs foto · AI nolasīja”); atgādinājums 15 min pirms, kalendārs un „Te noliku mašīnu” — esošie (park-gl.js); laika
-  gaitā atbilde pārrēķinās no tā paša foto nolasījuma. Foto netiek saglabāts ne telefonā, ne serverī.
-- **Tikai preview:** poga redzama tikai, ja `window.CZ_PREVIEW` un `window.CZ_B1_URL` (tools/build-preview.mjs; arī CSP
-  connect-src testa projektam tikai preview lapās). Produkcijas lietotnē un CSP nekas nemainās; testa projekta adrese nav lietotnes kodā.
-- **Pirmajā reizē** — īss paziņojums (Google Gemini ES, foto netiek saglabāts) ar atzīmi „Melnraksts — galīgo tekstu apstiprinās
-  jurists”. Juridiskie teksti nav mainīti.
-- **Serveris:** `supabase/functions/b1-read` (+ `_shared/b1-gemini.ts`; izvietošanai `deploy.ts` — `node tools/b1-bundle.mjs`):
-  tikai Origin `ricardsl7.github.io` (un localhost), JPEG ≤ 1,2 MB bez EXIF, kvotas — 30 dienā no IP (glabā tikai SHA-256(IP+datums))
-  un 300 dienā kopā (`b1-pilot/sql/b1-read-quota.sql`, tikai testa projektam; tests `tests/b1-quota-test.sql`). Produkcijai vēlāk
-  vajadzēs: pieteikšanās pārbaudi, piekrišanu serverī, kvotas uz kontu, jurista tekstus.
-- **Testi:** run.js +3 (lēmums = pilottesta lēmums visiem 31 foto × 3 laiki un r2 atbildēm; tikai preview; serveris), SQL +6
-  (kvotas), jauns pārlūka tests `tests/b1-smoke.js` (avots un būvētā vietne; CI): kamera → uz serveri aiziet JPEG 1280×960 bez EXIF/GPS,
-  kartītes, atgādinājums, „Te noliku mašīnu”, limits, nav CSP pārkāpumu; produkcijā pogas nav.
-- **Tulkojumi:** 48 jauni teksti (EN, RU). Piezīme: B3 zara (`signs-b3`) tulkojumi nav šajā zarā — apvienojot jābūvē no abiem.
-- **02.12.2026, pogas dizains (variants B, tikai preview):** pilna platuma spilgti dzeltena poga (#ffc61a, teksts #2a1f00 — kontrasts
-  ≈ 12:1, 20 px, treknraksts, ≥ 64 px augsta) stāvēšanas loga augšā kā pirmais elements; „Nofotografē zīmi” / pēc foto „Nofotografē
-  vēlreiz”; „Jauns” stūrī līdz pirmajai izmantošanai (`cz.b1.used`). LV/EN/RU; šauriem ekrāniem (≤ 360 px) 18 px. b1-smoke pārbauda
-  krāsas, izmēru, vietu un „Jauns” pazušanu.
-## growlab.cc tikai testētājiem (zars `access-gate`, 02.12.2026) — PR, produkcijā vēl nav
-
-- DNS jau Cloudflare (pelēks mākonītis → GitHub Pages). Plāns: Cloudflare Access ar e-pasta kodu, komanda `celazimes`;
-  Cloudflare iestata īpašnieks (soļi plānā), DNS starpniekošanu ieslēdz pēdējo.
-- Kods: manifests ar sīkdatnēm (`crossorigin="use-credentials"`), Android `allowNavigation` Access domēnam,
-  noindex visās lapās no `tools/build.mjs` (`CZ_NOINDEX`), `robots.txt` bez `Disallow`. Juridisko lapu teksts nav mainīts —
-  atzīmi ieliek tikai būvēšana.
-- Produkcijas lietotāji 02.12.2026 (tikai lasīšana): 52, aktīvi 30 dienās — 14 (50 anonīmi ierīču konti, 13 aktīvi; 2 ar e-pastu, 1 aktīvs).
-- Testi: run.js 328/328, SQL 1405/1405, karte un bezsaiste (avots un būvētā vietne), E2E 31/31, koda pārbaude 0 kļūdas.
-
 ## growlab.cc tikai testētājiem (zars `access-gate`, 02.12.2026) — PR, produkcijā vēl nav
 
 - DNS jau Cloudflare (pelēks mākonītis → GitHub Pages). Plāns: Cloudflare Access ar e-pasta kodu, komanda `celazimes`;
@@ -1118,4 +1035,15 @@ Pēc īpašnieka brauciena (Jūrmalas gatve → Anniņmuižas bulvāris) atrast�
 - Lietotne: `shop.js` (cilne „Veikals”, taimeris, sērija, pirkšana, slēgšana braucot, „Jauns”), `garage.js` (cilnes, „Šodien veikalā” /
   „Gaidi veikalā”), `skins.js` (4 līmeņi), `admin.js` („Pirkumi” → „Atsaukt”), EN / RU teksti.
 - Testi: SQL 1492/1492 (t. sk. `shop-test.sql` 47, `shop-buy-parallel.sh` 4), run.js 331/331, karte, bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
+
+## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
+
+- Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
+  lēmumi: redzētais paziņojums — tikai ierīcē; citu braucēju redzēšana — līgums (b), kā līdz šim; B3 atbildes — **3 mēneši**
+  (arī pēc atsaukšanas ne ilgāk); B1 — „Beta: palīgs, nevis juridiska garantija”.
+- `auth.js`: `consent: true / false` katrai izmaiņai; logs tikai jaunam lietotājam un pēc `consent: true`; citādi josla. B23 14 dienu
+  noteikums noņemts. `consents.js` + iestatījumi „Privātums” (ātruma dalīšana, „Rādīt mani citu kartē”; vēlāk B3, B1).
+- Privātuma politika un noteikumi 2026-12-05 (paziņojums, bez jaunas piekrišanas) LV / EN / RU: juridiskie pamati, brīvprātīgās
+  funkcijas, B3 un B1 apraksts, jauna izmaiņu kārtība. **Teksti jāapstiprina juristam pirms merge** (saraksts vecais → jaunais).
+- SQL nav. Testi: run.js 331/331, SQL 1492/1492, karte (+ josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
 

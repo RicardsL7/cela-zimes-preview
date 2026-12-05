@@ -165,23 +165,8 @@ GitHub tos palaiž automātiski katrai izmaiņai (cilne **Actions** → „Testi
   palaiž drošības scenārijus, pārbauda `supabase/status.sql` un veco failu aizsardzību.
 - **Karte un lapu drošības politika** (Playwright + Chromium): `node tests/map-smoke.js . /tmp/karte` — sk. faila sākumu.
 - **Bezsaistes režīms** (Playwright + Chromium): `node tests/offline-smoke.js . /tmp/bezsaiste` — sk. faila sākumu.
-- **Navigācijas aizkave** (Playwright + Chromium): `node tests/nav-lag.js . /tmp/aizkave --max-mean-m=15` — sintētisks brauciens
-  50 un 90 km/h ar novēlotiem GPS punktiem; mēra bultas nobīdi no patiesās vietas un kartītes attāluma kļūdu.
 - **E2E — kopbrauciens caur lietotni** (Playwright + Chromium + lokāls PostgreSQL + Supabase Auth un PostgREST programmas):
   `PGHOST=localhost PGUSER=postgres PGPASSWORD=… CZ_E2E_BIN=<mape ar auth, postgrest> node tests/e2e/rides-flow.js` — sk. „Uzvedības testi (B17)”.
-
-## B1 pilottests: AI zīmju nolasīšana (01.12.2026, tikai testa vide)
-
-Mape `b1-pilot/` (sk. tās README): 31 atvērtais foto ar licencēm, pareizās atbildes, Edge Function
-`supabase/functions/b1-pilot` (izvieto **tikai** atsevišķā testa projektā `cela-zimes-test`, nekad produkcijā) un vērtējums
-`node tools/b1-score.mjs <rezultāti>`. Lēmumu „drīkst / nedrīkst” pieņem `parking.js`, nevis AI. Lietotnē nekas nemainās.
-
-## B1: zīmes no foto (01.12.2026, tikai PREVIEW)
-
-Stāvēšanas kartītē „Nofotografēt zīmes” (`sign-read.js`): foto ≤ 1280 px bez EXIF → `supabase/functions/b1-read` (tikai testa
-projektā `cela-zimes-test`) → Gemini 3.1 Flash-Lite ES galapunktā nolasa zīmes → lēmums `b1-core.js` + `parking.js`. Redzams tikai
-preview versijā (`window.CZ_B1_URL` no `tools/build-preview.mjs`). Izvietošana testa projektā: `node tools/b1-bundle.mjs` →
-`b1-read/deploy.ts` Supabase panelī (Verify JWT izslēgts), SQL `b1-pilot/sql/b1-read-quota.sql`. Tests: `node tests/b1-smoke.js . <prefikss>`.
 
 ## Visa pasaule: laika joslas un valstu noteikumi (29.11.2026)
 
@@ -200,24 +185,8 @@ preview versijā (`window.CZ_B1_URL` no `tools/build-preview.mjs`). Izvietošana
 
 ## Navigācija: balta pagrieziena bulta (29.11.2026)
 
-- Kā Waze: no 2. brīdinājuma uz maršruta līnijas balta bulta (35 m pirms → 30 m pēc pagrieziena, ar bultas galu).
+- Kā Waze: ≤ 600 m pirms pagrieziena uz maršruta līnijas balta bulta (30 m pirms → 25 m pēc pagrieziena, ar bultas galu).
   Kods — `turnArrowGeom` (`nav.js`), `setTurnArrow` un slāņi `turn-arrow-*` (`app-gl.js`).
-
-## Navigācija: pakāpeniski brīdinājumi, bez aizkaves (02.12.2026)
-
-- **Brīdinājumi pa posmiem** (`nav-guide.js`): tālu — „Turpini taisni X km” + „Pēc tam: …”; 1. brīdinājums (sagatavoties);
-  2. brīdinājums (bulta uz maršruta, auto-zoom uz krustojumu); „Tagad” (zaļa kartīte). Attālumi — `data/nav-cues.json`
-  (pilsēta / ārpus pilsētas / šoseja pēc ātruma ierobežojuma vai ātruma; katram posmam metri **un** sekundes — ņem lielāko;
-  jūdžu valstīs — savas vērtības pēdās / jūdzēs). Maināms bez koda; ja failu nevar ielādēt — iebūvētās vērtības.
-- **Bez aizkaves:** GPS punkts ar savu laiku (`pos.timestamp`, `maximumAge: 0`) → vieta uz maršruta → paredzēšana pēc ātruma
-  (≤ 2,5 s uz priekšu) → plūstoša bulta katrā kadrā (`navGuideFrame`), nevis 0,9 s animācija no vecās vietas.
-  Mērījums (`tests/nav-lag.js`): bultas vidējā nobīde 27,6 → 4,3 m (50 km/h), 49,6 → 7,3 m (90 km/h).
-- **Teksts = bulta:** abi no viena manevra veida (`navManeuverKind` — `nav.js`); OSRM `continue` + `uturn` → „Apgriezies”
-  un U bulta; ja OSRM modifikators neatbilst ceļa ģeometrijai, noteicošā ir ģeometrija.
-- **Valodas:** pilni teikumi („Pagriezies pa kreisi: …”), nevis no gabaliem salikti; `tests/run.js` pārbauda, ka visi
-  navigācijas un brīdinājumu teksti angliski / krieviski nesatur latviešu vārdus.
-- Tuvu pagriezienam (< 200 m) attālums pa 10 m. Pozīcijas bulta 66 px; kamera to tur zem krustojuma.
-- **Preview:** kartītes apakšā GPS aizkaves rādītājs (`GPS 0,8 s · +11 m · ±5 m · turnIn`) — produkcijā nav.
 
 ## Garāža: dienas veikals (04.12.2026, zars `item-shop`)
 
@@ -289,16 +258,21 @@ preview versijā (`window.CZ_B1_URL` no `tools/build-preview.mjs`). Izvietošana
   atrod katru tiešo izsaukumu `rides.js`, `auth.js`, `traffic-gl.js`, `ride-pay` un pārbauda, ka tiesības ir.
 - Ja lietotnē parādās „permission denied for table …” — trūkst tieši vienas tiesības; NEdod „grant all”.
 
-## Privātuma politikas un noteikumu izmaiņas (B23)
-- **Būtiska izmaiņa** (jauni dati, jauns saņēmējs, ilgāka glabāšana, jauns pienākums lietotājam) → jauna versija:
-  `privacy.html` / `terms.html` „Versija” un izmaiņu ieraksts sadaļā „Izmaiņas”, tā pati versija `auth.js`
-  (`CZ_PRIVACY_VERSION` / `CZ_TERMS_VERSION`), īss teksts `CZ_POLICY_CHANGES` (to rāda piekrišanas logā „kas mainījies”)
-  un tulkojumi (`*-en.html`, `*-ru.html`, vārdnīcas). Lietotājiem parādās piekrišanas logs.
-- **Būtiskas izmaiņas krāj vienā laidienā:** abus dokumentus maina vienā dienā, starp laidieniem ≥ 14 dienas (tests).
-- **Nebūtisks precizējums** (skaidrāks formulējums, mazāka datu apstrāde, tulkojums) → tikai ieraksts
-  „GGGG-MM-DD (precizējums, bez jaunas piekrišanas): …”, versiju **nemaina** — logs neparādās (kā `TR_SHARE_VERSION`, A16).
-- `tests/run.js` (B23) pārbauda: lapas versija = `auth.js` = jaunākā piekrišanu prasošā izmaiņa; `CZ_POLICY_CHANGES` = lapu
-  ieraksti; 14 dienu noteikums; tulkojumos tie paši ieraksti. Kartes dūmu tests — logs ar „kas mainījies” vecas versijas lietotājam.
+## Piekrišanas modelis un politikas izmaiņas (05.12.2026, jurista apstiprināts; aizstāj B23)
+- **Pirmajā atvēršanā** — viens logs (noteikumi + privātuma politika). Privātuma politika ir informācija (VDAR 13. pants), nevis līgums.
+- **Izmaiņa, kurai vajag piekrišanu** (būtiskas līguma izmaiņas — to lemj jurists): `auth.js` `CZ_POLICY_CHANGES` ieraksts ar
+  `consent: true`, lapā ieraksts `GGGG-MM-DD: …` → bloķējošs logs ar „Kas mainījies”.
+- **Paziņojums** (jauna informācija, precizēti pamati, jauna funkcija ar savu piekrišanu): `consent: false`, lapā
+  `GGGG-MM-DD (paziņojums, bez jaunas piekrišanas): …` → nebloķējoša josla „Atjaunināta privātuma politika · Kas mainījies”
+  (`#policyNotice`), karte strādā uzreiz; pēc „Sapratu” / × saglabājas `cz.policy.seen` (tikai ierīcē).
+- **Nebūtisks precizējums** → `GGGG-MM-DD (precizējums, bez jaunas piekrišanas): …`, versiju **nemaina**, nekas netiek rādīts.
+- Versija (`CZ_PRIVACY_VERSION` / `CZ_TERMS_VERSION`) = jaunākā ieraksta versija; logs, ja saglabātā piekrišana vecāka par jaunāko
+  `consent: true` (`czConsentNeed`). Serverim (`user_consents`) — versija, kurai lietotājs tiešām piekrita. 14 dienu noteikuma vairs nav.
+- **Brīvprātīgās funkcijas** (piekrišana — VDAR 6. panta 1. punkta a apakšpunkts): ātruma dalīšana, „Rādīt mani citu kartē”, vēlāk
+  B3 un B1. `consents.js`: piekrišana funkcijas kartītē (`czFeatureConsentCard` — „Piekrītu” / „Ne tagad” 30 d.), atsaukšana iestatījumos
+  **„Privātums”** (visas vienā vietā), ieraksts `user_consents` (kind = funkcijas id), ja konts jau ir.
+- `tests/run.js` pārbauda: `CZ_POLICY_CHANGES` = lapu ieraksti ar to pašu veidu; lapas versija = `auth.js`; tulkojumos tie paši
+  ieraksti; logs / josla pēc saglabātās versijas. Kartes dūmu tests — josla bez loga, pēc „Sapratu” pazūd; logs vecas versijas lietotājam.
 
 ## Maksājumu funkcijas CORS (B22)
 - `ride-pay` pieņem pārlūka pieprasījumus tikai no lietotnes adresēm: `https://growlab.cc`, `https://www.growlab.cc`,

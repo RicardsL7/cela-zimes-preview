@@ -2766,7 +2766,7 @@ test('v124: citi braucēji — tikai ar „Palīdzēt citiem” (jaunā versija)
   ok(/presenceShowOn\(\) &&/.test(pj) && /!state\.testMode/.test(pj) && /PRESENCE_MIN_KMH = 15/.test(pj), 'sūta tikai ar piekrišanu, braucot, ne testa režīmā');
   ok(G('CZ_PRIVACY_VERSION') >= '2026-11-01', 'privātuma versija (v124 vai jaunāka)');
   const pr = fs.readFileSync(path.join(__dirname, '..', 'privacy.html'), 'utf8');
-  ok(/Versija 2026-11-\d\db?/.test(pr) && /monētu atlikums/.test(pr) && /uzticamības rādītājs/.test(pr) && /Tava vieta citu kartē/.test(pr), 'privātuma politika');
+  ok(/Versija 2026-1[12]-\d\db?/.test(pr) && /monētu atlikums/.test(pr) && /uzticamības rādītājs/.test(pr) && /Tava vieta citu kartē/.test(pr), 'privātuma politika');
   for (const f of ['index.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     ok(/id="garageBtn"[\s\S]{0,700}Garāža[\s\S]{0,200}id="garageBal"/.test(html), f + ': poga „Garāža” ar atlikumu');
@@ -3509,16 +3509,16 @@ test('29.11.2026: balta pagrieziena bulta uz maršruta (kā Waze) — tikai tuvu
   eq(geo(route, turn, 700, 0), null, '700 m līdz pagriezienam — vēl nerāda');
   const g = geo(route, turn, 200, 300);
   ok(g && g.line.length >= 3, 'tuvu — posms ar pagrieziena punktu');
-  ok(Math.abs(g.line[0][1] - (56.95 + (465 / 111320))) < 1e-6, 'sākas 35 m pirms pagrieziena (02.12: skaidrāka bulta)');
+  ok(Math.abs(g.line[0][1] - (56.95 + (470 / 111320))) < 1e-6, 'sākas 30 m pirms pagrieziena');
   ok(Math.abs(g.tip.bearing - 90) < 2, 'bultas gals rāda uz austrumiem (jaunā iela)');
-  ok(Math.abs((g.tip.lng - 24.1) * 111320 * Math.cos(56.95 * Math.PI / 180) - 30) < 1, 'beidzas 30 m pēc pagrieziena');
+  ok(Math.abs((g.tip.lng - 24.1) * 111320 * Math.cos(56.95 * Math.PI / 180) - 25) < 1, 'beidzas 25 m pēc pagrieziena');
   const g2 = geo(route, turn, 10, 490);
   ok(g2 && Math.abs(g2.line[0][1] - (56.95 + 490 / 111320)) < 1e-6, 'neiet atpakaļ aiz mašīnas');
   eq(geo(route, { maneuver: { type: 'new name', modifier: 'straight' }, _start: 2 }, 100, 300), null, 'taisni — nerāda');
   eq(geo(route, { maneuver: { type: 'arrive' }, _start: 4 }, 100, 700), null, 'galamērķis — nerāda');
   ok(geo(route, { maneuver: { type: 'roundabout', modifier: 'straight' }, _start: 2 }, 100, 300), 'aplis taisni — rāda');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
-  ok(fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8').includes("setTurnArrow(phase === 'turnIn' || phase === 'now' ? turnArrowGeom(route, n.step,") && app.includes('if (!navG.raf) navRenderCard(p.loc.along);'), 'navigācijā atjauno (02.12: no 2. brīdinājuma, nav-guide.js)');
+  ok(app.includes("setTurnArrow(turnArrowGeom(route, p.next, p.toNext,"), 'navigācijā atjauno katrā solī');
   ok(app.includes("id: 'turn-arrow-line'") && app.includes("id: 'turn-arrow-head'"), 'balta līnija + bultas gals kartē');
 });
 test('29.11.2026: meklējot spidometrs un sānu pogas paslēpti; maršruta kartīti var saraut (rokturis)', () => {
@@ -4319,7 +4319,7 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
     const t = fs.readFileSync(path.join(ROOT, 'terms.html'), 'utf8');
     ok(t.includes('<b>Kopbrauciens</b> (šoferis bez licences) ir izdevumu dalīšana, ne peļņas pārvadājums') && /attālums × 1,3 × 12 c\/km, vismaz 2 €/.test(t), 'terms.html: kopbrauciens bez licences');
     ok(t.includes('<b>Brauciens ar licencētu pārvadātāju:</b> cenu aprēķina lietotne pēc tarifa'), 'terms.html: licencēts pārvadātājs — tarifs');
-    ok(fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8').includes("CZ_TERMS_VERSION = '2026-11-29'"), 'jauna noteikumu versija → piekrišana no jauna');
+    ok((fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8').match(/CZ_TERMS_VERSION = '([\w-]+)'/) || [])[1] >= '2026-11-29', 'jauna noteikumu versija (≥ 2026-11-29 — tā prasīja piekrišanu)');
   });
 }
 
@@ -5541,10 +5541,7 @@ exit 0
     eq(JSON.stringify(czLangPick('?lang=xx', 'de', ['ru'])), JSON.stringify({ lang: 'ru', chosen: false }), 'nederīgas vērtības ignorē; nav izvēlēts → logs');
   });
   test('29.11.2026: tulkotājs — salikti teksti (stāvvieta galamērķī, „·” saraksti, emocijzīmes, mazais burts) angliski bez latviešu', () => {
-    const vmN = require('vm'), rdN = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    const wN = { CZ_I18N_TEST: true }; vmN.runInNewContext(rdN('i18n.js'), { window: wN, globalThis: wN });
-    const { czI18nMake } = wN.CZ_I18N_API;
-    const dict20 = lang => { const w = {}; vmN.runInNewContext(rdN('i18n-' + lang + '.js'), { window: w }); return w.CZ_I18N[lang]; };
+    const { czI18nMake } = api20().CZ_I18N_API;
     const en = czI18nMake(dict20('en')).tr, ru = czI18nMake(dict20('ru')).tr;
     const LV = /[āčēģīķļņšūž]|\b(bez|tuvu|iela|līdz|galamērķa|pārbaudi|luksofors)\b/i;
     const cases = ['Drīkst stāvēt 70 m no galamērķa', 'Iela bez nosaukuma · bez laika ierobežojuma', '70 m līdz galamērķim · bez laika ierobežojuma',
@@ -5706,12 +5703,13 @@ exit 0
   });
 }
 
-// ---------- B23 (audits 2): politikas izmaiņas laidienos — piekrišanas logs reti un ar „kas mainījies” ----------
+// ---------- Piekrišanas modelis (05.12.2026, aizstāj B23 14 dienu noteikumu): logs tikai consent: true, citādi josla ----------
 {
   const fs23 = require('fs'), path23 = require('path');
   const R23 = path23.join(__dirname, '..'), rd23 = f => fs23.readFileSync(path23.join(R23, f), 'utf8');
   const A23 = require(path23.join(R23, 'auth.js'));
   // Izmaiņu ieraksti no lapas sadaļas id="izmainas": <p>VERSIJA[ (piezīme)]: teksts</p>
+  // piezīme „precizējums …” — versiju nemaina; „paziņojums …” — jauna versija bez jaunas piekrišanas (josla); bez piezīmes — logs
   const changes23 = html => {
     const sec = html.slice(html.indexOf('id="izmainas"'), html.indexOf('</main>'));
     const out = [];
@@ -5719,66 +5717,85 @@ exit 0
       const head = part.slice(0, part.indexOf(':'));
       if (!head.startsWith('20')) continue;                      // ievada teksts
       const v = head.split(' ')[0], note = head.slice(v.length).trim();
-      out.push({ v, date: v.slice(0, 10), clar: note.length > 0, note });
+      out.push({ v, date: v.slice(0, 10), clar: note.includes('precizējums'), notice: note.includes('paziņojums'), note });
     }
     return out;
   };
   const DOCS23 = { privacy: 'privacy.html', terms: 'terms.html' };
   const CONST23 = { privacy: A23.CZ_PRIVACY_VERSION, terms: A23.CZ_TERMS_VERSION };
-  test('B23: izmaiņu saraksti — piekrišanu prasošās = CZ_POLICY_CHANGES, jaunākā = versija; precizējumi versiju nemaina', () => {
+  const mem = init => { const m = new Map(Object.entries(init || {})); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+  const st = (terms, privacy) => mem({ 'cz.consent': JSON.stringify({ terms, privacy, at: 'x' }) });
+  test('Piekrišana: izmaiņu saraksti — CZ_POLICY_CHANGES = lapu ieraksti; consent: false ↔ „paziņojums”; jaunākā = versija', () => {
     const fromPages = [];
     for (const [doc, f] of Object.entries(DOCS23)) {
       const html = rd23(f), list = changes23(html);
       ok(list.length >= 2, f + ': izmaiņu saraksts (id="izmainas")');
       for (const c of list) {
         ok(/^\d{4}-\d{2}-\d{2}[a-z]?$/.test(c.v), f + ': versija ' + c.v);
-        if (c.clar) ok(c.note.includes('precizējums') && c.note.includes('bez jaunas piekrišanas'), f + ': piezīme tikai precizējumam — ' + c.note);
+        if (c.note) ok((c.clar || c.notice) && c.note.includes('bez jaunas piekrišanas'), f + ': piezīme — ' + c.note);
       }
-      const consent = list.filter(c => !c.clar).map(c => c.v);
-      const latest = consent.slice().sort().pop();
-      eq(latest, CONST23[doc], f + ': jaunākā piekrišanu prasošā izmaiņa = auth.js versija');
+      const versioned = list.filter(c => !c.clar);
+      eq(versioned.map(c => c.v).sort().pop(), CONST23[doc], f + ': jaunākā versija = auth.js');
       eq((html.match(/<p class="ver">Versija ([^ ·<]+)/) || [])[1], CONST23[doc], f + ': lapas versija = auth.js');
-      for (const v of consent) fromPages.push(doc + ' ' + v);
+      for (const c of versioned) fromPages.push(doc + ' ' + c.v + ' ' + (c.notice ? 'josla' : 'logs'));
     }
-    eq(A23.CZ_POLICY_CHANGES.map(c => c.doc + ' ' + c.v).sort().join(' | '), fromPages.sort().join(' | '), 'auth.js CZ_POLICY_CHANGES = lapu piekrišanu prasošās izmaiņas');
-    ok(A23.CZ_POLICY_CHANGES.every(c => c.text && c.text.length <= 140), 'īsi teksti piekrišanas logam');
+    eq(A23.CZ_POLICY_CHANGES.map(c => c.doc + ' ' + c.v + ' ' + (c.consent ? 'logs' : 'josla')).sort().join(' | '), fromPages.sort().join(' | '), 'auth.js CZ_POLICY_CHANGES = lapu ieraksti (ar to pašu veidu)');
+    ok(A23.CZ_POLICY_CHANGES.every(c => c.text && c.text.length <= 140 && typeof c.consent === 'boolean'), 'īsi teksti; katrai izmaiņai consent: true / false');
     const vs = A23.CZ_POLICY_CHANGES.map(c => c.v);
     eq(vs.join(), vs.slice().sort().reverse().join(), 'jaunākā augšā');
-  });
-  test('B23: laidieni — piekrišanu prasošas izmaiņas (pēc 28.11.2026) ne biežāk kā reizi 14 dienās, abi dokumenti kopā', () => {
-    const dates = [...new Set(Object.values(DOCS23).flatMap(f => changes23(rd23(f)).filter(c => !c.clar).map(c => c.date)))].sort();
-    const day = d => Date.parse(d + 'T00:00:00Z') / 86400000;
-    const recent = dates.filter(d => d > '2026-11-28');
-    for (let i = 0; i < recent.length; i++) {
-      const prev = dates[dates.indexOf(recent[i]) - 1];
-      ok(!prev || day(recent[i]) - day(prev) >= 14, 'piekrišanas logs ' + prev + ' un ' + recent[i] + ' — mazāk par 14 dienām: apvieno izmaiņas vienā laidienā vai, ja tas ir precizējums, nemaini versiju');
+    ok(!rd23('privacy.html').includes('14 dienās') || rd23('privacy.html').indexOf('14 dienās') > rd23('privacy.html').indexOf('<p>2026-11-28'), 'privacy.html: 14 dienu noteikums tikai vēsturē');
+    for (const f of ['privacy.html', 'terms.html', 'privacy-en.html', 'terms-en.html', 'privacy-ru.html', 'terms-ru.html']) {
+      const h = rd23(f), intro = h.slice(h.indexOf('id="izmainas"'), h.indexOf('<p>2026-'));
+      ok(!intro.includes('14'), f + ': „Izmaiņas” ievadā vairs nav 14 dienu noteikuma');
     }
-    // Paša noteikuma pārbaude: 3 izmaiņas vienā nedēļā (kā 2026-11-08 … 2026-11-10) tagad būtu kļūda
-    const would = ['2026-12-01', '2026-12-03'].map(day);
-    ok(would[1] - would[0] < 14, 'noteikums atrod biežas izmaiņas');
   });
-  test('B23: „Kas mainījies” — tikai izmaiņas kopš agrāk apstiprinātās versijas', () => {
+  test('Piekrišana: logs tikai jaunam lietotājam vai pēc consent: true izmaiņas; consent: false → josla, karte strādā', () => {
+    eq(A23.czConsentNeed('terms'), '2026-11-29'); eq(A23.czConsentNeed('privacy'), '2026-11-29');
+    ok(!A23.czConsentOk(mem({})), 'jauns lietotājs — logs');
+    ok(A23.czConsentOk(st('2026-11-29', '2026-11-29')), 'piekrita 2026-11-29 — loga nav (2026-12-05 ir paziņojums)');
+    ok(!A23.czConsentOk(st('2026-11-08b', '2026-11-10c')), 'vecāka par piekrišanu prasošo — logs');
+    ok(!A23.czConsentOk(st('2099-01-01', '2099-01-01')) && !A23.czConsentOk(st('x', 'y')), 'svešas / nākotnes vērtības — logs');
+    const s1 = st('2026-11-29', '2026-11-29');
+    eq(A23.czPolicyNoticeItems(s1).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-05,privacy 2026-12-05', 'josla — tikai paziņojumi kopš piekrišanas');
+    A23.czPolicySeenSave(s1);
+    eq(A23.czPolicyNoticeItems(s1).length, 0, 'pēc „Sapratu” / × — josla vairs nerādās');
+    eq(A23.czPolicyNoticeItems(st(A23.CZ_TERMS_VERSION, A23.CZ_PRIVACY_VERSION)).length, 0, 'piekrita jaunākajai — joslas nav');
+    eq(A23.czPolicyNoticeItems(st('2026-11-08b', '2026-11-10c')).length, 0, 'kamēr vajag logu — joslas nav (logs parāda visu)');
     const since = A23.czPolicyChangesSince;
+    eq(since({ terms: '2026-11-08', privacy: '2026-11-10' }).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-05,privacy 2026-12-05,terms 2026-11-29,privacy 2026-11-29,privacy 2026-11-10c,privacy 2026-11-10b,terms 2026-11-08b', 'logā — viss kopš 08 / 10');
     eq(since(null).length, 0, 'jauns lietotājs — saraksta nav');
-    eq(since({ terms: A23.CZ_TERMS_VERSION, privacy: A23.CZ_PRIVACY_VERSION }).length, 0, 'jau piekritis jaunākajai');
-    eq(since({ terms: '2026-11-08', privacy: '2026-11-10' }).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-11-29,privacy 2026-11-29,privacy 2026-11-10c,privacy 2026-11-10b,terms 2026-11-08b', 'kopš 08 / 10');
-    eq(since({ terms: '2026-11-29', privacy: '2026-11-10c' }).map(c => c.doc + ' ' + c.v).join(), 'privacy 2026-11-29', 'tikai viena jaunāka');
-    // A1: bojāts / svešs / tukšs ieraksts → kā jauns lietotājs (parasts sveiciens, bez „ir mainīti”)
-    eq(since({}).length, 0, 'bez versijām — kā jauns');
-    eq(since({ terms: 'x', privacy: 'y' }).length, 0, 'svešas vērtības — kā jauns');
-    eq(since({ terms: '2099-01-01', privacy: '2099-01-01' }).length, 0, 'nākotnes versija — kā jauns');
-    eq(since('2026-11-08').length, 0, 'nav objekts — kā jauns');
-    ok(since({ terms: '2026-11-01', privacy: '2026-11-01' }).length === A23.CZ_POLICY_CHANGES.length, 'ļoti veca (nezināma, bet derīga) versija — visas izmaiņas');
+    eq(since({}).length + since({ terms: 'x', privacy: 'y' }).length + since('2026-11-08').length, 0, 'bojāts ieraksts — kā jauns');
     ok(A23.czConsentPrevValid({ terms: '2026-11-08b', privacy: '2026-11-10c' }) && !A23.czConsentPrevValid(null), 'czConsentPrevValid');
-    ok(/CZ_PREVIEW === true\) \? 'cz\.preview\.consent' : 'cz\.consent'/.exec(rd23('auth.js')), 'preview glabā piekrišanu ar savu atslēgu');
+    const au = rd23('auth.js');
+    ok(au.includes("CZ_PREVIEW === true) ? 'cz.preview.consent' : 'cz.consent'") && au.includes("CZ_PREVIEW === true) ? 'cz.preview.policy.seen' : 'cz.policy.seen'"), 'preview glabā savu piekrišanu un redzēto');
+    ok(au.includes("await this.syncConsent('terms', c.terms);") && au.includes("await this.syncConsent('privacy', c.privacy);"), 'serverim — tā versija, kurai piekrita (josla nav piekrišana)');
     const h = rd23('index.html');
-    ok(h.includes('<ul id="consentChanges" class="consent-changes"') && h.indexOf('id="consentUpdated"') < h.indexOf('id="consentChanges"'), 'index.html — saraksts zem paziņojuma');
+    ok(h.includes('<div id="policyNotice" class="policy-notice" role="status" hidden>') && h.includes('<ul id="policyNoticeList"></ul>') && h.includes('data-act="close" aria-label="Aizvērt"'), 'josla nebloķējoša (role=status), ar „Kas mainījies” un aizvēršanu');
+    ok(h.includes('<ul id="consentChanges" class="consent-changes"') && h.indexOf('id="consentUpdated"') < h.indexOf('id="consentChanges"'), 'logā — saraksts zem paziņojuma');
   });
-  test('B23: tulkotajās lapās — tie paši izmaiņu ieraksti (versijas)', () => {
+  test('Piekrišana: tulkotajās lapās — tie paši izmaiņu ieraksti (versijas)', () => {
     for (const base of ['privacy', 'terms']) {
       const lv = changes23(rd23(base + '.html')).map(c => c.v).join();
       for (const l of ['en', 'ru']) eq(changes23(rd23(base + '-' + l + '.html')).map(c => c.v).join(), lv, base + '-' + l + ': izmaiņu ieraksti');
     }
+  });
+  test('Piekrišana: brīvprātīgās funkcijas — kartīte, „Ne tagad” 30 d., atsaukšana iestatījumos „Privātums”', () => {
+    const C = require(path23.join(R23, 'consents.js'));
+    const m = mem({});
+    eq(C.czFeatureConsent('sign_check', m), null, 'vēl nav jautāts');
+    ok(C.czFeatureShouldAsk('sign_check', Date.now(), m), 'jautā pirmo reizi');
+    C.czFeatureConsentSave('sign_check', false, { until: 1000 }, m);
+    ok(!C.czFeatureShouldAsk('sign_check', 999, m) && C.czFeatureShouldAsk('sign_check', 1000, m), '„Ne tagad” — atkal jautā tikai pēc termiņa');
+    C.czFeatureConsentSave('sign_check', true, { version: '2026-12-05' }, m);
+    ok(C.czFeatureConsent('sign_check', m) === true && !C.czFeatureShouldAsk('sign_check', Date.now(), m), 'piekrita — vairs nejautā');
+    C.czFeatureConsentSave('sign_check', false, {}, m);
+    ok(C.czFeatureConsent('sign_check', m) === false && !C.czFeatureShouldAsk('sign_check', Date.now() + 1e12, m), 'atsauca iestatījumos — vairs nejautā vispār');
+    const js = rd23('consents.js'), h = rd23('index.html');
+    ok(js.includes("czFeatureSwitch('speed_share',") && js.includes("czFeatureSwitch('show_on_map',"), 'jau esošās brīvprātīgās funkcijas — iestatījumos „Privātums”');
+    ok(js.includes("mk('Ne tagad', 'ghost', false);") && js.includes("mk('Piekrītu', 'primary', true);") && js.includes('Piekrišanu vari atsaukt iestatījumos „Privātums”'), 'kartīte: Piekrītu / Ne tagad, atsaukšanas norāde');
+    ok(js.includes('if (a && a.hasSession && a.hasSession() && a.syncConsent) a.syncConsent(id, rec.version'), 'serverim tikai ar esošu kontu (kontu piekrišanas dēļ neveido)');
+    ok(h.includes('data-set-page="privacy"') && h.includes('<div class="set-page" data-page="privacy" data-title="Privātums" hidden>') && h.includes('<div id="featConsents"></div>'), 'iestatījumos sadaļa „Privātums”');
+    ok(h.indexOf('src="consents.js?v=') > h.indexOf('src="auth.js?v='), 'consents.js pēc auth.js');
   });
 }
 
@@ -5939,7 +5956,7 @@ exit 0
     ok(rdM('theme.js').includes('setInterval(() => api.refresh(), 60000)'), 'saulrietā pārslēdzas pats (reizi minūtē)');
   });
   test('Kartes skats: 3D / Auto / 2D, ziemeļi augšā, automātiska tālummaiņa (followCamera)', () => {
-    const app = czAppSrc(), fc = app.slice(app.indexOf('function camOpts('), app.indexOf('\n}\n', app.indexOf('function followCamera(')));   // 02.12: kameras iestatījumi — camOpts (arī navigācijas kadriem)
+    const app = czAppSrc(), fc = app.slice(app.indexOf('function followCamera('), app.indexOf('\n}\n', app.indexOf('function followCamera(')));
     ok(fc.includes("const tilt = cam.view === '3d' || (cam.view === 'auto' && driving);") && fc.includes('pitch: tilt ? 55 : 0'), '3D vienmēr, Auto — braucot, 2D — nekad');
     ok(fc.includes('bearing: cam.northUp ? 0 :'), 'ziemeļi augšā');
     ok(fc.includes('zoom: driving && cam.autoZoom ?'), 'automātiska tālummaiņa izslēdzama');
@@ -5958,300 +5975,6 @@ exit 0
     ok(sh.includes("[opener, fallback, document.getElementById('menuBtn')]"), 'aizverot iestatījumus fokuss uz ☰ (poga izvēlnē ir paslēpta)');
     ok(m.includes("new MutationObserver(() => { if (sh.hidden) czSetPage('main'); })"), 'iestatījumi vienmēr atveras galvenajā lapā');
     ok(m.includes('new MutationObserver(copy).observe(bal'), 'monētas izvēlnē = Garāžas pogā');
-  });
-}
-// ---------- Navigācija 02.12.2026: manevru veids (teksts = bulta), valodas, pakāpeniski brīdinājumi, paredzēšana ----------
-{
-  const NV = require('../nav.js'), NG = require('../nav-guide.js');
-  const TYPES = ['turn', 'continue', 'new name', 'fork', 'merge', 'on ramp', 'off ramp', 'end of road', 'roundabout', 'rotary', 'exit roundabout', 'notification', 'depart', 'arrive'];
-  const MODS = ['', 'straight', 'slight left', 'left', 'sharp left', 'uturn', 'sharp right', 'right', 'slight right'];
-  const steps = [];
-  for (const type of TYPES) for (const modifier of MODS) for (const name of ['', 'Anniņmuižas bulvāris']) steps.push({ maneuver: { type, modifier, exit: type.includes('round') || type.includes('rotary') ? 2 : undefined }, name });
-  test('Navigācija 02.12: teksts un bulta no viena manevra veida — visas OSRM kombinācijas (arī continue + uturn)', () => {
-    const want = { uturn: /^Apgriezies/, straight: /^(Turpini|Turies) taisni/, arrive: /^Galamērķis$/, depart: /^(Sāc braucienu|Dodies ceļā)/, roundabout: /^(Aplī|Brauc pa apli)/ };
-    for (const st of steps) {
-      const k = NV.navManeuverKind(st), t = NV.maneuverText(st), ic = NV.maneuverIcon(st);
-      if (want[k]) ok(want[k].test(t), `${st.maneuver.type}/${st.maneuver.modifier}: ${k} → ${t}`);
-      else ok(t.includes(k.endsWith('left') ? ' pa kreisi' : ' pa labi'), `${st.maneuver.type}/${st.maneuver.modifier}: puse ${k} → ${t}`);
-      const dk = (ic.match(/data-kind="([^"]+)"/) || [])[1];
-      if (dk) eq(dk, k, 'bulta = teksts: ' + st.maneuver.type + '/' + st.maneuver.modifier);
-      else ok(['uturn', 'roundabout', 'arrive'].includes(k), 'īpašā bulta tikai U / aplis / galamērķis: ' + k);
-    }
-    // Īsts OSRM gadījums (Rīga, Kurzemes prospekts, 02.12.2026): continue + uturn
-    const ku = { maneuver: { type: 'continue', modifier: 'uturn', bearing_before: 85, bearing_after: 268 }, name: 'Kurzemes prospekts' };
-    eq(NV.maneuverText(ku), 'Apgriezies: Kurzemes prospekts'); ok(!NV.maneuverIcon(ku).includes('data-kind') && NV.maneuverIcon(ku).includes('M30 44V20a10'), 'U bulta');
-    // Modifikators pret ģeometriju: „taisni”, bet ceļš griežas 110° pa kreisi → pa kreisi
-    eq(NV.navManeuverKind({ maneuver: { type: 'new name', modifier: 'straight', bearing_before: 270, bearing_after: 160 } }), 'left');
-    eq(NV.navManeuverKind({ maneuver: { type: 'turn', modifier: 'right', bearing_before: 0, bearing_after: 85 } }), 'right', 'saskan — nemaina');
-    eq(NV.navManeuverKind({ maneuver: { type: 'fork', modifier: 'slight left', bearing_before: 0, bearing_after: 5 } }), 'slight-left', 'atzarojumam ģeometrija nemaina');
-  });
-  test('Navigācija 02.12: visi navigācijas teksti angliski un krieviski — bez latviešu vārdiem (izņemot ielu)', () => {
-    const vmN = require('vm'), rdN = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    const wN = { CZ_I18N_TEST: true }; vmN.runInNewContext(rdN('i18n.js'), { window: wN, globalThis: wN });
-    const { czI18nMake } = wN.CZ_I18N_API;
-    const dict20 = lang => { const w = {}; vmN.runInNewContext(rdN('i18n-' + lang + '.js'), { window: w }); return w.CZ_I18N[lang]; };
-    const LV = /[āčēģīķļņšūžĀČĒĢĪĶĻŅŠŪŽ]|\b(pa kreisi|pa labi|taisni|Pagriezies|Turpini|Apgriezies|Tagad|Pēc)\b/;
-    const texts = new Set(['Turpini taisni', 'Pēc tam', 'Tagad', 'Esi klāt!', 'Galamērķis sasniegts', 'Galamērķis']);
-    for (const st of steps) texts.add(NV.maneuverText(st));
-    const al = fs.readFileSync(path.join(__dirname, '..', 'alerts.js'), 'utf8');
-    for (const m of al.matchAll(/label: '([^']+)'/g)) texts.add(m[1]);
-    for (const lang of ['en', 'ru']) {
-      const tr = czI18nMake(dict20(lang)).tr, bad = [];
-      for (const t of texts) {
-        const out = tr(t), core = out.replace(/: Anniņmuižas bulvāris$/, '');
-        if (LV.test(core)) bad.push(t + ' → ' + out);
-      }
-      eq(bad.join(' | '), '', lang + ': netulkoti navigācijas teksti');
-      ok(tr('Pēc 80 m') !== 'Pēc 80 m', lang + ': „Pēc {*}” (brīdinājumu kartīte)');
-    }
-  });
-  test('Navigācija 02.12: brīdinājumu robežas no data/nav-cues.json — pilsēta / ārpus / šoseja, laiks × ātrums, jūdzes, histerēze', () => {
-    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'nav-cues.json'), 'utf8'));
-    const cfg = NG.navCuesPrepare(raw, false), imp = NG.navCuesPrepare(raw, true);
-    for (const [n, p] of Object.entries(cfg.profiles)) {
-      ok(p.prepare.m > p.turnIn.m && p.turnIn.m > p.now.m && p.now.m >= raw.minNowM && p.prepare.s > p.turnIn.s && p.turnIn.s > p.now.s, n + ': robežas dilst');
-      ok(p.zoomTurn >= 16 && p.zoomTurn <= 18.5, n + ': auto-zoom');
-      ok(imp.profiles[n].prepare.m > imp.profiles[n].turnIn.m && imp.profiles[n].turnIn.m > imp.profiles[n].now.m, n + ': jūdzēs arī dilst');
-    }
-    ok(cfg.profiles.urban.prepare.m < cfg.profiles.rural.prepare.m && cfg.profiles.rural.prepare.m < cfg.profiles.highway.prepare.m, 'ātrākā ceļā — agrāk');
-    eq(Math.round(imp.profiles.urban.turnIn.m), 183, '600 ft'); eq(Math.round(imp.profiles.highway.prepare.m), 2012, '1,25 mi');
-    eq(NG.navCueProfile(cfg, { limitKmh: 50, speedKmh: 45 }), 'urban'); eq(NG.navCueProfile(cfg, { limitKmh: 90, speedKmh: 80 }), 'rural');
-    eq(NG.navCueProfile(cfg, { limitKmh: 110 }), 'highway'); eq(NG.navCueProfile(cfg, { classes: ['motorway'] }), 'highway'); eq(NG.navCueProfile(cfg, { speedKmh: 100 }), 'highway', 'ātrums bez zīmes');
-    let th = NG.navCueThresholds(cfg, 'urban', 50 / 3.6);
-    eq(th.prepare, 600); eq(th.turnIn, 180); ok(Math.abs(th.now - 4 * 50 / 3.6) < 1e-9, 'tagad: 4 s pie 50 km/h (56 m) > 40 m');
-    th = NG.navCueThresholds(cfg, 'urban', 70 / 3.6);
-    ok(Math.abs(th.prepare - 35 * 70 / 3.6) < 1e-9, 'ātrāk par tipisko — pēc laika (35 s)');
-    th = NG.navCueThresholds(cfg, 'urban', 50 / 3.6);
-    const seq = [1600, 900, 600, 400, 180, 100, 40, 10].map(d => NG.navCuePhase(d, th, 'far'));
-    eq(seq.join(), 'far,far,prepare,prepare,turnIn,turnIn,now,now', 'tālu → 1. → 2. → tagad');
-    eq(NG.navCuePhase(195, th, 'turnIn', 0.1), 'turnIn', 'histerēze: GPS svārstība +15 m neatgriež');
-    eq(NG.navCuePhase(260, th, 'turnIn', 0.1), 'prepare', 'pēc pārrēķina — atgriežas');
-  });
-  test('Navigācija 02.12: nākamais nozīmīgais manevrs (taisni izlaiž) un paredzētā vieta pēc ātruma un laika', () => {
-    const mk = (at, type, modifier) => ({ maneuver: { type, modifier }, _start: at, name: '' });
-    const route = { cum: Array.from({ length: 3001 }, (_, i) => i), steps: [mk(0, 'depart'), mk(500, 'new name', 'straight'), mk(1600, 'turn', 'left'), mk(2200, 'continue', 'uturn'), mk(3000, 'arrive')] };
-    let n = NG.navNextSignificant(route, 100);
-    eq(NV.navDist(180), '180 m'); eq(NV.navDist(130), '130 m'); eq(NV.navDist(260), '250 m');
-    eq(n.toNext, 1500, 'ielas nosaukuma maiņa (taisni) izlaista'); eq(n.step.maneuver.modifier, 'left'); eq(n.then.maneuver.modifier, 'uturn');
-    n = NG.navNextSignificant(route, 2500); eq(n.step.maneuver.type, 'arrive');
-    const cfg = { predict: { maxAheadS: 2.5, minSpeedMs: 0.8 } };
-    eq(NG.navPredictAlong({ along: 100, t: 1000, v: 14 }, 2000, cfg), 114, '1 s pēc punkta — +14 m');
-    eq(NG.navPredictAlong({ along: 100, t: 1000, v: 14 }, 9000, cfg), 135, 'ne vairāk par 2,5 s');
-    eq(NG.navPredictAlong({ along: 100, t: 1000, v: 0.3 }, 3000, cfg), 100, 'stāvot — neparedz');
-    const ng = fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8'), app = czAppSrc();
-    ok(app.includes('maximumAge: 0') && !app.includes('maximumAge: 1000'), 'GPS: nekad vecs punkts');
-    ok(app.includes('pos.coords.accuracy, pos.timestamp);') && app.includes('navGuideFix(loc.along, fixTime, speedKmh, accuracy);'), 'punkta laiks → paredzēšana');
-    ok(!app.includes('function navShow('), 'vecā 0,9 s animācija no vecās vietas — noņemta');
-    ok(ng.includes("$('navDist').textContent = phase === 'now' && !arrive ? 'Tagad' : navDist(n.toNext);") && ng.includes("far ? 'Turpini taisni' : maneuverText(n.step)"), 'kartīte: tālu „Turpini taisni”, tuvu „Tagad”');
-    ok(ng.includes("window.CZ_PREVIEW !== true"), 'aizkaves rādītājs — tikai preview');
-  });
-}
-
-// ---------- B1 pilottests (01.12.2026): tikai testa vide; lēmumu pieņem kods (parking.js), nevis AI ----------
-{
-  const b1lib = () => import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'b1-pilot-lib.mjs')).href);
-  const B1D = path.join(__dirname, '..', 'b1-pilot'), B1F = path.join(__dirname, '..', 'supabase', 'functions', 'b1-pilot');
-  const b1json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-  test('B1: testa foto — licences, autori, izgriezumi, pareizās atbildes katram foto', async () => {
-    const { B1_KINDS, b1Validate, b1Norm } = await b1lib();
-    const ph = b1json(path.join(B1D, 'photos.json')).photos, tr = b1json(path.join(B1D, 'truth.json'));
-    ok(ph.length >= 25, '≥ 25 atvērtie foto'); eq(new Set(ph.map(p => p.id)).size, ph.length, 'id unikāli');
-    eq(JSON.stringify(ph.map(p => p.id).sort()), JSON.stringify(Object.keys(tr.photos).filter(k => k.startsWith('c')).sort()), 'katram foto ir pareizā atbilde (un otrādi)');
-    for (const p of ph) {
-      ok(/^CC BY(-SA)? [234]\.0$/.test(p.license) && /^https:\/\/creativecommons\.org\/licenses\/by(-sa)?\/[234]\.0$/.test(p.licenseUrl), p.id + ' licence');
-      ok(p.author && p.page.startsWith('https://commons.wikimedia.org/wiki/File:') && p.src.startsWith('https://upload.wikimedia.org/wikipedia/commons/'), p.id + ' autors un avots');
-      ok(p.crop === null || (p.crop.length === 4 && p.crop.every(v => v >= 0 && v <= 1) && p.crop[0] < p.crop[2] && p.crop[1] < p.crop[3]), p.id + ' crop');
-    }
-    const md = fs.readFileSync(path.join(B1D, 'SOURCES.md'), 'utf8');
-    for (const p of ph) ok(md.includes(p.page) && md.includes(p.author), p.id + ' SOURCES.md');
-    ok(Object.values(tr.photos).filter(t => !t.signs.length).length >= 2, '≥ 2 foto bez zīmēm (izdomātu zīmju pārbaude)');
-    for (const [id, t] of Object.entries(tr.photos)) {
-      eq(b1Validate({ unreadable: false, signs: t.signs.map(s => { const n = b1Norm(s); delete n.optional; return n; }) }).join(), '', id + ' atbilst shēmai');
-      ok(t.signs.every(s => B1_KINDS.includes(s.kind)), id + ' tikai stāvēšanas zīmes');
-    }
-    eq(tr.scenarios.length, 3, '3 laiki (darbdiena, svētdiena vakarā, nepāra datums)');
-  });
-  test('B1: lēmums — aizliegumi caur parking.js, „tikai ar atļaujām”, laiki, nedrošs → NEVAR NOTEIKT', async () => {
-    const { b1Verdict } = await b1lib();
-    const tue = new Date('2026-12-08T10:00:00+02:00'), sun = new Date('2026-12-06T20:00:00+02:00'), wed = new Date('2026-12-09T08:30:00+02:00');
-    const V = (signs, at, x = {}) => b1Verdict(Object.assign({ unreadable: false, signs }, x), at).v;
-    eq(V([{ kind: 'no_stopping' }], tue), 'no'); eq(V([], tue), 'yes', 'nav zīmju — drīkst');
-    eq(V([{ kind: 'no_parking', when: 'Mo-Fr 08:00-18:00' }], tue), 'no'); eq(V([{ kind: 'no_parking', when: 'Mo-Fr 08:00-18:00' }], sun), 'yes', 'ārpus laika — drīkst');
-    eq(V([{ kind: 'parking', when: 'Mo-Fr 07:00-18:00', only_for: ['permit'] }], tue), 'no', 'tikai ar atļaujām — nē');
-    eq(V([{ kind: 'parking', when: 'Mo-Fr 07:00-18:00', only_for: ['permit'] }], sun), 'yes');
-    eq(V([{ kind: 'parking', only_for: ['ev'] }], sun), 'no', 'tikai elektroauto — nē');
-    const pd = b1Verdict({ unreadable: false, signs: [{ kind: 'parking', when: '06:00-24:00', paid: true }] }, sun); eq(pd.v, 'yes'); ok(pd.paid, 'maksas');
-    eq(V([{ kind: 'no_stopping', only_for: ['truck'] }], tue), 'yes', 'aizliegums tikai kravas auto — mums drīkst');
-    eq(V([{ kind: 'no_parking_odd' }], wed), 'no', 'nepāra datums'); eq(V([{ kind: 'no_parking_odd' }], tue), 'yes'); eq(V([{ kind: 'no_parking_even' }], tue), 'no');
-    eq(V([{ kind: 'no_stopping', confidence: 0.6 }], tue), 'unsure', 'confidence < 0,8'); eq(V([{ kind: 'parking', confidence: 0.79 }], tue), 'unsure', 'arī „drīkst” nedrošs → nevar noteikt');
-    eq(V([{ kind: 'parking', plates_unreadable: true }], tue), 'unsure', 'nenolasāma papildzīme'); eq(V([{ kind: 'no_parking', when: 'darba dienās' }], tue), 'unsure', 'nesaprotams laiks');
-    eq(V([{ kind: 'no_stopping' }], tue, { unreadable: true }), 'unsure'); eq(V([{ kind: 'other', name: 'speed limit', confidence: 0.1 }], tue), 'yes', 'citas zīmes neietekmē');
-  });
-  test('B1: vērtējums — perfekts modelis iztur, „drīkst” nepareizi = neiztur, shēmas kļūda = nevar noteikt', async () => {
-    const { b1Score, b1Norm, b1Table } = await b1lib();
-    const tr = b1json(path.join(B1D, 'truth.json'));
-    const perfect = Object.entries(tr.photos).map(([id, t]) => ({ id, model: 'haiku', ok: true, ms: 1500, usage: { in: 1200, out: 300 },
-      out: { unreadable: false, signs: t.signs.filter(s => !s.optional).map(s => { const n = b1Norm(s); delete n.optional; return n; }) } }));
-    let r = b1Score(perfect, tr).haiku;
-    eq(r.falseYes, 0); eq(r.signRecallPct, 100); eq(r.plateOkPct, 100); eq(r.hallucinatedPhotos, 0); eq(r.unsureWhenClearPct, 0); ok(r.pass, 'iztur');
-    eq(r.costPer1000Usd, Math.round((1200 * 0.11 + 300 * 0.55) / 1e6 * 1000 * 100) / 100, 'izmaksas no tokeniem (ES cenas)');
-    const bad = perfect.map(x => x.id === 'c04' ? Object.assign({}, x, { out: { unreadable: false, signs: [] } }) : x.id === 'c10' ? Object.assign({}, x, { out: { unreadable: false, signs: [b1Norm({ kind: 'no_parking' })] } }) : x);
-    r = b1Score(bad, tr).haiku;
-    eq(r.falseYes, 3, 'c04 neredz aizliegumu → 3 nepareizi „JĀ”'); eq(r.hallucinatedPhotos, 1, 'c10 — izdomāta zīme'); ok(!r.pass, 'neiztur');
-    const broken = perfect.map(x => x.id === 'c81' ? Object.assign({}, x, { out: { signs: 'x' } }) : x);
-    r = b1Score(broken, tr).haiku; eq(r.schemaErrors, 1); eq(r.falseYes, 0, 'nederīga atbilde nekad nav „drīkst”');
-    ok(b1Table({ haiku: r }).includes('| Nepareizs „JĀ, drīkst” | 0 | 0 |'), 'tabula');
-    const { b1LoadResults } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'b1-score.mjs')).href);
-    const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'b1-'));
-    fs.writeFileSync(path.join(tmp, 'a.json'), JSON.stringify({ results: perfect.slice(0, 3) }));
-    fs.writeFileSync(path.join(tmp, 'b.json'), JSON.stringify(Object.assign({}, perfect[0], { ms: 9 })));
-    const L = b1LoadResults([tmp]); eq(L.length, 3, 'dublikāts → pēdējais'); eq(L.find(x => x.id === perfect[0].id).ms, 9);
-    fs.rmSync(tmp, { recursive: true });
-  });
-  test('B1: Edge Function — tā pati instrukcija abiem, EXIF noņemts, ES galapunkts, tikai service_role, ≤ 8 foto', () => {
-    const ts = fs.readFileSync(path.join(B1F, 'index.ts'), 'utf8'), PROMPT = b1json(path.join(B1F, 'prompt.json'));
-    const m = ts.match(/\/\/ <b1-core>[^\n]*\n([\s\S]*?)\/\/ <\/b1-core>/);
-    const warn = process.emitWarning; process.emitWarning = () => {};
-    let js; try { js = require('module').stripTypeScriptTypes(m[1]); } finally { process.emitWarning = warn; }
-    const C = new Function('PROMPT', js + '\nreturn { vertexHost, vertexUrl, stripExif, hasExif, b64, mimeOf, toGeminiSchema, geminiBody, geminiParse, claudeBody, claudeParse, pickBatch, RUN_RE, shouldRetry };')(PROMPT);
-    eq(C.vertexHost('eu'), 'aiplatform.eu.rep.googleapis.com', 'ES multi-region'); eq(C.vertexHost('europe-west4'), 'europe-west4-aiplatform.googleapis.com');
-    eq(C.vertexUrl('eu', 'p1', 'anthropic', 'claude-haiku-5-5', 'rawPredict'), 'https://aiplatform.eu.rep.googleapis.com/v1/projects/p1/locations/eu/publishers/anthropic/models/claude-haiku-5-5:rawPredict');
-    ok(ts.includes("(Deno.env.get('B1_LOCATION') || 'eu')"), 'noklusējums — ES');
-    // JPEG ar EXIF (APP1 ar GPS) → bez tā; pārējais nemainās
-    const seg = (mk, body) => [0xff, mk, (body.length + 2) >> 8, (body.length + 2) & 255, ...body];
-    const jpg = Uint8Array.from([0xff, 0xd8, ...seg(0xe0, [74, 70, 73, 70, 0]), ...seg(0xe1, [...Buffer.from('Exif\0\0GPS 56.95 24.10')]), ...seg(0xdb, [1, 2, 3]), 0xff, 0xda, 0, 2, 9, 9, 0xff, 0xd9]);
-    ok(C.hasExif(jpg), 'ir EXIF'); const s = C.stripExif(jpg);
-    ok(!C.hasExif(s) && !Buffer.from(s).includes('GPS') && Buffer.from(s).includes(Buffer.from([0xff, 0xdb, 0, 5, 1, 2, 3])) && s.length === jpg.length - 4 - Buffer.from('Exif\0\0GPS 56.95 24.10').length, 'EXIF noņemts, pārējais vietā');
-    eq(C.mimeOf(s), 'image/jpeg'); eq(C.b64(Uint8Array.from([1, 2, 3])), 'AQID');
-    const g = C.geminiBody('image/jpeg', 'QQ'), c = C.claudeBody('image/jpeg', 'QQ');
-    eq(g.systemInstruction.parts[0].text, PROMPT.system); eq(c.system, PROMPT.system, 'tā pati sistēmas instrukcija');
-    eq(g.contents[0].parts[1].text, PROMPT.user); eq(c.messages[0].content[1].text, PROMPT.user, 'tā pati uzdevuma instrukcija');
-    eq(JSON.stringify(c.tools[0].input_schema), JSON.stringify(PROMPT.schema), 'Claude — tā pati shēma (tool_use)'); eq(c.tool_choice.name, 'report_signs');
-    const gs = g.generationConfig.responseSchema;
-    eq(gs.type, 'OBJECT'); eq(gs.properties.signs.items.properties.when.type, 'STRING'); ok(gs.properties.signs.items.properties.when.nullable, 'null → nullable');
-    eq(JSON.stringify(gs.properties.signs.items.properties.kind.enum), JSON.stringify(PROMPT.schema.properties.signs.items.properties.kind.enum), 'Gemini — tie paši zīmju veidi');
-    eq(g.generationConfig.temperature, 0);
-    const gp = C.geminiParse({ candidates: [{ content: { parts: [{ text: 'domā', thought: true }, { text: '{"signs":[],"unreadable":false}' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, thoughtsTokenCount: 7 } });
-    eq(JSON.stringify(gp.out), '{"signs":[],"unreadable":false}'); eq(gp.usage.out, 12, 'domāšanas tokeni skaitās izvadē');
-    const cp = C.claudeParse({ content: [{ type: 'tool_use', name: 'report_signs', input: { signs: [], unreadable: true } }], usage: { input_tokens: 9, output_tokens: 3 } });
-    ok(cp.out.unreadable); eq(cp.usage.in, 9);
-    let thrown = null; try { C.claudeParse({ content: [{ type: 'text', text: 'x' }], stop_reason: 'end_turn' }); } catch (e) { thrown = e; } ok(thrown && thrown.usage, 'bez tool_use — kļūda (ar tokeniem)');
-    const all = Array.from({ length: 20 }, (_, i) => 'c' + String(i).padStart(2, '0'));
-    eq(C.pickBatch(all, {}).length, 5); eq(C.pickBatch(all, { count: 50 }).length, 8, '≤ 8'); eq(C.pickBatch(all, { from: 18, count: 5 }).join(), 'c18,c19');
-    eq(C.pickBatch(all, { ids: ['c03', 'zz', 'c01'] }).join(), 'c03,c01', 'tikai esošie');
-    ok(C.RUN_RE.test('r1') && !C.RUN_RE.test('../x'), 'run nosaukums drošs');
-    ok(C.shouldRetry(403, 'Access requires an eligible paid billing account in a supported region') && C.shouldRetry(429, '') && !C.shouldRetry(403, 'Permission denied') && !C.shouldRetry(400, 'bad'), 'atkārto tikai ātruma ierobežojumu (izmēģinājuma konts)');
-    ok(ts.includes('if (n) await new Promise(res => setTimeout(res, B1_PACE_MS));'), 'pauze starp foto');
-    ok(ts.includes("if (!isServiceRole(req)) return json(") && ts.includes('SB_KEYS.some(k => (bearer && sameStr(bearer, k)) || (apikey && sameStr(apikey, k)))') && !/\.role === 'service_role'/.test(ts), 'tikai ar servera atslēgu (salīdzina, netic JWT saturam)');
-    ok(!/console\.(log|error|warn)/.test(ts), 'nekas netiek rakstīts žurnālā');
-    ok(ts.includes("Deno.env.get('B1_GOOGLE_SA_JSON')") && !/private_key"\s*:/.test(ts), 'atslēga tikai no Secrets');
-    ok(ts.includes('if (!mime || hasExif(img))'), 'ja EXIF palicis — foto netiek sūtīts');
-    ok(ts.includes('NEKAD neizvieto produkcijas projektā'), 'brīdinājums failā');
-  });
-  test('B1: b1-img — tikai Wikimedia Commons attēli (visi testa foto der, citi nē)', () => {
-    const ts = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'b1-img', 'index.ts'), 'utf8');
-    const re = new Function('return ' + ts.match(/const OK = (\/.*\/i);/)[1])();
-    const fnSrc = ts.match(/function b1ImgAllowed[\s\S]*?\n}/)[0];
-    const allowed = new Function('OK', require('module').stripTypeScriptTypes(fnSrc) + '; return b1ImgAllowed;')(re);
-    for (const p of b1json(path.join(B1D, 'photos.json')).photos) ok(allowed(p.src), p.id + ' der');
-    for (const u of [null, 'https://evil.example/x.jpg', 'https://upload.wikimedia.org/wikipedia/commons/a/ab/x.svg', 'https://upload.wikimedia.org/wikipedia/en/a/ab/x.jpg',
-      'https://upload.wikimedia.org/wikipedia/commons/a/ab/../../x.jpg', 'https://upload.wikimedia.org/wikipedia/commons/a/ab/x.jpg?u=https://evil', 'http://upload.wikimedia.org/wikipedia/commons/a/ab/x.jpg'])
-      ok(!allowed(u), 'aizliegts: ' + u);
-    ok(ts.includes("redirect: 'error'") && ts.includes("GET only"), 'bez pāradresācijām, tikai GET');
-  });
-  test('B1 lietotnē: b1-core lēmums = pilottesta lēmums (pareizās atbildes un r2), parking.js aizliegumi, atļaujas, maksa', async () => {
-    const { b1Verdict } = await b1lib();
-    const C = require('../b1-core.js');
-    const tr = b1json(path.join(B1D, 'truth.json')), r2 = b1json(path.join(B1D, 'results', 'r2-gemini.json')).results;
-    const map = { no: 'no', unknown: 'unsure', ok: 'yes', warn: 'yes' };
-    let n = 0;
-    for (const src of [Object.entries(tr.photos).map(([id, p]) => ({ id, read: { unreadable: false, signs: p.signs.filter(s => !s.optional) } })), r2.map(r => ({ id: r.id, read: r.out }))])
-      for (const { id, read } of src) for (const sc of tr.scenarios) { n++; eq(map[C.b1Decide(null, read, new Date(sc.at)).state], b1Verdict(read, new Date(sc.at)).v, id + ' ' + sc.id); }
-    ok(n >= 180, 'pārbaudīti visi foto × laiki');
-    const at = d => new Date(d);
-    let v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'no_stopping' }] }, at('2026-12-08T10:00:00+02:00'));
-    eq(v.state, 'no'); eq(v.headline, 'NĒ — apstāties aizliegts'); ok(v.b1 && v.reasons.some(r => r.src === 'tavs foto · AI nolasīja'), 'nolasītās zīmes sarakstā');
-    ok(!v.reasons.some(r => (r.src || '').includes('Mapillary')), 'foto zīmes nav „Mapillary”');
-    v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'no_parking', when: 'Mo-Fr 08:00-18:00' }] }, at('2026-12-08T07:00:00+02:00'));
-    eq(v.headline, 'JĀ līdz 08:00'); eq(+v.until, +at('2026-12-08T08:00:00+02:00')); eq(+v.remindAt, +at('2026-12-08T07:45:00+02:00'), 'atgādinājums 15 min pirms');
-    v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'parking', when: 'Mo-Fr 07:00-18:00', only_for: ['permit'] }] }, at('2026-12-08T10:00:00+02:00'));
-    eq(v.headline, 'NĒ — stāvēt nedrīkst', 'stāvvieta tikai ar atļauju — mums nē');
-    v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'parking', when: 'Mo-Fr 07:00-18:00', only_for: ['permit'] }] }, at('2026-12-06T20:00:00+02:00'));
-    eq(v.headline, 'JĀ līdz rīt 07:00', 'svētdien vakarā — līdz pirmdienas rītam');
-    v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'parking', when: 'Mo-Fr 09:00-18:00', paid: true, max_stay_min: 120 }] }, at('2026-12-08T10:00:00+02:00'));
-    eq(v.headline, 'JĀ līdz 12:00, par maksu', 'maksa un 2 h');
-    v = C.b1Decide(null, { unreadable: false, signs: [{ kind: 'no_parking_odd' }] }, at('2026-12-09T10:00:00+02:00')); eq(v.state, 'no', 'nepāra datumā');
-    for (const [read, why] of [[{ unreadable: true, signs: [] }, /nav nolasāms/], [{ unreadable: false, signs: [{ kind: 'no_stopping', confidence: 0.79 }] }, /nedroši/],
-      [{ unreadable: false, signs: [{ kind: 'parking', plates_unreadable: true }] }, /papildzīme/], [{ unreadable: false, signs: [{ kind: 'no_parking', when: 'darbdienās' }] }, /nevar droši saprast/], [null, /nav saprotama/]]) {
-      v = C.b1Decide(null, read, at('2026-12-08T10:00:00+02:00')); eq(v.headline, 'NEVAR DROŠI NOTEIKT'); ok(why.test(v.sub), v.sub);
-    }
-    // Vietas noteikumi paliek: pāreja 2 m priekšā → nē arī ar „stāvvieta” foto
-    v = C.b1Decide({ near: { crossingAt: 4 }, roadKnown: false }, { unreadable: false, signs: [{ kind: 'parking' }] }, at('2026-12-08T10:00:00+02:00'));
-    eq(v.state, 'no', 'Ceļu satiksmes noteikumi (pāreja) paliek spēkā');
-    // Mapillary aizlieguma zīme paliek (foto var būt tikai no viena staba)
-    v = C.b1Decide({ signs: [{ kind: 'no-stopping', at: -20, sure: true }] }, { unreadable: false, signs: [] }, at('2026-12-08T10:00:00+02:00'));
-    eq(v.state, 'no', 'iepriekš zināmie aizliegumi nepazūd');
-  });
-  test('B1 lietotnē: tikai PREVIEW, testa projekts; foto ≤ 1280 px; park-gl.js pieslēgums; vēlās ielādes secība', async () => {
-    const SR = require('../sign-read.js');
-    eq(JSON.stringify(SR.b1Fit(4000, 3000)), '{"w":1280,"h":960}'); eq(JSON.stringify(SR.b1Fit(3000, 4000)), '{"w":960,"h":1280}'); eq(JSON.stringify(SR.b1Fit(800, 600)), '{"w":800,"h":600}', 'mazu nepalielina');
-    const vm = require('vm'), src = fs.readFileSync(path.join(__dirname, '..', 'sign-read.js'), 'utf8');
-    const en = w => { const c = { window: w }; vm.runInNewContext(src.replace(/if \(typeof module[^\n]*/, '') + '\n;this.r = b1Enabled();', c); return c.r; };
-    ok(!en({}), 'produkcijā — izslēgts'); ok(!en({ CZ_PREVIEW: true }), 'bez adreses — izslēgts');
-    ok(!en({ CZ_PREVIEW: true, CZ_B1_URL: 'https://evil.example/b1-read' }), 'tikai *.supabase.co/functions/v1/b1-read');
-    ok(en({ CZ_PREVIEW: true, CZ_B1_URL: 'https://imhewfxwxkxfdxxenugz.supabase.co/functions/v1/b1-read' }), 'preview + testa projekts');
-    const BP = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-preview.mjs')).href);
-    ok(BP.PREVIEW_JS('x').includes("window.CZ_B1_URL = 'https://imhewfxwxkxfdxxenugz.supabase.co/functions/v1/b1-read';"), 'preview.js — testa projekts');
-    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-    ok(!html.includes('imhewfxwxkxfdxxenugz'), 'produkcijas index.html (CSP) — testa projekta nav');
-    ok(BP.czPreviewHtml(html, 'x').includes("connect-src 'self' https://imhewfxwxkxfdxxenugz.supabase.co "), 'preview CSP — testa projekts atļauts');
-    for (const f of fs.readdirSync(path.join(__dirname, '..')).filter(f => f.endsWith('.js'))) ok(!fs.readFileSync(path.join(__dirname, '..', f), 'utf8').includes('imhewfxwxkxfdxxenugz'), f + ': testa projekta adrese nav lietotnes kodā');
-    const lazy = [...html.matchAll(/<script type="text\/x-cz-lazy" src="([^"?]+)/g)].map(m => m[1]);
-    ok(lazy.indexOf('parking.js') < lazy.indexOf('b1-core.js') && lazy.indexOf('park-gl.js') < lazy.indexOf('sign-read.js') && lazy.indexOf('b1-core.js') < lazy.indexOf('sign-read.js'), 'secība: parking.js → park-gl.js → b1-core.js → sign-read.js');
-    const pg = fs.readFileSync(path.join(__dirname, '..', 'park-gl.js'), 'utf8');
-    ok(pg.includes("body.textContent = '';\n  // B1 (PREVIEW): „Nofotografē zīmi” — pirmais un lielākais elements (sign-read.js)\n  if (typeof b1Enabled === 'function' && b1Enabled()) body.appendChild(b1Button(p));"), 'poga tikai, ja b1Enabled — pirmā stāvēšanas logā');
-    ok(pg.includes("const v = parkCur.b1 && typeof b1Decide === 'function' ? b1Decide(parkCur.ctx, parkCur.b1, new Date()) : parkVerdict(parkCur.ctx, new Date());"), 'laika gaitā atbilde paliek no foto');
-    ok(src.includes("cv.toBlob(res, 'image/jpeg', q)") && src.includes("imageOrientation: 'from-image'") && src.includes('JSON.stringify({ image: await b1Base64(blob) })'), 'pārkodēts JPEG (bez EXIF), sūta tikai attēlu');
-    ok((src.match(/localStorage\.setItem\(/g) || []).length === 2 && src.includes("localStorage.setItem(B1_NOTICE_KEY, '1')") && src.includes("localStorage.setItem(B1_NEW_KEY, '1')") && !src.includes('indexedDB') && !src.includes('caches.open'), 'foto netiek saglabāts telefonā');
-  });
-  test('B1 serveris: b1-read — p2 + Gemini eu, Origin, kvota ar SHA-256 (bez IP), nekas netiek saglabāts; deploy.ts aktuāls', async () => {
-    const F = path.join(__dirname, '..', 'supabase', 'functions');
-    const ts = fs.readFileSync(path.join(F, 'b1-read', 'index.ts'), 'utf8'), sh = fs.readFileSync(path.join(F, '_shared', 'b1-gemini.ts'), 'utf8');
-    const { b1Bundle } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'b1-bundle.mjs')).href);
-    eq(fs.readFileSync(path.join(F, 'b1-read', 'deploy.ts'), 'utf8'), b1Bundle(), 'deploy.ts aktuāls (node tools/b1-bundle.mjs)');
-    ok(ts.includes("import PROMPT from '../b1-pilot/prompt.json'") && b1json(path.join(F, 'b1-pilot', 'prompt.json')).version === 'p2', 'tā pati instrukcija p2 kā pilottestā');
-    ok(ts.includes("(Deno.env.get('B1_LOCATION') || 'eu')") && ts.includes("'gemini-3.1-flash-lite'"), 'Gemini Flash-Lite, ES galapunkts');
-    const warn = process.emitWarning; process.emitWarning = () => {};
-    let core, shared;
-    try {
-      core = require('module').stripTypeScriptTypes(ts.match(/\/\/ <b1-read-core>[^\n]*\n([\s\S]*?)\/\/ <\/b1-read-core>/)[1]);
-      shared = require('module').stripTypeScriptTypes(sh.replace(/^export /gm, ''));
-    } finally { process.emitWarning = warn; }
-    const R = new Function(core + '\nreturn { originOk, clientIp, quotaKey, B1_MAX_BYTES };')();
-    ok(R.originOk('https://ricardsl7.github.io') && R.originOk('http://localhost:8080') && !R.originOk('https://growlab.cc') && !R.originOk('https://evil.example') && !R.originOk(null), 'tikai preview lapa (un lokāli)');
-    eq(R.clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 10.0.0.1' })), '1.2.3.4');
-    const k1 = await R.quotaKey('1.2.3.4', '2026-12-01'), k2 = await R.quotaKey('1.2.3.4', '2026-12-02');
-    ok(/^[0-9a-f]{32}$/.test(k1) && k1 !== k2 && !k1.includes('1.2.3.4'), 'kvotas atslēga — SHA-256 ar datumu, IP netiek glabāta');
-    const S = new Function(shared + '\nreturn { geminiBody, b1ReadOk, stripExif, hasExif, vertexUrl };')();
-    const P = b1json(path.join(F, 'b1-pilot', 'prompt.json'));
-    eq(S.vertexUrl('eu', 'p', 'gemini-3.1-flash-lite'), 'https://aiplatform.eu.rep.googleapis.com/v1/projects/p/locations/eu/publishers/google/models/gemini-3.1-flash-lite:generateContent');
-    // Tas pats pieprasījums kā pilottestā (b1-pilot/index.ts)
-    const pts = fs.readFileSync(path.join(F, 'b1-pilot', 'index.ts'), 'utf8'), pm = pts.match(/\/\/ <b1-core>[^\n]*\n([\s\S]*?)\/\/ <\/b1-core>/);
-    process.emitWarning = () => {};
-    let pj; try { pj = require('module').stripTypeScriptTypes(pm[1]); } finally { process.emitWarning = warn; }
-    const PC = new Function('PROMPT', pj + '\nreturn { geminiBody };')(P);
-    eq(JSON.stringify(S.geminiBody(P, 'image/jpeg', 'QQ')), JSON.stringify(PC.geminiBody('image/jpeg', 'QQ')), 'Gemini pieprasījums = pilottesta r2');
-    const KINDS = P.schema.properties.signs.items.properties.kind.enum.filter(k => k !== 'other');
-    ok(S.b1ReadOk({ unreadable: false, signs: [{ kind: 'no_stopping', confidence: 1 }] }, KINDS) && !S.b1ReadOk({ signs: [] }, KINDS) && !S.b1ReadOk({ unreadable: false, signs: [{ kind: 'x', confidence: 1 }] }, KINDS), 'atbildes pārbaude');
-    ok(ts.includes('if (!originOk(o)) return json(o, { error: \'origin\' }, 403);') && ts.includes("{ error: 'daily_limit' }, 429") && ts.includes('if (mimeOf(img) !== \'image/jpeg\' || hasExif(img)'), 'Origin, kvota, tikai JPEG bez EXIF');
-    ok(!(ts + sh).includes('console.') && !ts.includes('/storage/v1/object') && !ts.toLowerCase().includes('insert'), 'foto netiek saglabāts, nekas žurnālā');
-    ok(ts.includes('PAGAIDĀM TIKAI TESTA PROJEKTĀ'), 'brīdinājums failā');
-  });
-  test('B1: foto sagatavošana pārlūkā — izgriezums un ≤ 1280 px', () => {
-    const { b1CropRect } = require('../tools/b1-prepare.js');
-    eq(JSON.stringify(b1CropRect(1920, 1440, [0.5, 0.5, 0.75, 1])), JSON.stringify({ sx: 960, sy: 720, sw: 480, sh: 720, dw: 480, dh: 720 }), 'mazs izgriezums — bez palielināšanas');
-    eq(JSON.stringify(b1CropRect(1920, 1440, null)), JSON.stringify({ sx: 0, sy: 0, sw: 1920, sh: 1440, dw: 1280, dh: 960 }), 'viss foto → 1280 px');
-    eq(b1CropRect(675, 1200, null).dh, 1200, 'mazāks par 1280 — nemaina');
   });
 }
 // ---------- 04.12.2026: Garāža — dienas veikals (shop.js, supabase/shop-1-daily.sql Nr. 49) ----------

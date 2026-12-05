@@ -101,8 +101,6 @@ STEPS=(
   # Z4: monētu diena pēc lietotāja joslas (pēc vietas serverī) + vecie monētu scenāriji
   s:global-6-coin-day-tz.sql s:global-6-coin-day-tz.sql
   t:global-coin-tz-test.sql t:grants-test.sql
-  # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
-  t:b1-quota-test.sql
   # Dienas veikals (itemshop, Nr. 49; palaižama atkārtoti): līmeņi, piedāvājums, pirkšana, sērija, apvienošana, atsaukšana;
   # pēc tā — monētu joslas un tiesību scenāriji vēlreiz
   s:shop-1-daily.sql s:shop-1-daily.sql
