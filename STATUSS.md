@@ -1140,3 +1140,7 @@ Preview tests telefonā (Imanta, 4G): „Meklē maršrutu…” palika, sarkana 
   ≈ 12:1, 20 px, treknraksts, ≥ 64 px augsta) stāvēšanas loga augšā kā pirmais elements; „Nofotografē zīmi” / pēc foto „Nofotografē
   vēlreiz”; „Jauns” stūrī līdz pirmajai izmantošanai (`cz.b1.used`). LV/EN/RU; šauriem ekrāniem (≤ 360 px) 18 px. b1-smoke pārbauda
   krāsas, izmēru, vietu un „Jauns” pazušanu.
+- **Galamērķa meklēšana (08.12.2026 vakarā):** iPhone Safari ar LV / RU tastatūru pirmais „Search” tikai apstiprināja teksta
+  ievadi (kompozīcija) — formas submit nenotika. Tagad `search-keys.js`: Enter tver jau keydown (arī kompozīcijas laikā — meklē pēc
+  `compositionend` vai pēc 350 ms), laukā autocorrect / autocapitalize / spellcheck izslēgti; „Meklēt” rāda rezultātu sarakstu
+  (tie paši ieteikumi uzreiz), pieskāriens → maršruts (lauks nezaudē fokusu pirms click). Tests `tests/search-smoke.js` (CI).
