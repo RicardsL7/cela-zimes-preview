@@ -1049,13 +1049,22 @@ Pēc īpašnieka brauciena (Jūrmalas gatve → Anniņmuižas bulvāris) atrast�
 - SQL nav. B1 šajā zarā nav (atsevišķs PR); preview būvēts no abiem zariem kopā.
 - Testi: run.js 332/332, SQL 1405/1405, karte, bezsaiste (arī būvētā vietne), E2E 31/31, `nav-lag.js`, koda pārbaude 0 kļūdas.
 
-## Navigācijas logi pēc laika (zars `nav-smart`, 05.12.2026) — preview, produkcijā vēl nav
 
-Īpašnieka uzdevums pēc brauciena: (1) pagrieziena logs ikdienā nav redzams, parādās ~30 s pirms pagrieziena (150…1000 m), paliek
-līdz pagriezienam, izgaist 25 m pēc tā, „Pēc tam” tuviem pagriezieniem, īsi sākumā / pēc pārrēķināšanas; (2) brīdinājuma logs —
-tikai radari un pārbrauktuves, ~20 s pirms, uz mana ceļa manā virzienā, ierobežojums, sarkans + signāls pārsniedzot, „+1”,
-barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robežas `data/nav-cues.json`. SQL nav.
-**Merge — tikai pēc īpašnieka testa braucot.**
+## Maršruta ielāde un anonīmie konti (zars `route-robust`, 08.12.2026)
+
+Preview tests telefonā (Imanta, 4G): „Meklē maršrutu…” palika, sarkana kļūda „Pašlaik neizdevās pieslēgties serverim”.
+- Kļūdas paziņojums: testa projektā izslēgts „Allow anonymous sign-ins” → `422 anonymous_provider_disabled` (auth žurnālā
+  16:52:32); produkcijā ieslēgts. Tagad šādai kļūdai — patiess teksts un ieraksts kļūdu žurnālā (nevis „nav savienojuma”).
+- Maršruts: datorā neatkārtojas (abi OSRM serveri < 1 s). Sliktākajā gadījumā lietotne gaidīja līdz ~2 min (katram pieprasījumam
+  12 s galvenajam + 12 s rezervei, starppunktu alternatīvas pēc kārtas). Tagad: rezerves serveris paralēli pēc 4 s, ≤ 10 s
+  vienam serverim, kartīte ar pirmo atbildi (alternatīvas pēc tam), kļūme / > 8 s — tehniskais ieraksts žurnālā („route-diag”).
+- **Galamērķa meklēšana (08.12.2026 vakarā):** iPhone Safari ar LV / RU tastatūru pirmais „Search” tikai apstiprināja teksta
+  ievadi (kompozīcija) — formas submit nenotika. Tagad `search-keys.js`: Enter tver jau keydown (arī kompozīcijas laikā — meklē pēc
+  `compositionend` vai pēc 350 ms), laukā autocorrect / autocapitalize / spellcheck izslēgti; „Meklēt” rāda rezultātu sarakstu
+  (tie paši ieteikumi uzreiz), pieskāriens → maršruts (lauks nezaudē fokusu pirms click). Tests `tests/search-smoke.js` (CI).
+- **Photon neatbild (08.12.2026 21:13):** „Meklēt” gaida Photon ≤ 2 s, tad uzreiz Nominatim — rezultātu saraksts, bez „serveris
+  neatbild”. Pēc Photon kļūmes / lēnuma minūti to nejautā. Rakstot Photon ≤ 3 s, tad mierīga norāde „nospied Meklēt”.
+  Nominatim — tikai pēc „Meklēt”, ≤ 1 / s (netguard), kešs 1 diena. Tests `search-smoke.js` (Photon „karājas”).
 ## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
 
 - Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
@@ -1072,15 +1081,22 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   **Merge — tikai pēc jurista apstiprinājuma un īpašnieka preview testa.**
 - SQL nav. Testi: run.js 337/337, SQL 1492/1492, karte (pirmais ekrāns ietilpst ekrānā, josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
 
+## PR #7 — jurista labojumi (09.12.2026)
+Jurists apstiprināja ar labojumiem: (1) precizējumi — paziņojums bez piekrišanas; jauns nolūks / saņēmējs — informēt pirms,
+piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekrišana vai pārtraukt lietošanu (ekrāns paliek kodā);
+(2) B1 / B3 politikā „vēl nedarbojas”; pirms palaišanas — B3 pamats un B1 žurnālu pārbaude (B1 PR laikā); (3) noteikumu
+7. punkts par monētām un tēliem; (4) josla — līdz aizvēršanai (tests); (5) redakcionāli labojumi. Pārbaudot tekstu pret kodu,
+precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
+konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
+Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
+## Navigācijas logi pēc laika (zars `nav-smart`, 05.12.2026) — preview, produkcijā vēl nav
 
-## Maršruta ielāde un anonīmie konti (zars `route-robust`, 08.12.2026)
+Īpašnieka uzdevums pēc brauciena: (1) pagrieziena logs ikdienā nav redzams, parādās ~30 s pirms pagrieziena (150…1000 m), paliek
+līdz pagriezienam, izgaist 25 m pēc tā, „Pēc tam” tuviem pagriezieniem, īsi sākumā / pēc pārrēķināšanas; (2) brīdinājuma logs —
+tikai radari un pārbrauktuves, ~20 s pirms, uz mana ceļa manā virzienā, ierobežojums, sarkans + signāls pārsniedzot, „+1”,
+barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robežas `data/nav-cues.json`. SQL nav.
+**Merge — tikai pēc īpašnieka testa braucot.**
 
-Preview tests telefonā (Imanta, 4G): „Meklē maršrutu…” palika, sarkana kļūda „Pašlaik neizdevās pieslēgties serverim”.
-- Kļūdas paziņojums: testa projektā izslēgts „Allow anonymous sign-ins” → `422 anonymous_provider_disabled` (auth žurnālā
-  16:52:32); produkcijā ieslēgts. Tagad šādai kļūdai — patiess teksts un ieraksts kļūdu žurnālā (nevis „nav savienojuma”).
-- Maršruts: datorā neatkārtojas (abi OSRM serveri < 1 s). Sliktākajā gadījumā lietotne gaidīja līdz ~2 min (katram pieprasījumam
-  12 s galvenajam + 12 s rezervei, starppunktu alternatīvas pēc kārtas). Tagad: rezerves serveris paralēli pēc 4 s, ≤ 10 s
-  vienam serverim, kartīte ar pirmo atbildi (alternatīvas pēc tam), kļūme / > 8 s — tehniskais ieraksts žurnālā („route-diag”).
 
 ## B1 pilottests — AI zīmju nolasīšana, tikai testa vide (01.12.2026, zars `b1-pilot`, NAV apvienots)
 
@@ -1140,10 +1156,3 @@ Preview tests telefonā (Imanta, 4G): „Meklē maršrutu…” palika, sarkana 
   ≈ 12:1, 20 px, treknraksts, ≥ 64 px augsta) stāvēšanas loga augšā kā pirmais elements; „Nofotografē zīmi” / pēc foto „Nofotografē
   vēlreiz”; „Jauns” stūrī līdz pirmajai izmantošanai (`cz.b1.used`). LV/EN/RU; šauriem ekrāniem (≤ 360 px) 18 px. b1-smoke pārbauda
   krāsas, izmēru, vietu un „Jauns” pazušanu.
-- **Galamērķa meklēšana (08.12.2026 vakarā):** iPhone Safari ar LV / RU tastatūru pirmais „Search” tikai apstiprināja teksta
-  ievadi (kompozīcija) — formas submit nenotika. Tagad `search-keys.js`: Enter tver jau keydown (arī kompozīcijas laikā — meklē pēc
-  `compositionend` vai pēc 350 ms), laukā autocorrect / autocapitalize / spellcheck izslēgti; „Meklēt” rāda rezultātu sarakstu
-  (tie paši ieteikumi uzreiz), pieskāriens → maršruts (lauks nezaudē fokusu pirms click). Tests `tests/search-smoke.js` (CI).
-- **Photon neatbild (08.12.2026 21:13):** „Meklēt” gaida Photon ≤ 2 s, tad uzreiz Nominatim — rezultātu saraksts, bez „serveris
-  neatbild”. Pēc Photon kļūmes / lēnuma minūti to nejautā. Rakstot Photon ≤ 3 s, tad mierīga norāde „nospied Meklēt”.
-  Nominatim — tikai pēc „Meklēt”, ≤ 1 / s (netguard), kešs 1 diena. Tests `search-smoke.js` (Photon „karājas”).

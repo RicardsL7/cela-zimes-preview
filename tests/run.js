@@ -5835,11 +5835,35 @@ exit 0
     eq(on.join(), 'tAtrue', 'neatzīmētā netiek aiztikta');
     C.CZ_FEATURES.splice(-2);
   });
+  test('Jurists 09.12.2026: monētas un tēli (2 teikumi), B1 / B3 „vēl nedarbojas”, noteikumu izmaiņām — piekrišana vai pārtraukt lietošanu (LV / EN / RU)', () => {
+    const T = { lv: rd23('terms.html'), en: rd23('terms-en.html'), ru: rd23('terms-ru.html') };
+    const P = { lv: rd23('privacy.html'), en: rd23('privacy-en.html'), ru: rd23('privacy-ru.html') };
+    ok(T.lv.includes('<h2>7. Monētas un Garāžas tēli</h2>') && T.en.includes('<h2>7. Coins and Garage avatars</h2>') && T.ru.includes('<h2>7. Монеты и образы Гаража</h2>'), 'noteikumos 7. punkts visās valodās');
+    ok(T.lv.includes('bez naudas vērtības; tos nevar apmainīt pret naudu, nodot vai pārdot citām personām.') && T.lv.includes('var koriģēt vai atsaukt saskaņā ar šiem noteikumiem.'), 'a) bez naudas vērtības, nevar apmainīt / nodot / pārdot; b) var koriģēt vai atsaukt');
+    ok(T.en.includes('no monetary value; they cannot be exchanged for money, transferred or sold to other persons.') && T.ru.includes('без денежной стоимости; их нельзя обменять на деньги, передать или продать другим лицам.'), 'tas pats EN / RU');
+    for (const l of ['lv', 'en', 'ru']) {
+      const h = [...T[l].matchAll(/<h2[^>]*>(\d+)\./g)].map(m => +m[1]);
+      ok(h.join() === '1,2,3,4,5,6,7,8,9,10', l + ': noteikumu punkti 1–10 pēc kārtas');
+      ok((P[l].match(/<h2[^>]*>\d+\./g) || []).length === 10, l + ': politikā 10 punkti');
+    }
+    ok(P.lv.includes('(vēl nedarbojas — tiks aktivizēta vēlāk). Šī funkcija lietotnē pašlaik nedarbojas') && (P.lv.match(/vēl nedarbojas — tiks aktivizēta vēlāk/g) || []).length === 2, 'B3 un B1 — nepārprotami „vēl nedarbojas”');
+    ok((P.en.match(/not yet active — it will be activated later/g) || []).length === 2 && (P.ru.match(/пока не работает — будет включен[ао] позже/g) || []).length === 2, 'tas pats EN / RU');
+    ok(P.lv.includes('Šādi dati tiek apstrādāti tikai fotografēšanas un nolasīšanas brīdī') && P.lv.includes('pēc nolasīšanas foto netiek glabāts.'), 'B1: citas personas / numurzīmes — tikai fotografēšanas un nolasīšanas brīdī; foto netiek glabāts');
+    ok(T.lv.includes('lūdz tai skaidri piekrist; ja nepiekrīti, vari pārtraukt lietošanu') && P.lv.includes('tas ir redzams, līdz to aizver („Sapratu” vai ×)'), 'noteikumi: skaidra piekrišana vai pārtraukt; politika: paziņojums līdz aizvēršanai');
+    const h = rd23('index.html'), au = rd23('auth.js');
+    ok(h.includes('<p class="declined-again" hidden>') && au.includes('const again = czConsentPrevValid(prev);'), '„Nepiekrītu” pēc izmaiņām — konts paliek, kā dzēst');
+    ok(au.includes("filter(c => c.doc === doc && c.consent)") && au.includes('consent: true — noteikumu izmaiņa, kas būtiski pasliktina'), 'piekrišanas ekrāna mehānisms (consent: true) paliek kodā');
+  });
   test('Piekrišana (05.12.2026): ikdienā bez logiem — josla tikai būtiskām izmaiņām, vienu reizi', () => {
     const au = rd23('auth.js');
     ok(au.includes("(!onlyNotice || (!c.consent && c.material === true))"), 'josla tikai material: true');
     const i = au.indexOf('function czPolicyNotice()'), seg = au.slice(i, au.indexOf('\n}\n', i));
-    ok(seg.indexOf('czPolicySeenSave(localStorage);') < seg.indexOf('if (bar.dataset.ready) return;'), 'parādot uzreiz atzīmē kā redzētu — tikai vienu reizi');
+    // Jurists (09.12.2026): josla redzama, līdz lietotājs to aktīvi aizver; redzēts — tikai pēc „Sapratu” / ×
+    const pre = seg.slice(0, seg.indexOf('if (bar.dataset.ready) return;')), post = seg.slice(seg.indexOf('if (bar.dataset.ready) return;'));
+    ok(!pre.includes('czPolicySeenSave(') && post.includes("if (b.dataset.act === 'more')") && post.indexOf('czPolicySeenSave(localStorage);') > post.indexOf("if (b.dataset.act === 'more')"),
+      'parādoties NEatzīmē kā redzētu; atzīmē tikai pēc „Sapratu” / × (ne „Kas mainījies”)');
+    const h = rd23('index.html');
+    ok(h.includes('data-act="close" aria-label="Aizvērt">×</button>') && h.includes('data-act="ok">Sapratu</button>') && h.includes('data-act="more"'), 'joslā ir × un „Sapratu”');
     ok(A23.CZ_POLICY_CHANGES.filter(c => !c.consent).every(c => typeof c.material === 'boolean'), 'katrai jaunai izmaiņai material: true / false');
     const rows = A23.CZ_POLICY_CHANGES.slice();
     A23.CZ_POLICY_CHANGES.unshift({ doc: 'privacy', v: '2026-12-31', consent: false, material: false, text: 'x' });
@@ -6171,6 +6195,67 @@ exit 0
     ok(ng.includes("window.CZ_PREVIEW !== true"), 'aizkaves rādītājs — tikai preview');
   });
 }
+// ---------- 08.12.2026: galamērķa „Meklēt” ar vienu spiedienu (iPhone LV / RU tastatūra — kompozīcija) ----------
+{
+  const { czSearchKeys, CZ_SEARCH_COMPOSE_WAIT_MS } = require('../search-keys.js');
+  const mk = () => {
+    let t = 0; const timers = [];
+    const input = new EventTarget(); input.value = 'Brīvības iela 1';
+    const form = new EventTarget(), got = [];
+    czSearchKeys(input, form, q => got.push(q), { now: () => t, setTimeout: (f, ms) => { const o = { at: t + ms, f }; timers.push(o); return o; }, clearTimeout: o => { o.f = null; } });
+    const ev = (type, props = {}) => { const e = new Event(type, { cancelable: true }); Object.assign(e, props); return e; };
+    const tick = ms => { t += ms; for (const o of timers.splice(0)) { if (o.at <= t) { if (o.f) o.f(); } else timers.push(o); } };
+    return { input, form, got, ev, tick, setT: v => { t = v; } };
+  };
+  test('08.12: „Meklēt” — viens spiediens (keydown Enter), submit tam pašam spiedienam netiek skaitīts otrreiz', () => {
+    const m = mk();
+    const k = m.ev('keydown', { key: 'Enter', keyCode: 13 });
+    m.input.dispatchEvent(k);
+    ok(k.defaultPrevented, 'Enter neiet tālāk');
+    m.form.dispatchEvent(m.ev('submit'));
+    eq(m.got.join('|'), 'Brīvības iela 1', 'vienreiz');
+    m.tick(300); m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 13 }));
+    eq(m.got.length, 2, 'nākamais spiediens — atkal');
+  });
+  test('08.12: iPhone kompozīcija — pirmais „Search” apstiprina tekstu UN meklē (pēc compositionend vai īsas gaidīšanas)', () => {
+    let m = mk();
+    m.input.dispatchEvent(m.ev('compositionstart'));
+    m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 229, isComposing: true }));
+    eq(m.got.length, 0, 'vēl kompozīcija');
+    m.input.value = 'Brīvības iela 10';
+    m.input.dispatchEvent(m.ev('compositionend'));
+    m.tick(1);
+    eq(m.got.join('|'), 'Brīvības iela 10', 'pēc apstiprināšanas — meklē ar apstiprināto tekstu');
+    m.tick(CZ_SEARCH_COMPOSE_WAIT_MS + 10);
+    eq(m.got.length, 1, 'gaidīšanas taimeris neizsauc otrreiz');
+    m = mk();
+    m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 229 }));      // compositionend nepienāk
+    m.tick(CZ_SEARCH_COMPOSE_WAIT_MS + 1);
+    eq(m.got.length, 1, 'bez compositionend — pēc īsas gaidīšanas');
+    m = mk();
+    m.input.dispatchEvent(m.ev('compositionstart'));
+    m.form.dispatchEvent(m.ev('submit'));
+    m.input.dispatchEvent(m.ev('compositionend')); m.tick(1);
+    eq(m.got.length, 1, 'submit kompozīcijas laikā — pēc tās');
+  });
+  test('08.12: laukā bez automātiskā labojuma; ieteikumi no 3 burtiem ar 300 ms aizturi; „Meklēt” rāda sarakstu; pieskāriens → maršruts', () => {
+    const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), a = czAppSrc();
+    ok(h.includes('enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"'), 'autocorrect / autocapitalize / spellcheck — izslēgti');
+    ok(h.indexOf('src="search-keys.js?v=') > 0 && h.indexOf('src="search-keys.js?v=') < h.indexOf('src="app-gl.js?v='), 'search-keys.js pirms app-gl.js');
+    ok(a.includes("if (q.length < 3) { $('results').hidden = true; return; }") && a.includes('searchTimer = setTimeout(() => runSearch(q, false), 300);'), 'ieteikumi rakstot: ≥ 3 burti, 300 ms');
+    ok(a.includes("czSearchKeys(input, $('searchForm'), q => {") && !a.includes('if (enter && items.length) return selectDestination(items[0]);') && a.includes('showResults(lastResults); else runSearch(q, true);'), '„Meklēt” — saraksts (tie paši ieteikumi uzreiz)');
+    ok(a.includes("btn.addEventListener('click', () => selectDestination(it));") && a.includes("$('results').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });"), 'pieskāriens rezultātam — uzreiz maršruts (fokuss nepazūd pirms click)');
+    ok(a.includes('const PHOTON_ENTER_WAIT_MS = 2000, PHOTON_TYPE_WAIT_MS = 3000, PHOTON_DOWN_MS = 60000;') && a.includes('try { ph = await photonTry(q, PHOTON_ENTER_WAIT_MS); } catch { ph = null; }')
+      && a.includes("else { try { items = await searchNominatim(q); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts)');
+    ok(fs.readFileSync(path.join(__dirname, '..', 'netguard.js'), 'utf8').includes("'nominatim.openstreetmap.org': { gap: 1100, conc: 1 }"), 'Nominatim ≤ 1 pieprasījums sekundē');
+    const ni = vm.runInNewContext('(' + a.slice(a.indexOf('function nominatimItem('), a.indexOf('async function searchNominatim(')) + ')');
+    const r1 = ni({ lat: '56.95', lon: '24.12', name: '', display_name: '11, Brīvības iela, Centrs, Rīga, Latvija', address: { house_number: '11', road: 'Brīvības iela', suburb: 'Centrs', city: 'Rīga' } });
+    ok(r1.name === 'Brīvības iela 11' && r1.sub === 'Centrs, Rīga', 'Nominatim: „iela nr.”, rajons, pilsēta (nevis tikai „11”) — ' + JSON.stringify(r1));
+    eq(ni({ lat: '1', lon: '2', display_name: 'Rimi, Brīvības iela, Rīga, Latvija' }).sub, 'Brīvības iela, Rīga', 'bez adreses detaļām — kā agrāk, bez valsts');
+    ok(a.includes("'&bounded=0'") && a.includes('&addressdetails=1'), 'tuvākās vietas priekšā (viewbox, bounded=0)');
+    ok(a.includes("'Ieteikumi šobrīd nav pieejami — nospied „Meklēt”, lai meklētu.'") && !a.includes('Meklēšanas serveris šobrīd neatbild — nospied'), 'rakstot — mierīga norāde, nevis „serveris neatbild”');
+  });
+}
 // ---------- Navigācija 05.12.2026: pagrieziena logs pēc laika, brīdinājuma logs tikai radariem un pārbrauktuvēm ----------
 {
   const NG = require('../nav-guide.js'), NA = require('../nav-alerts.js');
@@ -6471,67 +6556,6 @@ exit 0
     eq(JSON.stringify(b1CropRect(1920, 1440, [0.5, 0.5, 0.75, 1])), JSON.stringify({ sx: 960, sy: 720, sw: 480, sh: 720, dw: 480, dh: 720 }), 'mazs izgriezums — bez palielināšanas');
     eq(JSON.stringify(b1CropRect(1920, 1440, null)), JSON.stringify({ sx: 0, sy: 0, sw: 1920, sh: 1440, dw: 1280, dh: 960 }), 'viss foto → 1280 px');
     eq(b1CropRect(675, 1200, null).dh, 1200, 'mazāks par 1280 — nemaina');
-  });
-}
-// ---------- 08.12.2026: galamērķa „Meklēt” ar vienu spiedienu (iPhone LV / RU tastatūra — kompozīcija) ----------
-{
-  const { czSearchKeys, CZ_SEARCH_COMPOSE_WAIT_MS } = require('../search-keys.js');
-  const mk = () => {
-    let t = 0; const timers = [];
-    const input = new EventTarget(); input.value = 'Brīvības iela 1';
-    const form = new EventTarget(), got = [];
-    czSearchKeys(input, form, q => got.push(q), { now: () => t, setTimeout: (f, ms) => { const o = { at: t + ms, f }; timers.push(o); return o; }, clearTimeout: o => { o.f = null; } });
-    const ev = (type, props = {}) => { const e = new Event(type, { cancelable: true }); Object.assign(e, props); return e; };
-    const tick = ms => { t += ms; for (const o of timers.splice(0)) { if (o.at <= t) { if (o.f) o.f(); } else timers.push(o); } };
-    return { input, form, got, ev, tick, setT: v => { t = v; } };
-  };
-  test('08.12: „Meklēt” — viens spiediens (keydown Enter), submit tam pašam spiedienam netiek skaitīts otrreiz', () => {
-    const m = mk();
-    const k = m.ev('keydown', { key: 'Enter', keyCode: 13 });
-    m.input.dispatchEvent(k);
-    ok(k.defaultPrevented, 'Enter neiet tālāk');
-    m.form.dispatchEvent(m.ev('submit'));
-    eq(m.got.join('|'), 'Brīvības iela 1', 'vienreiz');
-    m.tick(300); m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 13 }));
-    eq(m.got.length, 2, 'nākamais spiediens — atkal');
-  });
-  test('08.12: iPhone kompozīcija — pirmais „Search” apstiprina tekstu UN meklē (pēc compositionend vai īsas gaidīšanas)', () => {
-    let m = mk();
-    m.input.dispatchEvent(m.ev('compositionstart'));
-    m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 229, isComposing: true }));
-    eq(m.got.length, 0, 'vēl kompozīcija');
-    m.input.value = 'Brīvības iela 10';
-    m.input.dispatchEvent(m.ev('compositionend'));
-    m.tick(1);
-    eq(m.got.join('|'), 'Brīvības iela 10', 'pēc apstiprināšanas — meklē ar apstiprināto tekstu');
-    m.tick(CZ_SEARCH_COMPOSE_WAIT_MS + 10);
-    eq(m.got.length, 1, 'gaidīšanas taimeris neizsauc otrreiz');
-    m = mk();
-    m.input.dispatchEvent(m.ev('keydown', { key: 'Enter', keyCode: 229 }));      // compositionend nepienāk
-    m.tick(CZ_SEARCH_COMPOSE_WAIT_MS + 1);
-    eq(m.got.length, 1, 'bez compositionend — pēc īsas gaidīšanas');
-    m = mk();
-    m.input.dispatchEvent(m.ev('compositionstart'));
-    m.form.dispatchEvent(m.ev('submit'));
-    m.input.dispatchEvent(m.ev('compositionend')); m.tick(1);
-    eq(m.got.length, 1, 'submit kompozīcijas laikā — pēc tās');
-  });
-  test('08.12: laukā bez automātiskā labojuma; ieteikumi no 3 burtiem ar 300 ms aizturi; „Meklēt” rāda sarakstu; pieskāriens → maršruts', () => {
-    const h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), a = czAppSrc();
-    ok(h.includes('enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"'), 'autocorrect / autocapitalize / spellcheck — izslēgti');
-    ok(h.indexOf('src="search-keys.js?v=') > 0 && h.indexOf('src="search-keys.js?v=') < h.indexOf('src="app-gl.js?v='), 'search-keys.js pirms app-gl.js');
-    ok(a.includes("if (q.length < 3) { $('results').hidden = true; return; }") && a.includes('searchTimer = setTimeout(() => runSearch(q, false), 300);'), 'ieteikumi rakstot: ≥ 3 burti, 300 ms');
-    ok(a.includes("czSearchKeys(input, $('searchForm'), q => {") && !a.includes('if (enter && items.length) return selectDestination(items[0]);') && a.includes('showResults(lastResults); else runSearch(q, true);'), '„Meklēt” — saraksts (tie paši ieteikumi uzreiz)');
-    ok(a.includes("btn.addEventListener('click', () => selectDestination(it));") && a.includes("$('results').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });"), 'pieskāriens rezultātam — uzreiz maršruts (fokuss nepazūd pirms click)');
-    ok(a.includes('const PHOTON_ENTER_WAIT_MS = 2000, PHOTON_TYPE_WAIT_MS = 3000, PHOTON_DOWN_MS = 60000;') && a.includes('try { ph = await photonTry(q, PHOTON_ENTER_WAIT_MS); } catch { ph = null; }')
-      && a.includes("else { try { items = await searchNominatim(q); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts)');
-    ok(fs.readFileSync(path.join(__dirname, '..', 'netguard.js'), 'utf8').includes("'nominatim.openstreetmap.org': { gap: 1100, conc: 1 }"), 'Nominatim ≤ 1 pieprasījums sekundē');
-    const ni = vm.runInNewContext('(' + a.slice(a.indexOf('function nominatimItem('), a.indexOf('async function searchNominatim(')) + ')');
-    const r1 = ni({ lat: '56.95', lon: '24.12', name: '', display_name: '11, Brīvības iela, Centrs, Rīga, Latvija', address: { house_number: '11', road: 'Brīvības iela', suburb: 'Centrs', city: 'Rīga' } });
-    ok(r1.name === 'Brīvības iela 11' && r1.sub === 'Centrs, Rīga', 'Nominatim: „iela nr.”, rajons, pilsēta (nevis tikai „11”) — ' + JSON.stringify(r1));
-    eq(ni({ lat: '1', lon: '2', display_name: 'Rimi, Brīvības iela, Rīga, Latvija' }).sub, 'Brīvības iela, Rīga', 'bez adreses detaļām — kā agrāk, bez valsts');
-    ok(a.includes("'&bounded=0'") && a.includes('&addressdetails=1'), 'tuvākās vietas priekšā (viewbox, bounded=0)');
-    ok(a.includes("'Ieteikumi šobrīd nav pieejami — nospied „Meklēt”, lai meklētu.'") && !a.includes('Meklēšanas serveris šobrīd neatbild — nospied'), 'rakstot — mierīga norāde, nevis „serveris neatbild”');
   });
 }
 Promise.all(pending).then(() => {
