@@ -6558,6 +6558,7 @@ exit 0
     eq(b1CropRect(675, 1200, null).dh, 1200, 'mazāks par 1280 — nemaina');
   });
 }
+
 // ---------- 09.12.2026: „Atrast tuvumā” vienmēr ātri ----------
 test('09.12: vietas — nakts datu filtrs = Overpass vaicājums (placeCatsOf); osmium filtri aptver visas kategorijas', async () => {
   const P = require('../places.js');
@@ -6682,6 +6683,151 @@ test('09.12: vietas — lietotne: vispirms nakts dati, tad kešatmiņa / karte /
   ok(loc.includes("fetch('data/osm-places/index.json', { cache: 'no-cache' })") && loc.includes('at.code !== idx.country') && !/'LV'/.test(loc), 'nakts dati tikai to valstij (no index.json, ne kodā)');
   ok(h.indexOf('src="places-local.js?v=') > h.indexOf('src="places.js?v=') && h.indexOf('src="places-local.js?v=') < h.indexOf('src="app-places-gl.js?v='), 'places-local.js starp places.js un app-places-gl.js');
   ok(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').includes("'./data/osm-places/index.json'"), 'index.json — arī bez interneta');
+});
+
+
+test('09.12: nakts OSM dati — rezerve bez Geofabrik (iepriekšējais + OSM ikdienas izmaiņas) un brīdinājums pēc 2 naktīm (tests/osm-fetch-test.sh)', () => {
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'osm-data.yml'), 'utf8');
+  ok(!wf.includes('openstreetmap.fr') && wf.includes('bash tools/osm-fetch.sh "${{ inputs.source || \'auto\' }}"'), 'avoti — tools/osm-fetch.sh (openstreetmap.fr Latvijas izraksta vairs nav)');
+  ok(wf.includes('uses: actions/cache/restore@v4') && wf.includes('uses: actions/cache/save@v4') && wf.includes('restore-keys: lv-osm-'), 'iepriekšējais izraksts — Actions kešatmiņā');
+  ok(/- name: Vai dati nav novecojuši\n\s+if: always\(\)/.test(wf) && wf.includes('run: bash tools/osm-stale.sh') && wf.includes('issues: write'), 'brīdinājums pēc katras palaišanas (arī neizdevušās)');
+  if (process.platform === 'win32') return;
+  const r = require('child_process').spawnSync('bash', [path.join(__dirname, 'osm-fetch-test.sh')], { encoding: 'utf8', timeout: 120000 });
+  ok(r.status === 0 && (r.stdout.match(/✓/g) || []).length >= 10, 'avotu un brīdinājuma pārbaude:\n' + r.stdout + r.stderr);
+});
+
+
+// ---------- Navigācija 05.12.2026: pagrieziena logs pēc laika, brīdinājuma logs tikai radariem un pārbrauktuvēm ----------
+{
+  const NG = require('../nav-guide.js'), NA = require('../nav-alerts.js');
+  const rdN = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const CUES = JSON.parse(rdN('data/nav-cues.json'));
+  test('Navigācija 05.12: pagrieziena logs — ~30 s pēc ātruma, 150…1000 m, paliek līdz pagriezienam, pazūd 25 m pēc tā', () => {
+    const b = CUES.banner;
+    ok(b.showS === 30 && b.minM === 150 && b.maxM === 1000 && b.afterTurnM >= 20 && b.afterTurnM <= 30 && b.thenM === 300, 'robežas nav-cues.json');
+    eq(Math.round(NG.navBannerShowM(b, 50 / 3.6)), 417, 'pilsētā 50 km/h → ~400 m');
+    eq(NG.navBannerShowM(b, 2), 150, 'lēni — ne tuvāk par 150 m');
+    eq(NG.navBannerShowM(b, 130 / 3.6), 1000, 'šosejā — ne tālāk par 1000 m');
+    const A = { id: 'A' }, B = { id: 'B' }, C = { id: 'C' };
+    const mem = { step: null, at: 0, flashUntil: 0 };
+    const n = (step, toNext, at, then = null, thenAt = null) => ({ step, toNext, at, then, thenAt });
+    ok(!NG.navBannerUpdate(b, mem, n(A, 900, 1000), 100, 50 / 3.6, 0).show, '900 m, 50 km/h — logs nav redzams (nav „Turpini taisni”)');
+    ok(NG.navBannerUpdate(b, mem, n(A, 400, 1000), 600, 50 / 3.6, 0).show, '~30 s pirms — parādās');
+    ok(NG.navBannerUpdate(b, mem, n(A, 380, 1000), 620, 0, 0).show, 'stāvu pie luksofora (0 km/h) — paliek');
+    ok(NG.navBannerUpdate(b, mem, n(A, 300, 1000), 700, 130 / 3.6, 0).show, 'ātrums mainās — nemirgo');
+    let r = NG.navBannerUpdate(b, mem, n(B, 1500, 2500), 1010, 50 / 3.6, 0);
+    ok(r.show && r.passed && r.step === A, 'pagrieziens izbraukts — vēl redzams');
+    ok(!NG.navBannerUpdate(b, mem, n(B, 1470, 2500), 1030, 50 / 3.6, 0).show, '~25 m pēc pagrieziena — pazūd');
+    r = NG.navBannerUpdate(b, mem, n(B, 350, 2500, C, 2700), 2150, 50 / 3.6, 0);
+    ok(r.show && r.then === C, 'nākamais pagrieziens < 300 m — „Pēc tam” uzreiz');
+    r = NG.navBannerUpdate(b, { step: null, at: 0, flashUntil: 0 }, n(B, 350, 2500, C, 3000), 2150, 50 / 3.6, 0);
+    ok(r.show && !r.then, 'tālāk par 300 m — bez „Pēc tam”');
+    const m2 = { step: null, at: 0, flashUntil: 5000 };
+    ok(NG.navBannerUpdate(b, m2, n(A, 3000, 3000), 0, 10, 1000).show, 'sākumā / pēc pārrēķināšanas — virziens īsi redzams');
+    ok(!NG.navBannerUpdate(b, m2, n(A, 2990, 3000), 10, 10, 6000).show, 'pēc dažām sekundēm — pazūd');
+    // Jūdzēs — robežas pēdās / jūdzēs
+    const imp = NG.navCuesPrepare(CUES, true);
+    eq(Math.round(imp.banner.minM), Math.round(500 * 0.3048), 'jūdzēs: 500 ft'); eq(Math.round(imp.alerts.maxM), Math.round(0.55 * 1609.344), 'jūdzēs: 0,55 mi');
+    const ng = rdN('nav-guide.js'), css = rdN('style-gl.css'), app = czAppSrc();
+    ok(ng.includes("el.classList.toggle('nav-gone', !on);") && css.includes('.nav-banner.nav-gone { opacity: 0;'), 'izgaist maigi (CSS pāreja)');
+    ok(app.includes("navBannerFlash('start');") && app.includes("navBannerFlash('reroute');"), 'sākumā un pēc pārrēķināšanas');
+    ok(rdN('index.html').includes('id="etaBox"') && !ng.includes("'etaBox'"), 'apakšējā josla (ierašanās, attālums, End) — netiek slēpta');
+  });
+  test('Navigācija 05.12: brīdinājuma logs — radari un pārbrauktuves, ~20 s pēc ātruma, paliek līdz objektam, „+1”, sarkans pārsniedzot', () => {
+    const a = Object.assign({}, CUES.alerts);
+    ok(a.types.join() === 'camera,rail', 'tikai radari / kameras un dzelzceļa pārbrauktuves');
+    ok(Math.abs(NA.navAlertsShowM(a, 50 / 3.6) - 278) < 5 && NA.navAlertsShowM(a, 90 / 3.6) === 500 && NA.navAlertsShowM(a, 130 / 3.6) > 700, 'pilsētā ~280 m, ārpus 500 m, šosejā ~720 m');
+    const mem = { key: null, lastDist: null, beeped: false };
+    const cam = (dist, limit = 50) => ({ key: 'c1', kind: 'camera', dist, limit });
+    ok(!NA.navAlertsDecide(a, mem, [cam(400)], 50).show, '400 m pilsētā — vēl ne');
+    let d = NA.navAlertsDecide(a, mem, [cam(270)], 50);
+    ok(d.show && d.sound === 'appear' && !d.over, 'parādās ar vienu maigu signālu; pareizs ātrums — mierīgs');
+    d = NA.navAlertsDecide(a, mem, [cam(260)], 0);
+    ok(d.show && !d.sound, 'stāvot — paliek, bez skaņas');
+    d = NA.navAlertsDecide(a, mem, [cam(200)], 62);
+    ok(d.show && d.over && d.sound === 'over', 'ātrāk par atļauto — sarkans + viens signāls');
+    d = NA.navAlertsDecide(a, mem, [cam(150)], 65);
+    ok(d.over && !d.sound, 'otrs signāls par to pašu objektu — nē');
+    ok(NA.navAlertsDecide(a, mem, [cam(-20)], 50).show, 'tikko garām — vēl redzams');
+    d = NA.navAlertsDecide(a, mem, [cam(-35)], 50);
+    ok(!d.show && d.fade, '~30 m aiz objekta — izgaist');
+    const m2 = { key: null, lastDist: null, beeped: false };
+    NA.navAlertsDecide(a, m2, [cam(250)], 50);
+    d = NA.navAlertsDecide(a, m2, [], 50);
+    ok(!d.show && !d.fade, 'nogriezos prom — pazūd uzreiz (bez izgaišanas)');
+    const m3 = { key: null, lastDist: null, beeped: false };
+    d = NA.navAlertsDecide(a, m3, [cam(250), { key: 'r1', kind: 'rail', dist: 420 }, { key: 'r2', kind: 'rail', dist: 900 }], 50);
+    ok(d.item.key === 'c1' && d.more === 1, 'divi tuvu — tuvākais ar „+1”');
+    // Vidējā ātruma posms
+    const sm = {};
+    let c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 700, 0, sm);
+    ok(c && !c.inside && c.dist === 300 && c.len === 4000, 'pirms posma — sākums un garums');
+    c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 1000, 0, sm);
+    c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 1250, 10000, sm);
+    ok(c.inside && Math.round(c.avgKmh) === 90 && c.left === 3750, 'posmā — mans vidējais ātrums un līdz beigām');
+    ok(NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 5100, 200000, sm) === null, 'pēc posma — nav');
+    const rel = NA.navSectionFromRelation({ id: 7, tags: { type: 'enforcement', enforcement: 'average_speed', maxspeed: '90' },
+      members: [{ role: 'from', type: 'node', lat: 56.6, lon: 25.6 }, { role: 'to', type: 'node', lat: 56.63, lon: 25.45 }] });
+    ok(rel && rel.key === 'sec:7' && rel.from[0] === 56.6 && rel.to[1] === 25.45, 'OSM relācija → posms');
+    // Dati: kameras ierobežojums, virziens, pārbrauktuves barjera; K5
+    const S = require('../signs.js');
+    const k = S.classifyNode({ highway: 'speed_camera', maxspeed: '70', direction: '300' });
+    ok(k.camLimit === 70 && k.dir === 300, 'kameras maxspeed un virziens (grādos)');
+    ok(S.classifyNode({ highway: 'speed_camera', direction: 'forward' }).dir === undefined, 'forward / backward — virziens nezināms (abos)');
+    ok(S.classifyNode({ railway: 'level_crossing', 'crossing:barrier': 'half' }).barrier === true && S.classifyNode({ railway: 'level_crossing', 'crossing:barrier': 'no' }).barrier === false &&
+       S.classifyNode({ railway: 'level_crossing' }).barrier === undefined, 'pārbrauktuve ar / bez barjeras / nezināms');
+    const na = rdN('nav-alerts.js'), app = czAppSrc();
+    ok(na.includes("x.cat === 'camera' && alertLegal('camera-fixed', x.lat, x.lng)") && na.includes('RADAR_TYPES.includes(it.type) && alertLegal(it.type, it.lat, it.lng)'), 'K5: radari tikai, kur atļauts; dzelzceļi — vienmēr');
+    ok(na.includes("if (state.nav.onRoute === false) return out;") && na.includes('signs.routeSignsAhead(') && na.includes('signs.signsAheadOnRoad('), 'tikai uz mana ceļa un manā virzienā');
+    ok(app.includes('navAlertsUpdate();') && !app.includes("isNoticeSign(x) && !signs.isNoise(x));\n  let next"), 'luksofori, pārejas u.c. — logā vairs ne');
+    ok(app.includes('navAlertsUnlock();'), 'skaņa atbloķēta, sākot navigāciju');
+    ok(rdN('app-osm-gl.js').includes('relation["type"="enforcement"]["enforcement"="average_speed"]'), 'vidējā ātruma posmi no OSM');
+  });
+  test('Navigācija 05.12: GPS diagnostikas rinda — tikai preview, produkcijas būvējumā nav', () => {
+    const ng = rdN('nav-guide.js');
+    ok(ng.includes("if (typeof window === 'undefined' || window.CZ_PREVIEW !== true || !navG.lag) return;"), 'rinda tikai ar CZ_PREVIEW === true');
+    const prod = ['index.html', 'app-start.js', 'app-gl.js'].map(rdN).join('\n');
+    ok(!/CZ_PREVIEW\s*=\s*(true|!0)/.test(prod) && !rdN('index.html').includes('preview.js'), 'produkcijas kodā CZ_PREVIEW netiek iestatīts');
+    ok(rdN('tools/build-preview.mjs').includes('CZ_PREVIEW'), 'iestata tikai preview būvētājs');
+  });
+}
+test('10.12 K2: radara logs — aptuvens ierobežojums ar „≈”, bez sarkanā loga un pīkstiena (B4); drošs — kā līdz šim', () => {
+  const NA = require('../nav-alerts.js');
+  const a = { showS: 20, minM: 250, maxM: 900, afterM: 30, passedM: 40, groupM: 300, overKmh: 3 };
+  const cam = (dist, limit, limitApprox) => ({ key: 'c1', kind: 'camera', dist, limit, limitApprox });
+  // Audita scenārijs: kamerai nav OSM ātruma, maršrutā nav zīmes → valsts noklusējums 50 (≈), brauc 62
+  let d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, true)], 62);
+  ok(d.show && d.item.limit === 50 && d.item.limitApprox === true, 'logs redzams ar 50 (≈)');
+  ok(!d.over && d.sound !== 'over', 'aptuvenam — nav „pārsniegts” un nav pīkstiena: ' + JSON.stringify({ over: d.over, sound: d.sound }));
+  d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, false)], 62);
+  ok(d.over && d.sound === 'over', 'drošs ierobežojums (kameras / OSM / zīme) — sarkans un pīkstiens kā līdz šim');
+  const sec = { key: 's1', kind: 'section', dist: 0, limit: 70, inside: true, avgKmh: 90 };
+  ok(NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [sec], 90).over, 'vidējā ātruma posms (OSM relācija) — drošs');
+  // Avoti → approx
+  const g = global, keep = { state: g.state, nearestLimit: g.nearestLimit, signs: g.signs };
+  try {
+    g.signs = { route: null };
+    g.state = { heading: 90, limitKmh: 50, limitApprox: true };
+    g.nearestLimit = () => null;
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":50,"approx":true}', 'rezerve state.limitKmh — aptuvena, ja tāda ir');
+    g.state.limitApprox = false;
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, false, 'state.limitKmh no zīmes / OSM — droša');
+    g.state.limitApprox = null;
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'nezināms — aptuvena (drošāk nebrīdināt)');
+    g.nearestLimit = () => ({ limit: 50, implicit: true });
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'OSM maxspeed:type (LV:urban) — aptuvena');
+    g.nearestLimit = () => ({ limit: 70, implicit: false });
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":70,"approx":false}', 'OSM maxspeed — droša');
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1, camLimit: 90 }, null)), '{"limit":90,"approx":false}', 'kameras maxspeed — droša');
+    g.signs = { route: [], lastRouteSignBefore: () => ({ s: { limit: 30, unitKnown: false } }) };
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, 100).approx, true, 'zīme ar nedrošu vienību — aptuvena');
+    g.state.limitKmh = null; g.nearestLimit = () => null; g.signs = { route: null };
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null), null, 'nekā — bez skaitļa');
+    eq(JSON.stringify(NA.navAlertLimitFields(null)), '{"limit":null,"limitApprox":false}');
+  } finally { Object.assign(g, keep); }
+  const src = fs.readFileSync(path.join(__dirname, '..', 'nav-alerts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'style-gl.css'), 'utf8');
+  ok(src.includes("lim.classList.toggle('approx', !lim.hidden && !!it.limitApprox)") && css.includes(".ns-limit.approx::after { content: '≈'"), 'logā aptuvenais skaitlis pelēks ar „≈” (kā spidometrā)');
+  ok(fs.readFileSync(path.join(__dirname, '..', 'app-osm-gl.js'), 'utf8').includes('state.limitApprox = res ? !!res.approx : null;'), 'state.limitApprox no decideSpeedLimit');
 });
 
 Promise.all(pending).then(() => {
