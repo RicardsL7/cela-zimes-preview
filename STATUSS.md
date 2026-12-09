@@ -1156,3 +1156,19 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   ≈ 12:1, 20 px, treknraksts, ≥ 64 px augsta) stāvēšanas loga augšā kā pirmais elements; „Nofotografē zīmi” / pēc foto „Nofotografē
   vēlreiz”; „Jauns” stūrī līdz pirmajai izmantošanai (`cz.b1.used`). LV/EN/RU; šauriem ekrāniem (≤ 360 px) 18 px. b1-smoke pārbauda
   krāsas, izmēru, vietu un „Jauns” pazušanu.
+
+
+## „Atrast tuvumā” vienmēr ātri (zars `places-fast`, 09.12.2026)
+
+Cēlonis (mērīts 09.12. pārlūkā): photon.komoot.io neatbild (15 s taimauts), overpass-api.de neatbild / 502, overpass.private.coffee
+brīžiem atbild 0,1–0,3 s, brīžiem atdod „200” ar kļūdas lapu. Lietotne gaidīja Photon līdz 8 s (×2 rādiusiem), Overpass sāka pēc
+2,5 s, rezerves Overpass serveri — tikai pēc 4 s; kopā ~8–22 s un bieži „Neizdevās ielādēt vietas”.
+- **Latvijā — nakts dati** `data/osm-places` (osm-data.yml, `tools/build-osm-places.mjs`): visas 13 kategorijas no Latvijas
+  OSM izraksta, faili pa 0,25° katrai kategorijai, Overpass „out center tags” formā (tas pats `parsePlaces`). Filtrs — tas pats
+  vaicājums, ko sūta Overpass (`placeCatsOf` no `PLACE_CATEGORIES`, tests salīdzina). Lietotne (`places-local.js`) tos lieto,
+  ja vieta ir `index.json` valstī; Photon / Overpass netiek jautāti. Pie robežas (aplis daļēji ārpus valsts) — fonā arī tīkls.
+- **Ārpus Latvijas** (`placesRace`): Photon; ja 2 s neatbild vai kļūdās — uzreiz Overpass (≤ 4 s, rezerves serveris pēc 1,5 s);
+  plašākais rādiuss tikai, ja vēl ir laiks; kopā ≤ 6 s, tad „Vietu meklēšanas serveri šobrīd neatbild. Mēģināt vēlreiz”
+  (ja kartē ir vietas — tās paliek ar norādi).
+- Testi: run.js (filtrs, būvētājs, faili / robeža, lietotnes secība), `tests/places-race.js` (laiki atsevišķā procesā),
+  `tests/places-smoke.js` pārlūkā (CI).
