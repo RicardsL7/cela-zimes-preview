@@ -104,12 +104,6 @@ function jpegInfo(b) {
       const fc2 = page.waitForEvent('filechooser', { timeout: 10000 });
       await page.click('#parkBody .b1-go');
       chooser = await fc2;
-    } else if (await page.$('#fcUse')) {                     // 08.12.2026: piekrišana kopā ar darbību — „Piekrītu un fotografēt”
-      res.steps.notice = true;
-      res.steps.consentAction = await page.$eval('#fcUse [data-act="accept"]', b => b.textContent);
-      const fc2 = page.waitForEvent('filechooser', { timeout: 10000 });
-      await page.click('#fcUse [data-act="accept"]');
-      chooser = await fc2;
     } else chooser = await fc;
     if (!chooser) throw new Error('kamera neatvērās: ' + JSON.stringify(await page.evaluate(() => [document.querySelector('#parkBody').innerText.slice(0, 300), typeof b1Start, typeof b1Pick])));
     await chooser.setFiles({ name: 'zime.jpg', mimeType: 'image/jpeg', buffer: photo });
@@ -125,7 +119,7 @@ function jpegInfo(b) {
   res.steps.onlyImageSent = JSON.stringify(Object.keys(lastBody)) === '["image"]';
   res.steps.reasonFromPhoto = await page.evaluate(() => [...document.querySelectorAll('#parkBody .pk-rs')].some(e => /tavs foto/.test(e.textContent)));
   res.steps.fineB1 = await page.evaluate(() => /AI nolasīja no tava foto/.test(document.querySelector('#parkBody .pk-fine').textContent));
-  res.steps.noticeOnce = await page.evaluate(() => localStorage.getItem('cz.b1.notice') === '1' || (JSON.parse(localStorage.getItem('cz.preview.feature.parking_photo') || 'null') || {}).accepted === true);   // piekrita vienreiz — vairs neprasa
+  res.steps.noticeOnce = await page.evaluate(() => localStorage.getItem('cz.b1.notice') === '1');
   res.steps.newGone = await page.evaluate(() => !document.querySelector('#parkBody .b1-new') && /Nofotografē vēlreiz/.test(document.querySelector('#parkBody .b1-big').textContent));
   // b) Stāvvieta tikai ar atļauju darbdienās 7–18; pārbaude pirmdien 06:00 → JĀ līdz 07:00 + atgādinājums
   await page.evaluate(() => { const D = Date; const t = new D('2026-12-07T06:00:00+02:00').getTime(); window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; });

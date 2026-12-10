@@ -1187,6 +1187,7 @@ test('PREVIEW / TESTS: uzraksts, un ar produkcijas datubāzi — ziņojumi ≤ 2
     try { P.czPreviewDb(d, 'https://imhewfxwxkxfdxxenugz.supabase.co', 'sb_secret_xyz'); } catch { thrown++; }
     try { P.czPreviewDb(d, 'http://evil.example', 'sb_publishable_x'); } catch { thrown++; }
     eq(thrown, 2, 'secret atslēgu un ne-Supabase adresi atsaka');
+    fs.writeFileSync(path.join(d, 'preview.js'), 'window.CZ_PREVIEW = true;\n');
     P.czPreviewDb(d, 'https://imhewfxwxkxfdxxenugz.supabase.co', 'sb_publishable_TEST');
     const rc = fs.readFileSync(path.join(d, 'rides-config.js'), 'utf8'), ih = fs.readFileSync(path.join(d, 'index.html'), 'utf8');
     ok(rc.includes("url: 'https://imhewfxwxkxfdxxenugz.supabase.co'") && rc.includes("anonKey: 'sb_publishable_TEST'") && rc.includes("captchaSiteKey: ''"), 'rides-config.js → testa projekts');
@@ -1195,6 +1196,7 @@ test('PREVIEW / TESTS: uzraksts, un ar produkcijas datubāzi — ziņojumi ≤ 2
     P.czPreviewDb(d, 'https://imhewfxwxkxfdxxenugz.supabase.co', 'sb_publishable_TEST');
     const rm = fs.readFileSync(path.join(d, 'rides-config.js'), 'utf8');
     ok(rm.includes("url:'https://imhewfxwxkxfdxxenugz.supabase.co'") && rm.includes("anonKey:'sb_publishable_TEST'") && rm.includes("captchaSiteKey:''") && !rm.includes('PROD'), 'saspiestā rides-config.js (--minify) — arī nomaina');
+    eq(fs.readFileSync(path.join(d, 'preview.js'), 'utf8').split('window.CZ_PREVIEW_TESTDB = true;').length, 2, 'A4: testa projekts → CZ_PREVIEW_TESTDB (vienreiz) — atbildes un monētas strādā');
   }
   ok(h.indexOf('<script src="preview.js?v=abc1234"></script>') < h.indexOf('<title>') && h.includes('<title>PREVIEW · Ceļa Zīmes</title>'), 'preview.js pirmais, nosaukums');
   ok(h.includes('<meta name="robots" content="noindex, nofollow">'), 'noindex');
@@ -2645,8 +2647,8 @@ test('v123: statusa josla tikai GPS problēmai; poga „Es” paslēpta, „Cent
 });
 
 // ---------- v124: Ziņot (5 veidi), jautājums JĀ/NĒ, Garāža, citi braucēji ----------
-test('v124: ziņošanas veidi = report_types; jautājuma noteikumi (300 m, 1 km, ne pirms pagrieziena)', () => {
-  const C = G('REPORT_TYPE_CONFIG'), PK = G('REPORT_PICKER'), T = G('ALERT_TYPES'), block = G('reportAskBlock');
+test('v124 → A4: ziņošanas veidi = report_types; garāmbraukšanas atzīme (300 m, sastrēgums 150 m, tikai braucot)', () => {
+  const C = G('REPORT_TYPE_CONFIG'), PK = G('REPORT_PICKER'), T = G('ALERT_TYPES'), block = G('reportPassBlock');
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'coins-1.sql'), 'utf8');
   eq(PK.join(), 'police,camera-mobile,jam,accident,obstacle', 'izvēlē tikai 5 veidi');
   for (const m of sql.matchAll(/\('([a-z-]+)',\s+'([^']+)',\s+'[a-z-]+',\s+(\d+),\s+'([^']+)',\s+\d+,\s+(\d+)\)/g)) {
@@ -2657,20 +2659,15 @@ test('v124: ziņošanas veidi = report_types; jautājuma noteikumi (300 m, 1 km,
     ok(c.ask && c.reward === 10 && c.askOnce, id + ': jautā, 10 monētas, vienreiz');
   }
   const it = { id: 'rep:1', rid: '1', type: 'police', source: 'shared', mine: false, myVote: null };
-  const ctx = (o = {}) => Object.assign({ asked: new Set(), odo: 5000, lastAskOdo: null, toTurn: null, speedKmh: 50, busy: false }, o);
-  eq(block({ it, dist: 280 }, ctx()), '', '280 m priekšā — jautā');
+  const ctx = (o = {}) => Object.assign({ passed: new Set(), speedKmh: 50 }, o);
+  eq(block({ it, dist: 280 }, ctx()), '', '280 m priekšā — atzīmē garāmbraukšanu');
   eq(block({ it, dist: 450 }, ctx()), 'distance', 'par tālu');
   eq(block({ it, dist: 20 }, ctx()), 'distance', 'jau garām');
   eq(block({ it: { ...it, type: 'jam' }, dist: 200 }, ctx()), 'distance', 'sastrēgums — tikai iebraucot (150 m)');
   eq(block({ it: { ...it, type: 'jam' }, dist: 120 }, ctx()), '', 'sastrēgums 120 m');
-  eq(block({ it: { ...it, mine: true }, dist: 200 }, ctx()), 'mine', 'savu nejautā');
+  eq(block({ it: { ...it, mine: true }, dist: 200 }, ctx()), 'mine', 'savu ne');
   eq(block({ it: { ...it, myVote: 'still' }, dist: 200 }, ctx()), 'voted', 'jau atbildēts');
-  eq(block({ it, dist: 200 }, ctx({ asked: new Set(['rep:1']) })), 'asked', 'vienreiz par ziņojumu');
-  eq(block({ it, dist: 200 }, ctx({ busy: true })), 'busy', 'viens jautājums vienlaikus');
-  eq(block({ it, dist: 200 }, ctx({ toTurn: 180 })), 'turn', 'ne pirms pagrieziena');
-  eq(block({ it, dist: 200 }, ctx({ toTurn: 600 })), '', 'pagrieziens tālu');
-  eq(block({ it, dist: 200 }, ctx({ lastAskOdo: 4400 })), 'gap', 'ne biežāk kā reizi ~1 km');
-  eq(block({ it, dist: 200 }, ctx({ lastAskOdo: 3900 })), '', 'pēc 1,1 km — atkal drīkst');
+  eq(block({ it, dist: 200 }, ctx({ passed: new Set(['rep:1']) })), 'passed', 'vienreiz par ziņojumu');
   eq(block({ it, dist: 200 }, ctx({ speedKmh: 2 })), 'speed', 'tikai braucot');
   eq(block({ it: { ...it, type: 'pothole' }, dist: 200 }, ctx()), 'type', 'veidam bez jautājuma — nejautā');
   eq(block({ it: { ...it, source: 'osm' }, dist: 200 }, ctx()), 'none', 'tikai lietotāju ziņojumi');
@@ -2774,7 +2771,7 @@ test('v124: citi braucēji — tikai ar „Palīdzēt citiem” (jaunā versija)
   }
   const app = czAppSrc();
   ok(/for \(const type of REPORT_PICKER\)/.test(app), 'izvēlē REPORT_PICKER');
-  ok(/REPORT_PROMPT_MS = 7000/.test(app) && /mk\('JĀ', 'yes', 'yes'\); mk\('NĒ', 'no', 'no'\)/.test(app), 'JĀ / NĒ, 7 s');
+  ok(app.includes("mk('JĀ', 'yes', 'yes'); mk('NĒ', 'no', 'no'); mk('Nezinu', 'skip', null);") && !app.includes('REPORT_PROMPT_MS'), 'A4: JĀ / NĒ / Nezinu, bez 7 s skaitītāja');
   ok(/mock: !!state\.testMode/.test(app), 'testa režīmā — bez monētām');
   ok(/it\.pending && !it\.mine\) reportsState\.pending\.set/.test(app), 'neapstiprinātos nezīmē, bet par tiem jautā');
   ok(!/reportAskStill|reportPassed/.test(app), 'vecais „Vēl ir?” pēc garāmbraukšanas noņemts');
@@ -6257,6 +6254,158 @@ exit 0
     ok(a.includes("'Ieteikumi šobrīd nav pieejami — nospied „Meklēt”, lai meklētu.'") && !a.includes('Meklēšanas serveris šobrīd neatbild — nospied'), 'rakstot — mierīga norāde, nevis „serveris neatbild”');
   });
 }
+// ---------- 09.12.2026: „Atrast tuvumā” vienmēr ātri ----------
+test('09.12: vietas — nakts datu filtrs = Overpass vaicājums (placeCatsOf); osmium filtri aptver visas kategorijas', async () => {
+  const P = require('../places.js');
+  const T = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-places.mjs')).href);
+  const C = t => P.placeCatsOf(t).join();
+  eq(C({ amenity: 'fuel' }), 'fuel');
+  eq(C({ amenity: 'parking' }), 'parking'); eq(C({ amenity: 'parking', access: 'yes' }), 'parking');
+  for (const a of ['private', 'no', 'customers']) eq(C({ amenity: 'parking', access: a }), '', 'stāvvieta access=' + a + ' — kā Overpass ["access"!~…]');
+  eq(C({ amenity: 'fast_food' }), 'food'); eq(C({ amenity: 'cafe' }), 'coffee'); eq(C({ shop: 'convenience' }), 'grocery');
+  eq(C({ amenity: 'hospital' }), 'medical'); eq(C({ amenity: 'hospital', emergency: 'yes' }), 'medical,crisis', 'slimnīca ar uzņemšanu — arī ārkārtas');
+  eq(C({ social_facility: 'shelter' }), 'crisis'); eq(C({ amenity: 'police' }), 'crisis');
+  eq(C({ leisure: 'park' }), '', 'parks bez nosaukuma — kā ["name"]'); eq(C({ leisure: 'park', name: 'Vērmanes dārzs' }), 'park');
+  eq(C({ tourism: 'motel' }), 'hotel'); eq(C({ shop: 'hardware' }), 'shopping'); eq(C({ amenity: 'bench' }), '');
+  // Katrs kategorijas vaicājums → filtrs; katra osmium izteiksme ir no vaicājuma (nekas netiek pazaudēts)
+  const F = T.czPlaceFilters(), has = (k, v) => F.some(f => f.startsWith('nwr/' + k + '=') && f.split('=')[1].split(',').includes(v));
+  for (const c of P.PLACE_CATEGORIES) for (const q of c.q) {
+    const d = P.placeFilterParse(q)[0];
+    for (const v of d.op === '=' ? [d.v] : /^\^\(([a-z_|]+)\)\$$/.exec(d.v)[1].split('|')) ok(has(d.k, v), c.id + ': osmium filtrā ' + d.k + '=' + v);
+  }
+  eq(Object.keys(P.PLACE_PHOTON_TAGS).sort().join(), P.PLACE_CATEGORIES.map(c => c.id).sort().join(), 'nakts datos visas PLACE_PHOTON_TAGS kategorijas');
+});
+
+test('09.12: vietas — nakts datu būvētājs (OSM XML → Overpass „out center tags”, faili pa 0,25° katrai kategorijai)', async () => {
+  const S = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-signs.mjs')).href);
+  const T = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-places.mjs')).href);
+  const xml = `<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6">
+  <node id="1" lat="56.95" lon="24.1">
+    <tag k="amenity" v="fuel"/>
+    <tag k="brand" v="Circle K"/>
+    <tag k="opening_hours" v="24/7"/>
+    <tag k="note" v="iekšēja piezīme"/>
+    <tag k="name:de" v="Tankstelle"/>
+  </node>
+  <node id="2" lat="56.96" lon="24.2"/>
+  <node id="3" lat="56.97" lon="24.2"/>
+  <node id="4" lat="56.97" lon="24.22"/>
+  <node id="5" lat="56.96" lon="24.22"/>
+  <node id="6" lat="57.1" lon="24.3"><tag k="amenity" v="parking"/><tag k="access" v="private"/></node>
+  <node id="7" lat="56.9" lon="24.0"><tag k="amenity" v="bench"/></node>
+  <way id="10">
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="5"/>
+    <nd ref="2"/>
+    <tag k="amenity" v="parking"/>
+    <tag k="fee" v="yes"/>
+    <tag k="capacity" v="40"/>
+  </way>
+  <way id="11">
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="2"/>
+  </way>
+  <relation id="20">
+    <member type="way" ref="11" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="leisure" v="park"/>
+    <tag k="name" v="Parks"/>
+  </relation>
+</osm>`;
+  const els = await S.czReadOsmXml(xml.split('\n'), (type, t) => require('../places.js').placeCatsOf(t).length > 0);
+  eq(els.map(e => e.type + e.id).sort().join(), 'node1,relation20,way10', 'tikai vietas (privātā stāvvieta un sols — nē)');
+  const { files, count } = T.czPlaceFiles(els);
+  eq(JSON.stringify(count), JSON.stringify({ fuel: 1, parking: 1, park: 1 }));
+  const fuel = files.get('fuel').get('227_96')[0];
+  eq(JSON.stringify(fuel), JSON.stringify({ type: 'node', id: 1, lat: 56.95, lon: 24.1, tags: { amenity: 'fuel', brand: 'Circle K', opening_hours: '24/7' } }), 'punkts ar vajadzīgajām birkām (bez note, name:de)');
+  const pk = [...files.get('parking').values()][0][0];
+  eq(JSON.stringify(pk.center), JSON.stringify({ lat: 56.965, lon: 24.21 }), 'laukums → centrs (kā Overpass „out center”)');
+  const park = [...files.get('park').values()][0][0];
+  ok(park.type === 'relation' && park.center && park.center.lat === 56.965, 'multipoligons → centrs no locekļiem');
+  // Lietotne tos lasa ar to pašu parsePlaces
+  const P = require('../places.js');
+  const r = P.placesFromLocal([pk], 'parking', 56.95, 24.1, 15000, new Date(), null);
+  ok(r.length === 1 && r[0].extra.join() === 'maksas,40 vietas' && r[0].det === true, 'parsePlaces (maksa, vietas; darba laiki jau ir)');
+  eq(P.placesFromLocal([pk], 'parking', 56.95, 24.1, 3000).length, 0, 'ārpus rādiusa — nē');
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'osm-data.yml'), 'utf8');
+  ok(wf.includes("import('./tools/build-osm-places.mjs').then(m => console.log(m.czPlaceFilters().join(' ')))") && wf.includes('node tools/build-osm-places.mjs places.osm LV')
+    && wf.includes('git add data/osm data/osm-signs data/osm-places'), 'nakts darbplūsma būvē un saglabā data/osm-places');
+  const idxPath = path.join(__dirname, '..', 'data', 'osm-places', 'index.json');
+  if (fs.existsSync(idxPath)) {
+    const idx = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
+    eq(idx.country, 'LV'); eq(idx.cell, P.PLACE_FILE_CELL);
+    for (const c of P.PLACE_CATEGORIES) ok((idx.files[c.id] || []).length > 0, 'nakts datos ir ' + c.id);
+    const k = idx.files.fuel[0];
+    ok(fs.existsSync(path.join(__dirname, '..', 'data', 'osm-places', 'fuel_' + k + '.json')), 'faili atbilst index.json');
+  }
+});
+
+test('09.12: vietas — faili ap apli, aplis valstī (pie robežas + tīkls), apvienošana bez atkārtojumiem', () => {
+  const P = require('../places.js');
+  const k3 = P.placeFileKeys(56.95, 24.1, 3000), k15 = P.placeFileKeys(56.95, 24.1, 15000);
+  ok(k3.includes('227_96') && k3.length <= 4, '3 km — ≤ 4 faili: ' + k3);
+  ok(k15.length <= 12 && k3.every(k => k15.includes(k)), '15 km — ≤ 12 faili, ietver 3 km');
+  ok(P.placeFileKeys(-33.87, 151.21, 3000).every(k => /^-\d+_\d+$/.test(k)), 'dienvidu puslode (negatīvi platumi)');
+  const lv = (la, lo) => (lo < 24.5 ? { code: 'LV' } : { code: 'EE' });
+  eq(P.placeCircleIn(56.95, 24.1, 3000, 'LV', lv), true, 'viss aplis Latvijā');
+  eq(P.placeCircleIn(56.95, 24.45, 15000, 'LV', lv), false, 'pie robežas — arī tīkls');
+  eq(P.placeCircleIn(56.95, 24.1, 3000, 'LV', null), false, 'robežas nav ielādētas — arī tīkls');
+  const A = [{ id: 'node1', name: 'A', osmName: 'A', lat: 56.95, lng: 24.1, d: 300 }], B = [{ id: 'node1', name: 'A', osmName: 'A', lat: 56.95, lng: 24.1, d: 300 }, { id: 'node2', name: 'B', osmName: 'B', lat: 57, lng: 24.2, d: 100 }];
+  eq(P.placesMerge(A, B).map(p => p.id).join(), 'node2,node1', 'bez atkārtojumiem, tuvākā pirmā');
+});
+
+test('09.12: vietas — tīkls: Photon 2 s → uzreiz Overpass; kļūda → uzreiz; kopā ≤ 6 s; tad skaidrs paziņojums (tests/places-race.js)', () => {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'places-race.js')], { encoding: 'utf8', timeout: 60000 });
+  ok(r.status === 0, 'placesRace laiki:\n' + (r.stdout || '') + (r.stderr || ''));
+  ok((r.stdout.match(/✓/g) || []).length >= 8 && !/✗/.test(r.stdout), 'visas 8 pārbaudes izpildītas');
+});
+
+test('09.12: vietas — lietotne: vispirms nakts dati, tad kešatmiņa / karte / tīkls; Overpass ar īsu rezervi', () => {
+  const a = czAppSrc(), h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const loc = fs.readFileSync(path.join(__dirname, '..', 'places-local.js'), 'utf8');
+  const sp = a.slice(a.indexOf('async function showPlaces('), a.indexOf('function goToPlace('));
+  ok(sp.indexOf('placesLocal(catId, c)') > 0 && sp.indexOf('placesLocal(catId, c)') < sp.indexOf("cacheGet('places'"), 'nakts dati pirms kešatmiņas un tīkla');
+  ok(sp.includes('if (!local.edge) return;') && sp.includes('placesMerge(local.places, net.p)'), 'pie robežas — fonā arī tīkls, apvieno');
+  ok(sp.includes('result = await placesNet(catId, c)') && !sp.includes('setTimeout(') && !sp.includes('Promise.any'), 'tīkls — tikai placesRace (laika limiti vienā vietā)');
+  ok(sp.includes("'Vietu meklēšanas serveri šobrīd neatbild. '") && sp.includes("'Mēģināt vēlreiz'") && sp.includes("'Rādītas vietas no kartes (meklēšanas serveri šobrīd neatbild).'"), 'skaidrs paziņojums + „Mēģināt vēlreiz”');
+  ok(a.includes('fetchOverpass(buildPlacesQuery(catId, c.lat, c.lng, r), Math.max(300, Math.min(PLACES_OVERPASS_MS, placesLeft(deadlineAt))), PLACES_OVERPASS_HEDGE_MS)'), 'Overpass: ≤ 4 s, rezerves serveris pēc 1,5 s');
+  ok(a.includes("fetchJson(buildPhotonPlacesUrl(catId, c.lat, c.lng, km, 25), { signal }, Math.max(300, placesLeft(deadlineAt)))"), 'Photon atceļams, ar termiņu');
+  ok(loc.includes("fetch('data/osm-places/index.json', { cache: 'no-cache' })") && loc.includes('at.code !== idx.country') && !/'LV'/.test(loc), 'nakts dati tikai to valstij (no index.json, ne kodā)');
+  ok(h.indexOf('src="places-local.js?v=') > h.indexOf('src="places.js?v=') && h.indexOf('src="places-local.js?v=') < h.indexOf('src="app-places-gl.js?v='), 'places-local.js starp places.js un app-places-gl.js');
+  ok(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').includes("'./data/osm-places/index.json'"), 'index.json — arī bez interneta');
+});
+
+test('09.12: nakts OSM dati — rezerve bez Geofabrik (iepriekšējais + OSM ikdienas izmaiņas) un brīdinājums pēc 2 naktīm (tests/osm-fetch-test.sh)', () => {
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'osm-data.yml'), 'utf8');
+  ok(!wf.includes('openstreetmap.fr') && wf.includes('bash tools/osm-fetch.sh "${{ inputs.source || \'auto\' }}"'), 'avoti — tools/osm-fetch.sh (openstreetmap.fr Latvijas izraksta vairs nav)');
+  ok(wf.includes('uses: actions/cache/restore@v4') && wf.includes('uses: actions/cache/save@v4') && wf.includes('restore-keys: lv-osm-'), 'iepriekšējais izraksts — Actions kešatmiņā');
+  ok(/- name: Vai dati nav novecojuši\n\s+if: always\(\)/.test(wf) && wf.includes('run: bash tools/osm-stale.sh') && wf.includes('issues: write'), 'brīdinājums pēc katras palaišanas (arī neizdevušās)');
+  if (process.platform === 'win32') return;
+  const r = require('child_process').spawnSync('bash', [path.join(__dirname, 'osm-fetch-test.sh')], { encoding: 'utf8', timeout: 120000 });
+  ok(r.status === 0 && (r.stdout.match(/✓/g) || []).length >= 10, 'avotu un brīdinājuma pārbaude:\n' + r.stdout + r.stderr);
+});
+
+test('10.12 K5: privātuma politikā aprakstīti ziņojumi par problēmu ar citu dalībnieku (user_reports) — LV / EN / RU, kā kodā', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sql = rd('supabase/rides-9-ratings.sql'), del = rd('supabase/account-1-delete.sql'), rides = rd('rides.js');
+  // Kods: 5 iemesli, ≤ 500 zīmes, redz tikai ziņotājs (RLS), ≤ 10 dienā, ziņotāja konta dzēšana — dzēš, ziņotā — set null
+  ok(sql.includes("reason in ('dangerous_driving', 'behaviour', 'no_show', 'payment', 'other')") && sql.includes('char_length(details) <= 500'), 'kods: iemesli un garums');
+  ok(sql.includes('using (reporter_id = auth.uid())') && sql.includes(">= 10 then"), 'kods: redz tikai ziņotājs; 10 dienā');
+  ok(del.includes('delete from user_reports where reporter_id = me;') && del.includes('update user_reports set reported_id = null where reported_id = me;'), 'kods: dzēšana');
+  ok(rides.includes("['behaviour', 'Neatbilstoša uzvedība']") && rides.includes("['payment', 'Problēma ar maksājumu']"), 'lietotnes iemeslu nosaukumi');
+  const T = {
+    'privacy.html': ['Ziņojumi par problēmu ar citu dalībnieku</b>', 'līdz 500 zīmēm', 'tas, par kuru ziņots, to neredz', 'Ne vairāk kā 10 ziņojumi dienā', 'leģitīmās intereses', '— līdz ziņotāja konta dzēšanai', '(3. un 8. punkts).</p>'],
+    'privacy-en.html': ['Reports of a problem with another participant</b>', 'up to 500 characters', 'the person reported does not see it', 'No more than 10 reports a day', 'legitimate interests', '— until the reporter’s account is deleted', '(sections 3 and 8).</p>'],
+    'privacy-ru.html': ['Сообщения о проблеме с другим участником</b>', 'до 500 знаков', 'тот, о ком сообщили, его не видит', 'Не более 10 сообщений в день', 'законные интересы', '— до удаления аккаунта сообщившего', '(пункты 3 и 8).</p>'],
+  };
+  for (const [f, need] of Object.entries(T)) { const h = rd(f); for (const n of need) ok(h.includes(n), f + ': ' + n); }
+});
+
 // ---------- Navigācija 05.12.2026: pagrieziena logs pēc laika, brīdinājuma logs tikai radariem un pārbrauktuvēm ----------
 {
   const NG = require('../nav-guide.js'), NA = require('../nav-alerts.js');
@@ -6351,6 +6500,45 @@ exit 0
     ok(rdN('tools/build-preview.mjs').includes('CZ_PREVIEW'), 'iestata tikai preview būvētājs');
   });
 }
+test('10.12 K2: radara logs — aptuvens ierobežojums ar „≈”, bez sarkanā loga un pīkstiena (B4); drošs — kā līdz šim', () => {
+  const NA = require('../nav-alerts.js');
+  const a = { showS: 20, minM: 250, maxM: 900, afterM: 30, passedM: 40, groupM: 300, overKmh: 3 };
+  const cam = (dist, limit, limitApprox) => ({ key: 'c1', kind: 'camera', dist, limit, limitApprox });
+  // Audita scenārijs: kamerai nav OSM ātruma, maršrutā nav zīmes → valsts noklusējums 50 (≈), brauc 62
+  let d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, true)], 62);
+  ok(d.show && d.item.limit === 50 && d.item.limitApprox === true, 'logs redzams ar 50 (≈)');
+  ok(!d.over && d.sound !== 'over', 'aptuvenam — nav „pārsniegts” un nav pīkstiena: ' + JSON.stringify({ over: d.over, sound: d.sound }));
+  d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, false)], 62);
+  ok(d.over && d.sound === 'over', 'drošs ierobežojums (kameras / OSM / zīme) — sarkans un pīkstiens kā līdz šim');
+  const sec = { key: 's1', kind: 'section', dist: 0, limit: 70, inside: true, avgKmh: 90 };
+  ok(NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [sec], 90).over, 'vidējā ātruma posms (OSM relācija) — drošs');
+  // Avoti → approx
+  const g = global, keep = { state: g.state, nearestLimit: g.nearestLimit, signs: g.signs };
+  try {
+    g.signs = { route: null };
+    g.state = { heading: 90, limitKmh: 50, limitApprox: true };
+    g.nearestLimit = () => null;
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":50,"approx":true}', 'rezerve state.limitKmh — aptuvena, ja tāda ir');
+    g.state.limitApprox = false;
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, false, 'state.limitKmh no zīmes / OSM — droša');
+    g.state.limitApprox = null;
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'nezināms — aptuvena (drošāk nebrīdināt)');
+    g.nearestLimit = () => ({ limit: 50, implicit: true });
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'OSM maxspeed:type (LV:urban) — aptuvena');
+    g.nearestLimit = () => ({ limit: 70, implicit: false });
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":70,"approx":false}', 'OSM maxspeed — droša');
+    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1, camLimit: 90 }, null)), '{"limit":90,"approx":false}', 'kameras maxspeed — droša');
+    g.signs = { route: [], lastRouteSignBefore: () => ({ s: { limit: 30, unitKnown: false } }) };
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, 100).approx, true, 'zīme ar nedrošu vienību — aptuvena');
+    g.state.limitKmh = null; g.nearestLimit = () => null; g.signs = { route: null };
+    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null), null, 'nekā — bez skaitļa');
+    eq(JSON.stringify(NA.navAlertLimitFields(null)), '{"limit":null,"limitApprox":false}');
+  } finally { Object.assign(g, keep); }
+  const src = fs.readFileSync(path.join(__dirname, '..', 'nav-alerts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'style-gl.css'), 'utf8');
+  ok(src.includes("lim.classList.toggle('approx', !lim.hidden && !!it.limitApprox)") && css.includes(".ns-limit.approx::after { content: '≈'"), 'logā aptuvenais skaitlis pelēks ar „≈” (kā spidometrā)');
+  ok(fs.readFileSync(path.join(__dirname, '..', 'app-osm-gl.js'), 'utf8').includes('state.limitApprox = res ? !!res.approx : null;'), 'state.limitApprox no decideSpeedLimit');
+});
+
 
 // ---------- B1 pilottests (01.12.2026): tikai testa vide; lēmumu pieņem kods (parking.js), nevis AI ----------
 {
@@ -6559,277 +6747,6 @@ exit 0
     eq(b1CropRect(675, 1200, null).dh, 1200, 'mazāks par 1280 — nemaina');
   });
 }
-
-// ---------- 09.12.2026: „Atrast tuvumā” vienmēr ātri ----------
-test('09.12: vietas — nakts datu filtrs = Overpass vaicājums (placeCatsOf); osmium filtri aptver visas kategorijas', async () => {
-  const P = require('../places.js');
-  const T = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-places.mjs')).href);
-  const C = t => P.placeCatsOf(t).join();
-  eq(C({ amenity: 'fuel' }), 'fuel');
-  eq(C({ amenity: 'parking' }), 'parking'); eq(C({ amenity: 'parking', access: 'yes' }), 'parking');
-  for (const a of ['private', 'no', 'customers']) eq(C({ amenity: 'parking', access: a }), '', 'stāvvieta access=' + a + ' — kā Overpass ["access"!~…]');
-  eq(C({ amenity: 'fast_food' }), 'food'); eq(C({ amenity: 'cafe' }), 'coffee'); eq(C({ shop: 'convenience' }), 'grocery');
-  eq(C({ amenity: 'hospital' }), 'medical'); eq(C({ amenity: 'hospital', emergency: 'yes' }), 'medical,crisis', 'slimnīca ar uzņemšanu — arī ārkārtas');
-  eq(C({ social_facility: 'shelter' }), 'crisis'); eq(C({ amenity: 'police' }), 'crisis');
-  eq(C({ leisure: 'park' }), '', 'parks bez nosaukuma — kā ["name"]'); eq(C({ leisure: 'park', name: 'Vērmanes dārzs' }), 'park');
-  eq(C({ tourism: 'motel' }), 'hotel'); eq(C({ shop: 'hardware' }), 'shopping'); eq(C({ amenity: 'bench' }), '');
-  // Katrs kategorijas vaicājums → filtrs; katra osmium izteiksme ir no vaicājuma (nekas netiek pazaudēts)
-  const F = T.czPlaceFilters(), has = (k, v) => F.some(f => f.startsWith('nwr/' + k + '=') && f.split('=')[1].split(',').includes(v));
-  for (const c of P.PLACE_CATEGORIES) for (const q of c.q) {
-    const d = P.placeFilterParse(q)[0];
-    for (const v of d.op === '=' ? [d.v] : /^\^\(([a-z_|]+)\)\$$/.exec(d.v)[1].split('|')) ok(has(d.k, v), c.id + ': osmium filtrā ' + d.k + '=' + v);
-  }
-  eq(Object.keys(P.PLACE_PHOTON_TAGS).sort().join(), P.PLACE_CATEGORIES.map(c => c.id).sort().join(), 'nakts datos visas PLACE_PHOTON_TAGS kategorijas');
-});
-
-test('09.12: vietas — nakts datu būvētājs (OSM XML → Overpass „out center tags”, faili pa 0,25° katrai kategorijai)', async () => {
-  const S = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-signs.mjs')).href);
-  const T = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'tools', 'build-osm-places.mjs')).href);
-  const xml = `<?xml version='1.0' encoding='UTF-8'?>
-<osm version="0.6">
-  <node id="1" lat="56.95" lon="24.1">
-    <tag k="amenity" v="fuel"/>
-    <tag k="brand" v="Circle K"/>
-    <tag k="opening_hours" v="24/7"/>
-    <tag k="note" v="iekšēja piezīme"/>
-    <tag k="name:de" v="Tankstelle"/>
-  </node>
-  <node id="2" lat="56.96" lon="24.2"/>
-  <node id="3" lat="56.97" lon="24.2"/>
-  <node id="4" lat="56.97" lon="24.22"/>
-  <node id="5" lat="56.96" lon="24.22"/>
-  <node id="6" lat="57.1" lon="24.3"><tag k="amenity" v="parking"/><tag k="access" v="private"/></node>
-  <node id="7" lat="56.9" lon="24.0"><tag k="amenity" v="bench"/></node>
-  <way id="10">
-    <nd ref="2"/>
-    <nd ref="3"/>
-    <nd ref="4"/>
-    <nd ref="5"/>
-    <nd ref="2"/>
-    <tag k="amenity" v="parking"/>
-    <tag k="fee" v="yes"/>
-    <tag k="capacity" v="40"/>
-  </way>
-  <way id="11">
-    <nd ref="2"/>
-    <nd ref="3"/>
-    <nd ref="4"/>
-    <nd ref="2"/>
-  </way>
-  <relation id="20">
-    <member type="way" ref="11" role="outer"/>
-    <tag k="type" v="multipolygon"/>
-    <tag k="leisure" v="park"/>
-    <tag k="name" v="Parks"/>
-  </relation>
-</osm>`;
-  const els = await S.czReadOsmXml(xml.split('\n'), (type, t) => require('../places.js').placeCatsOf(t).length > 0);
-  eq(els.map(e => e.type + e.id).sort().join(), 'node1,relation20,way10', 'tikai vietas (privātā stāvvieta un sols — nē)');
-  const { files, count } = T.czPlaceFiles(els);
-  eq(JSON.stringify(count), JSON.stringify({ fuel: 1, parking: 1, park: 1 }));
-  const fuel = files.get('fuel').get('227_96')[0];
-  eq(JSON.stringify(fuel), JSON.stringify({ type: 'node', id: 1, lat: 56.95, lon: 24.1, tags: { amenity: 'fuel', brand: 'Circle K', opening_hours: '24/7' } }), 'punkts ar vajadzīgajām birkām (bez note, name:de)');
-  const pk = [...files.get('parking').values()][0][0];
-  eq(JSON.stringify(pk.center), JSON.stringify({ lat: 56.965, lon: 24.21 }), 'laukums → centrs (kā Overpass „out center”)');
-  const park = [...files.get('park').values()][0][0];
-  ok(park.type === 'relation' && park.center && park.center.lat === 56.965, 'multipoligons → centrs no locekļiem');
-  // Lietotne tos lasa ar to pašu parsePlaces
-  const P = require('../places.js');
-  const r = P.placesFromLocal([pk], 'parking', 56.95, 24.1, 15000, new Date(), null);
-  ok(r.length === 1 && r[0].extra.join() === 'maksas,40 vietas' && r[0].det === true, 'parsePlaces (maksa, vietas; darba laiki jau ir)');
-  eq(P.placesFromLocal([pk], 'parking', 56.95, 24.1, 3000).length, 0, 'ārpus rādiusa — nē');
-  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'osm-data.yml'), 'utf8');
-  ok(wf.includes("import('./tools/build-osm-places.mjs').then(m => console.log(m.czPlaceFilters().join(' ')))") && wf.includes('node tools/build-osm-places.mjs places.osm LV')
-    && wf.includes('git add data/osm data/osm-signs data/osm-places'), 'nakts darbplūsma būvē un saglabā data/osm-places');
-  const idxPath = path.join(__dirname, '..', 'data', 'osm-places', 'index.json');
-  if (fs.existsSync(idxPath)) {
-    const idx = JSON.parse(fs.readFileSync(idxPath, 'utf8'));
-    eq(idx.country, 'LV'); eq(idx.cell, P.PLACE_FILE_CELL);
-    for (const c of P.PLACE_CATEGORIES) ok((idx.files[c.id] || []).length > 0, 'nakts datos ir ' + c.id);
-    const k = idx.files.fuel[0];
-    ok(fs.existsSync(path.join(__dirname, '..', 'data', 'osm-places', 'fuel_' + k + '.json')), 'faili atbilst index.json');
-  }
-});
-
-test('09.12: vietas — faili ap apli, aplis valstī (pie robežas + tīkls), apvienošana bez atkārtojumiem', () => {
-  const P = require('../places.js');
-  const k3 = P.placeFileKeys(56.95, 24.1, 3000), k15 = P.placeFileKeys(56.95, 24.1, 15000);
-  ok(k3.includes('227_96') && k3.length <= 4, '3 km — ≤ 4 faili: ' + k3);
-  ok(k15.length <= 12 && k3.every(k => k15.includes(k)), '15 km — ≤ 12 faili, ietver 3 km');
-  ok(P.placeFileKeys(-33.87, 151.21, 3000).every(k => /^-\d+_\d+$/.test(k)), 'dienvidu puslode (negatīvi platumi)');
-  const lv = (la, lo) => (lo < 24.5 ? { code: 'LV' } : { code: 'EE' });
-  eq(P.placeCircleIn(56.95, 24.1, 3000, 'LV', lv), true, 'viss aplis Latvijā');
-  eq(P.placeCircleIn(56.95, 24.45, 15000, 'LV', lv), false, 'pie robežas — arī tīkls');
-  eq(P.placeCircleIn(56.95, 24.1, 3000, 'LV', null), false, 'robežas nav ielādētas — arī tīkls');
-  const A = [{ id: 'node1', name: 'A', osmName: 'A', lat: 56.95, lng: 24.1, d: 300 }], B = [{ id: 'node1', name: 'A', osmName: 'A', lat: 56.95, lng: 24.1, d: 300 }, { id: 'node2', name: 'B', osmName: 'B', lat: 57, lng: 24.2, d: 100 }];
-  eq(P.placesMerge(A, B).map(p => p.id).join(), 'node2,node1', 'bez atkārtojumiem, tuvākā pirmā');
-});
-
-test('09.12: vietas — tīkls: Photon 2 s → uzreiz Overpass; kļūda → uzreiz; kopā ≤ 6 s; tad skaidrs paziņojums (tests/places-race.js)', () => {
-  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'places-race.js')], { encoding: 'utf8', timeout: 60000 });
-  ok(r.status === 0, 'placesRace laiki:\n' + (r.stdout || '') + (r.stderr || ''));
-  ok((r.stdout.match(/✓/g) || []).length >= 8 && !/✗/.test(r.stdout), 'visas 8 pārbaudes izpildītas');
-});
-
-test('09.12: vietas — lietotne: vispirms nakts dati, tad kešatmiņa / karte / tīkls; Overpass ar īsu rezervi', () => {
-  const a = czAppSrc(), h = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const loc = fs.readFileSync(path.join(__dirname, '..', 'places-local.js'), 'utf8');
-  const sp = a.slice(a.indexOf('async function showPlaces('), a.indexOf('function goToPlace('));
-  ok(sp.indexOf('placesLocal(catId, c)') > 0 && sp.indexOf('placesLocal(catId, c)') < sp.indexOf("cacheGet('places'"), 'nakts dati pirms kešatmiņas un tīkla');
-  ok(sp.includes('if (!local.edge) return;') && sp.includes('placesMerge(local.places, net.p)'), 'pie robežas — fonā arī tīkls, apvieno');
-  ok(sp.includes('result = await placesNet(catId, c)') && !sp.includes('setTimeout(') && !sp.includes('Promise.any'), 'tīkls — tikai placesRace (laika limiti vienā vietā)');
-  ok(sp.includes("'Vietu meklēšanas serveri šobrīd neatbild. '") && sp.includes("'Mēģināt vēlreiz'") && sp.includes("'Rādītas vietas no kartes (meklēšanas serveri šobrīd neatbild).'"), 'skaidrs paziņojums + „Mēģināt vēlreiz”');
-  ok(a.includes('fetchOverpass(buildPlacesQuery(catId, c.lat, c.lng, r), Math.max(300, Math.min(PLACES_OVERPASS_MS, placesLeft(deadlineAt))), PLACES_OVERPASS_HEDGE_MS)'), 'Overpass: ≤ 4 s, rezerves serveris pēc 1,5 s');
-  ok(a.includes("fetchJson(buildPhotonPlacesUrl(catId, c.lat, c.lng, km, 25), { signal }, Math.max(300, placesLeft(deadlineAt)))"), 'Photon atceļams, ar termiņu');
-  ok(loc.includes("fetch('data/osm-places/index.json', { cache: 'no-cache' })") && loc.includes('at.code !== idx.country') && !/'LV'/.test(loc), 'nakts dati tikai to valstij (no index.json, ne kodā)');
-  ok(h.indexOf('src="places-local.js?v=') > h.indexOf('src="places.js?v=') && h.indexOf('src="places-local.js?v=') < h.indexOf('src="app-places-gl.js?v='), 'places-local.js starp places.js un app-places-gl.js');
-  ok(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8').includes("'./data/osm-places/index.json'"), 'index.json — arī bez interneta');
-});
-
-
-test('09.12: nakts OSM dati — rezerve bez Geofabrik (iepriekšējais + OSM ikdienas izmaiņas) un brīdinājums pēc 2 naktīm (tests/osm-fetch-test.sh)', () => {
-  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'osm-data.yml'), 'utf8');
-  ok(!wf.includes('openstreetmap.fr') && wf.includes('bash tools/osm-fetch.sh "${{ inputs.source || \'auto\' }}"'), 'avoti — tools/osm-fetch.sh (openstreetmap.fr Latvijas izraksta vairs nav)');
-  ok(wf.includes('uses: actions/cache/restore@v4') && wf.includes('uses: actions/cache/save@v4') && wf.includes('restore-keys: lv-osm-'), 'iepriekšējais izraksts — Actions kešatmiņā');
-  ok(/- name: Vai dati nav novecojuši\n\s+if: always\(\)/.test(wf) && wf.includes('run: bash tools/osm-stale.sh') && wf.includes('issues: write'), 'brīdinājums pēc katras palaišanas (arī neizdevušās)');
-  if (process.platform === 'win32') return;
-  const r = require('child_process').spawnSync('bash', [path.join(__dirname, 'osm-fetch-test.sh')], { encoding: 'utf8', timeout: 120000 });
-  ok(r.status === 0 && (r.stdout.match(/✓/g) || []).length >= 10, 'avotu un brīdinājuma pārbaude:\n' + r.stdout + r.stderr);
-});
-
-
-// ---------- Navigācija 05.12.2026: pagrieziena logs pēc laika, brīdinājuma logs tikai radariem un pārbrauktuvēm ----------
-{
-  const NG = require('../nav-guide.js'), NA = require('../nav-alerts.js');
-  const rdN = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const CUES = JSON.parse(rdN('data/nav-cues.json'));
-  test('Navigācija 05.12: pagrieziena logs — ~30 s pēc ātruma, 150…1000 m, paliek līdz pagriezienam, pazūd 25 m pēc tā', () => {
-    const b = CUES.banner;
-    ok(b.showS === 30 && b.minM === 150 && b.maxM === 1000 && b.afterTurnM >= 20 && b.afterTurnM <= 30 && b.thenM === 300, 'robežas nav-cues.json');
-    eq(Math.round(NG.navBannerShowM(b, 50 / 3.6)), 417, 'pilsētā 50 km/h → ~400 m');
-    eq(NG.navBannerShowM(b, 2), 150, 'lēni — ne tuvāk par 150 m');
-    eq(NG.navBannerShowM(b, 130 / 3.6), 1000, 'šosejā — ne tālāk par 1000 m');
-    const A = { id: 'A' }, B = { id: 'B' }, C = { id: 'C' };
-    const mem = { step: null, at: 0, flashUntil: 0 };
-    const n = (step, toNext, at, then = null, thenAt = null) => ({ step, toNext, at, then, thenAt });
-    ok(!NG.navBannerUpdate(b, mem, n(A, 900, 1000), 100, 50 / 3.6, 0).show, '900 m, 50 km/h — logs nav redzams (nav „Turpini taisni”)');
-    ok(NG.navBannerUpdate(b, mem, n(A, 400, 1000), 600, 50 / 3.6, 0).show, '~30 s pirms — parādās');
-    ok(NG.navBannerUpdate(b, mem, n(A, 380, 1000), 620, 0, 0).show, 'stāvu pie luksofora (0 km/h) — paliek');
-    ok(NG.navBannerUpdate(b, mem, n(A, 300, 1000), 700, 130 / 3.6, 0).show, 'ātrums mainās — nemirgo');
-    let r = NG.navBannerUpdate(b, mem, n(B, 1500, 2500), 1010, 50 / 3.6, 0);
-    ok(r.show && r.passed && r.step === A, 'pagrieziens izbraukts — vēl redzams');
-    ok(!NG.navBannerUpdate(b, mem, n(B, 1470, 2500), 1030, 50 / 3.6, 0).show, '~25 m pēc pagrieziena — pazūd');
-    r = NG.navBannerUpdate(b, mem, n(B, 350, 2500, C, 2700), 2150, 50 / 3.6, 0);
-    ok(r.show && r.then === C, 'nākamais pagrieziens < 300 m — „Pēc tam” uzreiz');
-    r = NG.navBannerUpdate(b, { step: null, at: 0, flashUntil: 0 }, n(B, 350, 2500, C, 3000), 2150, 50 / 3.6, 0);
-    ok(r.show && !r.then, 'tālāk par 300 m — bez „Pēc tam”');
-    const m2 = { step: null, at: 0, flashUntil: 5000 };
-    ok(NG.navBannerUpdate(b, m2, n(A, 3000, 3000), 0, 10, 1000).show, 'sākumā / pēc pārrēķināšanas — virziens īsi redzams');
-    ok(!NG.navBannerUpdate(b, m2, n(A, 2990, 3000), 10, 10, 6000).show, 'pēc dažām sekundēm — pazūd');
-    // Jūdzēs — robežas pēdās / jūdzēs
-    const imp = NG.navCuesPrepare(CUES, true);
-    eq(Math.round(imp.banner.minM), Math.round(500 * 0.3048), 'jūdzēs: 500 ft'); eq(Math.round(imp.alerts.maxM), Math.round(0.55 * 1609.344), 'jūdzēs: 0,55 mi');
-    const ng = rdN('nav-guide.js'), css = rdN('style-gl.css'), app = czAppSrc();
-    ok(ng.includes("el.classList.toggle('nav-gone', !on);") && css.includes('.nav-banner.nav-gone { opacity: 0;'), 'izgaist maigi (CSS pāreja)');
-    ok(app.includes("navBannerFlash('start');") && app.includes("navBannerFlash('reroute');"), 'sākumā un pēc pārrēķināšanas');
-    ok(rdN('index.html').includes('id="etaBox"') && !ng.includes("'etaBox'"), 'apakšējā josla (ierašanās, attālums, End) — netiek slēpta');
-  });
-  test('Navigācija 05.12: brīdinājuma logs — radari un pārbrauktuves, ~20 s pēc ātruma, paliek līdz objektam, „+1”, sarkans pārsniedzot', () => {
-    const a = Object.assign({}, CUES.alerts);
-    ok(a.types.join() === 'camera,rail', 'tikai radari / kameras un dzelzceļa pārbrauktuves');
-    ok(Math.abs(NA.navAlertsShowM(a, 50 / 3.6) - 278) < 5 && NA.navAlertsShowM(a, 90 / 3.6) === 500 && NA.navAlertsShowM(a, 130 / 3.6) > 700, 'pilsētā ~280 m, ārpus 500 m, šosejā ~720 m');
-    const mem = { key: null, lastDist: null, beeped: false };
-    const cam = (dist, limit = 50) => ({ key: 'c1', kind: 'camera', dist, limit });
-    ok(!NA.navAlertsDecide(a, mem, [cam(400)], 50).show, '400 m pilsētā — vēl ne');
-    let d = NA.navAlertsDecide(a, mem, [cam(270)], 50);
-    ok(d.show && d.sound === 'appear' && !d.over, 'parādās ar vienu maigu signālu; pareizs ātrums — mierīgs');
-    d = NA.navAlertsDecide(a, mem, [cam(260)], 0);
-    ok(d.show && !d.sound, 'stāvot — paliek, bez skaņas');
-    d = NA.navAlertsDecide(a, mem, [cam(200)], 62);
-    ok(d.show && d.over && d.sound === 'over', 'ātrāk par atļauto — sarkans + viens signāls');
-    d = NA.navAlertsDecide(a, mem, [cam(150)], 65);
-    ok(d.over && !d.sound, 'otrs signāls par to pašu objektu — nē');
-    ok(NA.navAlertsDecide(a, mem, [cam(-20)], 50).show, 'tikko garām — vēl redzams');
-    d = NA.navAlertsDecide(a, mem, [cam(-35)], 50);
-    ok(!d.show && d.fade, '~30 m aiz objekta — izgaist');
-    const m2 = { key: null, lastDist: null, beeped: false };
-    NA.navAlertsDecide(a, m2, [cam(250)], 50);
-    d = NA.navAlertsDecide(a, m2, [], 50);
-    ok(!d.show && !d.fade, 'nogriezos prom — pazūd uzreiz (bez izgaišanas)');
-    const m3 = { key: null, lastDist: null, beeped: false };
-    d = NA.navAlertsDecide(a, m3, [cam(250), { key: 'r1', kind: 'rail', dist: 420 }, { key: 'r2', kind: 'rail', dist: 900 }], 50);
-    ok(d.item.key === 'c1' && d.more === 1, 'divi tuvu — tuvākais ar „+1”');
-    // Vidējā ātruma posms
-    const sm = {};
-    let c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 700, 0, sm);
-    ok(c && !c.inside && c.dist === 300 && c.len === 4000, 'pirms posma — sākums un garums');
-    c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 1000, 0, sm);
-    c = NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 1250, 10000, sm);
-    ok(c.inside && Math.round(c.avgKmh) === 90 && c.left === 3750, 'posmā — mans vidējais ātrums un līdz beigām');
-    ok(NA.navSectionState({ key: 's', a0: 1000, a1: 5000, limit: 90 }, 5100, 200000, sm) === null, 'pēc posma — nav');
-    const rel = NA.navSectionFromRelation({ id: 7, tags: { type: 'enforcement', enforcement: 'average_speed', maxspeed: '90' },
-      members: [{ role: 'from', type: 'node', lat: 56.6, lon: 25.6 }, { role: 'to', type: 'node', lat: 56.63, lon: 25.45 }] });
-    ok(rel && rel.key === 'sec:7' && rel.from[0] === 56.6 && rel.to[1] === 25.45, 'OSM relācija → posms');
-    // Dati: kameras ierobežojums, virziens, pārbrauktuves barjera; K5
-    const S = require('../signs.js');
-    const k = S.classifyNode({ highway: 'speed_camera', maxspeed: '70', direction: '300' });
-    ok(k.camLimit === 70 && k.dir === 300, 'kameras maxspeed un virziens (grādos)');
-    ok(S.classifyNode({ highway: 'speed_camera', direction: 'forward' }).dir === undefined, 'forward / backward — virziens nezināms (abos)');
-    ok(S.classifyNode({ railway: 'level_crossing', 'crossing:barrier': 'half' }).barrier === true && S.classifyNode({ railway: 'level_crossing', 'crossing:barrier': 'no' }).barrier === false &&
-       S.classifyNode({ railway: 'level_crossing' }).barrier === undefined, 'pārbrauktuve ar / bez barjeras / nezināms');
-    const na = rdN('nav-alerts.js'), app = czAppSrc();
-    ok(na.includes("x.cat === 'camera' && alertLegal('camera-fixed', x.lat, x.lng)") && na.includes('RADAR_TYPES.includes(it.type) && alertLegal(it.type, it.lat, it.lng)'), 'K5: radari tikai, kur atļauts; dzelzceļi — vienmēr');
-    ok(na.includes("if (state.nav.onRoute === false) return out;") && na.includes('signs.routeSignsAhead(') && na.includes('signs.signsAheadOnRoad('), 'tikai uz mana ceļa un manā virzienā');
-    ok(app.includes('navAlertsUpdate();') && !app.includes("isNoticeSign(x) && !signs.isNoise(x));\n  let next"), 'luksofori, pārejas u.c. — logā vairs ne');
-    ok(app.includes('navAlertsUnlock();'), 'skaņa atbloķēta, sākot navigāciju');
-    ok(rdN('app-osm-gl.js').includes('relation["type"="enforcement"]["enforcement"="average_speed"]'), 'vidējā ātruma posmi no OSM');
-  });
-  test('Navigācija 05.12: GPS diagnostikas rinda — tikai preview, produkcijas būvējumā nav', () => {
-    const ng = rdN('nav-guide.js');
-    ok(ng.includes("if (typeof window === 'undefined' || window.CZ_PREVIEW !== true || !navG.lag) return;"), 'rinda tikai ar CZ_PREVIEW === true');
-    const prod = ['index.html', 'app-start.js', 'app-gl.js'].map(rdN).join('\n');
-    ok(!/CZ_PREVIEW\s*=\s*(true|!0)/.test(prod) && !rdN('index.html').includes('preview.js'), 'produkcijas kodā CZ_PREVIEW netiek iestatīts');
-    ok(rdN('tools/build-preview.mjs').includes('CZ_PREVIEW'), 'iestata tikai preview būvētājs');
-  });
-}
-test('10.12 K2: radara logs — aptuvens ierobežojums ar „≈”, bez sarkanā loga un pīkstiena (B4); drošs — kā līdz šim', () => {
-  const NA = require('../nav-alerts.js');
-  const a = { showS: 20, minM: 250, maxM: 900, afterM: 30, passedM: 40, groupM: 300, overKmh: 3 };
-  const cam = (dist, limit, limitApprox) => ({ key: 'c1', kind: 'camera', dist, limit, limitApprox });
-  // Audita scenārijs: kamerai nav OSM ātruma, maršrutā nav zīmes → valsts noklusējums 50 (≈), brauc 62
-  let d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, true)], 62);
-  ok(d.show && d.item.limit === 50 && d.item.limitApprox === true, 'logs redzams ar 50 (≈)');
-  ok(!d.over && d.sound !== 'over', 'aptuvenam — nav „pārsniegts” un nav pīkstiena: ' + JSON.stringify({ over: d.over, sound: d.sound }));
-  d = NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [cam(200, 50, false)], 62);
-  ok(d.over && d.sound === 'over', 'drošs ierobežojums (kameras / OSM / zīme) — sarkans un pīkstiens kā līdz šim');
-  const sec = { key: 's1', kind: 'section', dist: 0, limit: 70, inside: true, avgKmh: 90 };
-  ok(NA.navAlertsDecide(a, { key: null, lastDist: null, beeped: false }, [sec], 90).over, 'vidējā ātruma posms (OSM relācija) — drošs');
-  // Avoti → approx
-  const g = global, keep = { state: g.state, nearestLimit: g.nearestLimit, signs: g.signs };
-  try {
-    g.signs = { route: null };
-    g.state = { heading: 90, limitKmh: 50, limitApprox: true };
-    g.nearestLimit = () => null;
-    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":50,"approx":true}', 'rezerve state.limitKmh — aptuvena, ja tāda ir');
-    g.state.limitApprox = false;
-    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, false, 'state.limitKmh no zīmes / OSM — droša');
-    g.state.limitApprox = null;
-    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'nezināms — aptuvena (drošāk nebrīdināt)');
-    g.nearestLimit = () => ({ limit: 50, implicit: true });
-    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null).approx, true, 'OSM maxspeed:type (LV:urban) — aptuvena');
-    g.nearestLimit = () => ({ limit: 70, implicit: false });
-    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null)), '{"limit":70,"approx":false}', 'OSM maxspeed — droša');
-    eq(JSON.stringify(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1, camLimit: 90 }, null)), '{"limit":90,"approx":false}', 'kameras maxspeed — droša');
-    g.signs = { route: [], lastRouteSignBefore: () => ({ s: { limit: 30, unitKnown: false } }) };
-    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, 100).approx, true, 'zīme ar nedrošu vienību — aptuvena');
-    g.state.limitKmh = null; g.nearestLimit = () => null; g.signs = { route: null };
-    eq(NA.navAlertLimitAt({ lat: 56.95, lng: 24.1 }, null), null, 'nekā — bez skaitļa');
-    eq(JSON.stringify(NA.navAlertLimitFields(null)), '{"limit":null,"limitApprox":false}');
-  } finally { Object.assign(g, keep); }
-  const src = fs.readFileSync(path.join(__dirname, '..', 'nav-alerts.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'style-gl.css'), 'utf8');
-  ok(src.includes("lim.classList.toggle('approx', !lim.hidden && !!it.limitApprox)") && css.includes(".ns-limit.approx::after { content: '≈'"), 'logā aptuvenais skaitlis pelēks ar „≈” (kā spidometrā)');
-  ok(fs.readFileSync(path.join(__dirname, '..', 'app-osm-gl.js'), 'utf8').includes('state.limitApprox = res ? !!res.approx : null;'), 'state.limitApprox no decideSpeedLimit');
-});
 // ---------- 10.12.2026 K1: ātruma zīmes darbība līdz tuvākajam krustojumam aiz zīmes (LV, CSN 269) ----------
 {
   const speedSignKind = G('speedSignKind');
@@ -6885,21 +6802,7 @@ test('10.12 K2: radara logs — aptuvens ierobežojums ar „≈”, bez sarkan�
     eq(typeof speedSignKind, 'function');
   });
 }
-test('10.12 K5: privātuma politikā aprakstīti ziņojumi par problēmu ar citu dalībnieku (user_reports) — LV / EN / RU, kā kodā', () => {
-  const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const sql = rd('supabase/rides-9-ratings.sql'), del = rd('supabase/account-1-delete.sql'), rides = rd('rides.js');
-  // Kods: 5 iemesli, ≤ 500 zīmes, redz tikai ziņotājs (RLS), ≤ 10 dienā, ziņotāja konta dzēšana — dzēš, ziņotā — set null
-  ok(sql.includes("reason in ('dangerous_driving', 'behaviour', 'no_show', 'payment', 'other')") && sql.includes('char_length(details) <= 500'), 'kods: iemesli un garums');
-  ok(sql.includes('using (reporter_id = auth.uid())') && sql.includes(">= 10 then"), 'kods: redz tikai ziņotājs; 10 dienā');
-  ok(del.includes('delete from user_reports where reporter_id = me;') && del.includes('update user_reports set reported_id = null where reported_id = me;'), 'kods: dzēšana');
-  ok(rides.includes("['behaviour', 'Neatbilstoša uzvedība']") && rides.includes("['payment', 'Problēma ar maksājumu']"), 'lietotnes iemeslu nosaukumi');
-  const T = {
-    'privacy.html': ['Ziņojumi par problēmu ar citu dalībnieku</b>', 'līdz 500 zīmēm', 'tas, par kuru ziņots, to neredz', 'Ne vairāk kā 10 ziņojumi dienā', 'leģitīmās intereses', '— līdz ziņotāja konta dzēšanai', '(3. un 8. punkts).</p>'],
-    'privacy-en.html': ['Reports of a problem with another participant</b>', 'up to 500 characters', 'the person reported does not see it', 'No more than 10 reports a day', 'legitimate interests', '— until the reporter’s account is deleted', '(sections 3 and 8).</p>'],
-    'privacy-ru.html': ['Сообщения о проблеме с другим участником</b>', 'до 500 знаков', 'тот, о ком сообщили, его не видит', 'Не более 10 сообщений в день', 'законные интересы', '— до удаления аккаунта сообщившего', '(пункты 3 и 8).</p>'],
-  };
-  for (const [f, need] of Object.entries(T)) { const h = rd(f); for (const n of need) ok(h.includes(n), f + ': ' + n); }
-});
+
 
 test('10.12 A1: burti no lietotnes pašas lapas — nekādu Google Fonts (HTML, CSP, CSS); faili un licence ir', () => {
   const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -7004,6 +6907,91 @@ test('10.12 Z5: aizvēršanas pogas un „Beigt” — pieskāriena laukums ≥ 
   const set = rule('#closeSettings'), end = rule('#endNav');
   ok(set.includes('min-height: 44px') && set.includes('margin-block: -5px'), 'iestatījumi „Gatavs”: 44 px (bija 34)');
   ok(end.includes('min-height: 44px'), 'navigācija „Beigt”: 44 px (bija 39)');
+});
+
+test('10.12 Z11: CI — scenāriji, kad ārējie serveri nestrādā / „karājas” (tests/outage-smoke.js); zināmās kļūmes tikai ar PR atsauci', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'outage-smoke.js'), 'utf8'), wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
+  ok(wf.includes('run: node tests/outage-smoke.js . "$RUNNER_TEMP/outage"'), 'CI solis');
+  for (const s of ['style', 'fonts', 'supabase', 'overpass', 'meteo', 'photon', 'nominatim', 'osrm', 'osmapi']) ok(src.includes('\n  ' + s + ': u =>'), 'serveris ' + s);
+  ok(src.includes("for (const m of ['err', 'hang'])") && src.includes("SCEN.push({ name: 'all ' + m"), 'katram — 503 un „karājas”, arī visi vienlaikus');
+  ok(src.includes('if ((r.ok && known) || (!r.ok && !known)) bad++;'), 'zināmā kļūme, kas sāk strādāt, arī ir kļūda (jāizņem no KNOWN)');
+  const known = src.slice(src.indexOf('const KNOWN = {'), src.indexOf('};', src.indexOf('const KNOWN = {')));
+  for (const line of known.split('\n').slice(1).filter(l => l.trim())) ok(line.includes('PR #'), 'KNOWN ieraksts bez PR atsauces: ' + line.trim());
+});
+
+test('10.12 A4: jautājums par ziņojumu tikai pēc brauciena — stāv ≥ 2 min vai navigācija pabeigta, ≤ 60 min, ≤ 3 pēc kārtas, ≥ 2 min starpa', () => {
+  const pick = G('reportAskPick'), prune = G('reportAskPrune'), rulesAt = G('reportAskRules'), D = G('REPORT_ASK_DEFAULT');
+  eq(JSON.stringify(D), JSON.stringify({ stopS: 120, afterNavEnd: true, windowMin: 60, maxRow: 3, gapS: 120 }), 'noklusējums');
+  const R = rulesAt(56.95, 24.1);
+  ok(R.stopS === 120 && R.windowMin === 60 && R.maxRow === 3 && R.gapS === 120 && R.afterNavEnd === true, 'Latvijā — no valstu datiem (_default.reportAsk)');
+  const cd = require('../data/countries.js').CZ_COUNTRY_DATA;
+  ok(cd._default.reportAsk && cd._default.reportAsk.stopS === 120, 'robežas valstu datos');
+  ok(fs.readFileSync(path.join(__dirname, '..', 'country.js'), 'utf8').includes("for (const k of ['speed', 'parking', 'legal', 'money', 'reportAsk'])"), 'valsts var mainīt atsevišķus laukus');
+  const T0 = 1e12, min = 60000, it = (id, o = {}) => Object.assign({ id, rid: id, type: 'police', expiresAt: T0 + 60 * min }, o);
+  const q = [{ it: it('a'), at: T0 - 30 * min }, { it: it('b'), at: T0 - 5 * min }];
+  const c = (o = {}) => Object.assign({ now: T0, speedKmh: 0, stoppedSince: T0 - 3 * min, navEndedAt: 0, lastAskAt: 0, askedInRow: 0, busy: false }, o);
+  eq(pick(q, c()).item.it.id, 'b', 'stāv 3 min → jautā par jaunāko');
+  eq(pick(q, c({ speedKmh: 40 })).reason, 'moving', 'braucot — nekad');
+  eq(pick(q, c({ speedKmh: 4 })).reason, 'moving', '4 km/h — brauc');
+  eq(pick(q, c({ stoppedSince: T0 - 90000 })).reason, 'not_stopped', 'luksofors / sastrēgums (1,5 min) — nejautā');
+  eq(pick(q, c({ stoppedSince: 0 })).reason, 'not_stopped', 'nestāv');
+  eq(pick(q, c({ stoppedSince: 0, navEndedAt: T0 - 10000 })).item.it.id, 'b', 'navigācija pabeigta — uzreiz (stāvot)');
+  eq(pick(q, c({ stoppedSince: 0, navEndedAt: T0 - 10000, speedKmh: 12 })).reason, 'moving', 'pabeigta, bet vēl brauc — nē');
+  eq(pick(q, c({ stoppedSince: 0, navEndedAt: T0 - 10000, rules: { afterNavEnd: false } })).reason, 'not_stopped', 'valsts var izslēgt „pēc navigācijas”');
+  eq(pick(q, c({ speedKmh: null })).item.it.id, 'b', 'ātrums nav zināms — stāvēšanu nosaka vieta (app)');
+  eq(pick(q, c({ lastAskAt: T0 - 60000 })).reason, 'gap', 'starp jautājumiem ≥ 2 min (arī B3)');
+  eq(pick(q, c({ lastAskAt: T0 - 121000 })).item.it.id, 'b', 'pēc 2 min — atkal');
+  eq(pick(q, c({ askedInRow: 3 })).reason, 'row', '≤ 3 pēc kārtas');
+  eq(pick(q, c({ busy: true })).reason, 'busy', 'viens reizē');
+  eq(pick([{ it: it('a'), at: T0 - 61 * min }], c()).reason, 'none', '> 60 min — vairs nejautā');
+  eq(pick([{ it: it('a', { expiresAt: T0 - 1 }), at: T0 - 5 * min }], c()).reason, 'none', 'ziņojums beidzies — nejautā (serveris atteiktu)');
+  eq(pick([{ it: it('a', { myVote: 'gone' }), at: T0 - 5 * min }], c()).reason, 'none', 'jau atbildēts — nē');
+  eq(pick(q, c({ stoppedSince: T0 - 70000, rules: { stopS: 60 } })).item.it.id, 'b', 'valsts dati: cits stāvēšanas laiks');
+  eq(prune([{ it: it('a'), at: T0 - 61 * min }, { it: it('b'), at: T0 - 1 * min }, { it: it('c', { myVote: 'still' }), at: T0 }], T0).map(x => x.it.id).join(), 'b', 'rinda: vecie un atbildētie izmesti');
+  // Lietotne: braucot tikai atzīme (nekāda kartīte), kartīte tikai no reportAskTick; bez skaitītāja; sākot braukt — pazūd
+  const app = czAppSrc();
+  const pass = app.slice(app.indexOf('function reportPassTick('), app.indexOf('function reportStopTrack('));
+  ok(pass.includes('reportsApi.pass(it.rid,') && !pass.includes('reportPromptShow') && !pass.includes('czToast'), 'braucot — tikai report_pass, ne kartīte, ne ziņa');
+  const tick = app.slice(app.indexOf('function reportAskTick('), app.indexOf('function reportNavArrived('));
+  ok(tick.includes('reportAskPick(reportsState.queue,') && tick.includes('reportPromptShow(p.item)') && tick.includes('CZ_STOP_ASK.lastAt = now'), 'kartīte — tikai pēc reportAskPick');
+  ok(app.split('reportPromptShow(').length === 3, 'kartīti rāda tikai viena vieta');
+  const st = app.slice(app.indexOf('function reportStopTrack('), app.indexOf('function reportAskTick('));
+  ok(st.includes('distM(a.lat, a.lng, me.lat, me.lng) > 40') && st.includes('reportPromptHide()') && st.includes('reportsState.askedInRow = 0'), 'brauc (ātrums vai > 40 m) → kartīte pazūd, skaitītājs no jauna');
+  ok(app.includes('setInterval(reportAskTick, REPORT_ASK_TICK_MS)') && app.includes("if (typeof reportNavArrived === 'function') reportNavArrived();"), 'pārbauda regulāri; navigācijas beigas');
+  ok(app.includes("if (r && r.old) { reportsState.serverOld = true; return; }"), 'serveris bez Nr. 50 — nejautā vispār');
+  const C = G('REPORT_TYPE_CONFIG');
+  for (const k of ['police', 'camera-mobile', 'jam', 'accident', 'obstacle']) ok(C[k].questionAfter.includes('bija'), k + ': jautājums pagātnē');
+});
+
+test('10.12 A4: ReportsApi.pass — pierādījumi serverim; 404 → vecs serveris; preview ar testa projektu sūta, ar produkcijas — nē', async () => {
+  const CzAuth = G('CzAuth'), ReportsApi = G('ReportsApi');
+  const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+  const consent = JSON.stringify({ terms: G('CZ_TERMS_VERSION'), privacy: G('CZ_PRIVACY_VERSION'), at: 'x' });
+  const sess = JSON.stringify({ access_token: 'eyJ0.eyJzdWIiOiJ1MSJ9.x', refresh_token: 'r', expires_at: Date.now() + 3600e3, user_id: 'u1' });
+  const mk = handler => { const calls = []; const f = async (url, o = {}) => { calls.push({ url, body: o.body }); const [st, b] = handler(url) || [200, {}];
+    return { ok: st < 400, status: st, text: async () => JSON.stringify(b), json: async () => b }; }; f.calls = calls; return f; };
+  const cfg = { url: 'https://x.supabase.co', anonKey: 'anon' };
+  const api = f => new ReportsApi(new CzAuth(cfg, { storage: mem({ 'cz.consent': consent, 'cz.auth.session': sess }), fetch: f }));
+  let f = mk(u => u.includes('report_pass') ? [200, { ok: true }] : [201, {}]);
+  eq((await api(f).pass('r1', { lat: 56.9, lng: 24.1, heading: 91.6, speedKmh: 54, accuracy: 8, mock: true })).ok, true);
+  const b = JSON.parse(f.calls.find(c => c.url.includes('rpc/report_pass')).body);
+  ok(b.p_id === 'r1' && b.p_heading === 92 && b.p_speed_kmh === 54 && b.p_lat === 56.9 && b.p_mock === true, 'pierādījumi');
+  f = mk(u => u.includes('report_pass') ? [404, { message: 'Could not find the function' }] : [201, {}]);
+  ok((await api(f).pass('r1', {})).old, 'serveris bez Nr. 50 → old');
+  f = mk(u => u.includes('report_pass') ? [200, { error: 'gps_suspect' }] : [201, {}]);
+  let code = null; try { await api(f).pass('r1', {}); } catch (e) { code = e.code; } eq(code, 'gps_suspect');
+  const errText = G('reportErrorText');
+  for (const k of ['not_stopped', 'not_passed', 'too_late']) ok(errText(k) && errText(k) !== errText('xyz'), k + ' — saprotams teksts');
+  // preview: ar produkcijas datubāzi — nesūta; ar testa projektu — sūta
+  vm.runInContext('globalThis.window = globalThis.window || {}; window.CZ_PREVIEW = true; window.CZ_PREVIEW_TESTDB = undefined;', ctx);
+  f = mk(() => [200, { ok: true }]);
+  const r1 = await api(f).pass('r1', {}), r2 = await api(f).confirm('r1', 'yes', {});
+  ok(r1.preview && r2.preview && !f.calls.length, 'preview ar produkcijas datubāzi — nekas netiek sūtīts');
+  vm.runInContext('window.CZ_PREVIEW_TESTDB = true;', ctx);
+  f = mk(u => u.includes('report_confirm') ? [200, { coins: 10 }] : [200, { ok: true }]);
+  await api(f).pass('r1', {}); const r3 = await api(f).confirm('r1', 'yes', {});
+  ok(r3.coins === 10 && f.calls.some(c => c.url.includes('report_pass')) && f.calls.some(c => c.url.includes('report_confirm')), 'preview ar testa projektu — sūta kā īstā lietotne');
+  vm.runInContext('window.CZ_PREVIEW = undefined; window.CZ_PREVIEW_TESTDB = undefined;', ctx);
 });
 
 Promise.all(pending).then(() => {

@@ -1065,6 +1065,35 @@ Preview tests telefonā (Imanta, 4G): „Meklē maršrutu…” palika, sarkana 
 - **Photon neatbild (08.12.2026 21:13):** „Meklēt” gaida Photon ≤ 2 s, tad uzreiz Nominatim — rezultātu saraksts, bez „serveris
   neatbild”. Pēc Photon kļūmes / lēnuma minūti to nejautā. Rakstot Photon ≤ 3 s, tad mierīga norāde „nospied Meklēt”.
   Nominatim — tikai pēc „Meklēt”, ≤ 1 / s (netguard), kešs 1 diena. Tests `search-smoke.js` (Photon „karājas”).
+
+
+## „Atrast tuvumā” vienmēr ātri (zars `places-fast`, 09.12.2026)
+
+Cēlonis (mērīts 09.12. pārlūkā): photon.komoot.io neatbild (15 s taimauts), overpass-api.de neatbild / 502, overpass.private.coffee
+brīžiem atbild 0,1–0,3 s, brīžiem atdod „200” ar kļūdas lapu. Lietotne gaidīja Photon līdz 8 s (×2 rādiusiem), Overpass sāka pēc
+2,5 s, rezerves Overpass serveri — tikai pēc 4 s; kopā ~8–22 s un bieži „Neizdevās ielādēt vietas”.
+- **Latvijā — nakts dati** `data/osm-places` (osm-data.yml, `tools/build-osm-places.mjs`): visas 13 kategorijas no Latvijas
+  OSM izraksta, faili pa 0,25° katrai kategorijai, Overpass „out center tags” formā (tas pats `parsePlaces`). Filtrs — tas pats
+  vaicājums, ko sūta Overpass (`placeCatsOf` no `PLACE_CATEGORIES`, tests salīdzina). Lietotne (`places-local.js`) tos lieto,
+  ja vieta ir `index.json` valstī; Photon / Overpass netiek jautāti. Pie robežas (aplis daļēji ārpus valsts) — fonā arī tīkls.
+- **Ārpus Latvijas** (`placesRace`): Photon; ja 2 s neatbild vai kļūdās — uzreiz Overpass (≤ 4 s, rezerves serveris pēc 1,5 s);
+  plašākais rādiuss tikai, ja vēl ir laiks; kopā ≤ 6 s, tad „Vietu meklēšanas serveri šobrīd neatbild. Mēģināt vēlreiz”
+  (ja kartē ir vietas — tās paliek ar norādi).
+- Testi: run.js (filtrs, būvētājs, faili / robeža, lietotnes secība), `tests/places-race.js` (laiki atsevišķā procesā),
+  `tests/places-smoke.js` pārlūkā (CI).
+
+
+## Nakts OSM datu rezerve un brīdinājums (zars `osm-fallback`, 09.12.2026)
+
+- Geofabrik no GitHub serveriem brīžiem nav sasniedzams (curl 7; 09.12. nakts darbs neizdevās), bet rezerves adrese
+  openstreetmap.fr atdeva 404 — Latvijas izraksta tur vairs nav (09.12. `extracts/europe/` sarakstā tā nav).
+- Jaunā rezerve (`tools/osm-fetch.sh`): iepriekšējais izraksts un Geofabrik `latvia.poly` robeža glabājas Actions kešatmiņā
+  (`lv-osm-*`, paliek tikai jaunākā); ja Geofabrik nav — tam pieliek OpenStreetMap ikdienas izmaiņas
+  (planet.openstreetmap.org/replication/day, tikai tās, kas nāk pēc izraksta laika) un apgriež pēc tās pašas robežas.
+  Ar roku: Actions → „OSM dati (Latvija)” → Run workflow → avots `diff`.
+- Brīdinājums (`tools/osm-stale.sh`, pēc katras palaišanas): ja dati vecāki par 48 h (2 naktis pēc kārtas) — GitHub issue
+  ar @pieminējumu (e-pasts) un neizdevies darbs; kad dati atkal svaigi — issue aizveras pats.
+- Tests: `tests/osm-fetch-test.sh` (curl / osmium aizstāti; izsauc run.js).
 ## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
 
 - Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
@@ -1089,6 +1118,17 @@ piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekri�
 precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
 konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
 Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
+
+
+
+## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
+
+- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
+  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
+  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
+  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
+- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
+- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
 ## Navigācijas logi pēc laika (zars `nav-smart`, 05.12.2026) — preview, produkcijā vēl nav
 
 Īpašnieka uzdevums pēc brauciena: (1) pagrieziena logs ikdienā nav redzams, parādās ~30 s pirms pagrieziena (150…1000 m), paliek
@@ -1097,6 +1137,15 @@ tikai radari un pārbrauktuves, ~20 s pirms, uz mana ceļa manā virzienā, iero
 barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robežas `data/nav-cues.json`. SQL nav.
 **Merge — tikai pēc īpašnieka testa braucot.**
 
+
+
+## K2 no audita 09.12 — radara logs ar aptuvenu ierobežojumu (PR #9, 10.12.2026)
+
+- `nav-alerts.js` `navAlertLimitAt` atgriež `{ limit, approx }`: kameras maxspeed, OSM maxspeed — drošs; zīme ar nedrošu
+  vienību, OSM maxspeed:type (LV:urban), valsts noklusējums (`state.limitKmh` + jaunais `state.limitApprox`) — aptuvens.
+- `navAlertsDecide`: aptuvenam nav „pārsniegts” (sarkanais logs) un nav pīkstiena — kā B4 spidometrā; skaitlis logā pelēks
+  ar „≈” (`.ns-limit.approx`). Drošam — kā līdz šim.
+- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K2”.
 
 ## B1 pilottests — AI zīmju nolasīšana, tikai testa vide (01.12.2026, zars `b1-pilot`, NAV apvienots)
 
@@ -1158,54 +1207,6 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   krāsas, izmēru, vietu un „Jauns” pazušanu.
 
 
-
-## „Atrast tuvumā” vienmēr ātri (zars `places-fast`, 09.12.2026)
-
-Cēlonis (mērīts 09.12. pārlūkā): photon.komoot.io neatbild (15 s taimauts), overpass-api.de neatbild / 502, overpass.private.coffee
-brīžiem atbild 0,1–0,3 s, brīžiem atdod „200” ar kļūdas lapu. Lietotne gaidīja Photon līdz 8 s (×2 rādiusiem), Overpass sāka pēc
-2,5 s, rezerves Overpass serveri — tikai pēc 4 s; kopā ~8–22 s un bieži „Neizdevās ielādēt vietas”.
-- **Latvijā — nakts dati** `data/osm-places` (osm-data.yml, `tools/build-osm-places.mjs`): visas 13 kategorijas no Latvijas
-  OSM izraksta, faili pa 0,25° katrai kategorijai, Overpass „out center tags” formā (tas pats `parsePlaces`). Filtrs — tas pats
-  vaicājums, ko sūta Overpass (`placeCatsOf` no `PLACE_CATEGORIES`, tests salīdzina). Lietotne (`places-local.js`) tos lieto,
-  ja vieta ir `index.json` valstī; Photon / Overpass netiek jautāti. Pie robežas (aplis daļēji ārpus valsts) — fonā arī tīkls.
-- **Ārpus Latvijas** (`placesRace`): Photon; ja 2 s neatbild vai kļūdās — uzreiz Overpass (≤ 4 s, rezerves serveris pēc 1,5 s);
-  plašākais rādiuss tikai, ja vēl ir laiks; kopā ≤ 6 s, tad „Vietu meklēšanas serveri šobrīd neatbild. Mēģināt vēlreiz”
-  (ja kartē ir vietas — tās paliek ar norādi).
-- Testi: run.js (filtrs, būvētājs, faili / robeža, lietotnes secība), `tests/places-race.js` (laiki atsevišķā procesā),
-  `tests/places-smoke.js` pārlūkā (CI).
-
-
-
-## Nakts OSM datu rezerve un brīdinājums (zars `osm-fallback`, 09.12.2026)
-
-- Geofabrik no GitHub serveriem brīžiem nav sasniedzams (curl 7; 09.12. nakts darbs neizdevās), bet rezerves adrese
-  openstreetmap.fr atdeva 404 — Latvijas izraksta tur vairs nav (09.12. `extracts/europe/` sarakstā tā nav).
-- Jaunā rezerve (`tools/osm-fetch.sh`): iepriekšējais izraksts un Geofabrik `latvia.poly` robeža glabājas Actions kešatmiņā
-  (`lv-osm-*`, paliek tikai jaunākā); ja Geofabrik nav — tam pieliek OpenStreetMap ikdienas izmaiņas
-  (planet.openstreetmap.org/replication/day, tikai tās, kas nāk pēc izraksta laika) un apgriež pēc tās pašas robežas.
-  Ar roku: Actions → „OSM dati (Latvija)” → Run workflow → avots `diff`.
-- Brīdinājums (`tools/osm-stale.sh`, pēc katras palaišanas): ja dati vecāki par 48 h (2 naktis pēc kārtas) — GitHub issue
-  ar @pieminējumu (e-pasts) un neizdevies darbs; kad dati atkal svaigi — issue aizveras pats.
-- Tests: `tests/osm-fetch-test.sh` (curl / osmium aizstāti; izsauc run.js).
-
-## Navigācijas logi pēc laika (zars `nav-smart`, 05.12.2026) — preview, produkcijā vēl nav
-
-Īpašnieka uzdevums pēc brauciena: (1) pagrieziena logs ikdienā nav redzams, parādās ~30 s pirms pagrieziena (150…1000 m), paliek
-līdz pagriezienam, izgaist 25 m pēc tā, „Pēc tam” tuviem pagriezieniem, īsi sākumā / pēc pārrēķināšanas; (2) brīdinājuma logs —
-tikai radari un pārbrauktuves, ~20 s pirms, uz mana ceļa manā virzienā, ierobežojums, sarkans + signāls pārsniedzot, „+1”,
-barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robežas `data/nav-cues.json`. SQL nav.
-**Merge — tikai pēc īpašnieka testa braucot.**
-
-
-
-## K2 no audita 09.12 — radara logs ar aptuvenu ierobežojumu (PR #9, 10.12.2026)
-
-- `nav-alerts.js` `navAlertLimitAt` atgriež `{ limit, approx }`: kameras maxspeed, OSM maxspeed — drošs; zīme ar nedrošu
-  vienību, OSM maxspeed:type (LV:urban), valsts noklusējums (`state.limitKmh` + jaunais `state.limitApprox`) — aptuvens.
-- `navAlertsDecide`: aptuvenam nav „pārsniegts” (sarkanais logs) un nav pīkstiena — kā B4 spidometrā; skaitlis logā pelēks
-  ar „≈” (`.ns-limit.approx`). Drošam — kā līdz šim.
-- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K2”.
-
 ## K1 no audita 09.12 — ātruma zīmes darbība līdz tuvākajam krustojumam (zars `speed-junction`, 10.12.2026)
 
 - Likums (LV, CSN 269. p.): 323. zīme darbojas no zīmes līdz tuvākajam krustojumam aiz tās; ja krustojuma nav — līdz 520. / 556.
@@ -1221,15 +1222,6 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - Testi: run.js „10.12 K1” (5), F7 testi — valstij bez datiem.
 
 
-## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
-
-- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
-  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
-  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
-  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
-- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
-- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
-
 ## A1 no audita 09.12 — burti no lietotnes pašas lapas (zars `fonts-local`, 10.12.2026)
 
 - Google Fonts `<link>` (index.html, admin.html) bloķēja visu skriptu izpildi, ja fonts.googleapis.com neatbildēja (Playwright:
@@ -1239,6 +1231,7 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   `font-src 'self'`, bez Google. Pārbaudīts: Google „karājas” → karte gatava 0,6 s, burti ielādēti, 0 pieprasījumu Google.
 - Privātuma politikā (2. un 7. punkts) Google Fonts vēl minēts — juridisks teksts, mainīt tikai ar īpašnieka atļauju.
 - Tests run.js „10.12 A1”.
+
 
 ## A2 no audita 09.12 — kartes stils neielādējas (zars `map-style-down`, 10.12.2026)
 
@@ -1251,6 +1244,7 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - Pārbaudīts Playwright: 503 → karte 2,3 s, 0 kļūdu, GPS apstrāde turpinās, ziņa redzama; neatbild → vienkāršā karte ~9 s.
 - Tests run.js „10.12 A2”.
 
+
 ## A3 no audita 09.12 — Mapillary neatbild (zars `mapillary-timeout`, 10.12.2026)
 
 - `fetchMapillaryTile` gaidīja bez ierobežojuma: ja Mapillary neatbildēja, „Ielādē zīmes…” un `mlyLoading` palika uz visu
@@ -1261,6 +1255,7 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - Testi: run.js „10.12 A3”; jauns CI tests `tests/mly-smoke.js` (Mapillary „karājas”): zīmju ielāde 8,0 s, stāvēšanas
   atbilde 8,0 s (main: zīmes > 20 s un stāvēšana bez atbildes).
 
+
 ## Z1 no audita 09.12 — maršruta alternatīvu teksts EN / RU (zars `route-alt-i18n`, 10.12.2026)
 
 - Maršruta alternatīvu kartītē attālums, sastrēgumi un barjeras bija salīmēti vienā tekstā („1.2 km · bez sastrēgumiem ·
@@ -1269,6 +1264,7 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   „1,2 км · без пробок · без шлагбаумов”. Tulkojumi jau bija vārdnīcās.
 - Tests run.js „10.12 Z1”; Playwright LV / EN / RU pārbaudīts.
 
+
 ## Z5 no audita 09.12 — pieskāriena laukums ≥ 44 px (zars `touch-targets`, 10.12.2026)
 
 - Aizvēršanas pogas („Aizvērt” 6 logos) bija 30 px augstas, iestatījumu „Gatavs” — 34 px, navigācijas „Beigt” — 39 px.
@@ -1276,3 +1272,42 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   (30 / 48 / 52 px kā līdz šim); `flex-shrink: 0`, lai garā virsrakstā poga nesaraujas. „Beigt” pati kļuvusi 5 px augstāka,
   navigācijas josla — tā pati (58–59 px).
 - Pārbaudīts Playwright: LV / RU 375 px, EN 412 px — visas 8 pogas 44 px. Tests run.js „10.12 Z5”.
+
+
+## Z7 no audita 09.12 — MIGRATIONS.md atbilst produkcijai (zars `migrations-doc`, 10.12.2026)
+
+- `supabase/MIGRATIONS.md` teica „49 — sagatavots, nav palaists”, bet produkcijas `cz_migrations` ir ieraksts
+  `49 shop-1-daily.sql 2026-12-04 18:59` (pārbaudīts 09.12.2026, tikai SELECT). Tagad: „palaisti visi 1–49”, ar datumu.
+- Augstāk (sadaļā „Dienas veikals”, 04.12.2026) rinda „produkcijā NAV palaists” bija patiesa tajā brīdī — 18:59 tas palaists.
+- Tikai dokumentācija; produkcijā nekas nav mainīts.
+
+
+## Z11 no audita 09.12 — CI scenāriji, kad serveri nestrādā vai „karājas” (zars `ci-outages`, 10.12.2026)
+
+- Jauns CI tests `tests/outage-smoke.js` (Playwright): 9 ārējie serveri (kartes stils, Google Fonts, Supabase, Overpass,
+  laikapstākļi, Photon, Nominatim, OSRM, OSM API) × „503” un „neatbild” + visi vienlaikus = 20 scenāriji, ~1 min. Katrā:
+  karte gatava ≤ 15 s, izvēlne atveras ≤ 3 s, GPS mērījums apstrādāts, nav lapas kļūdu.
+- `KNOWN` — 5 scenāriji, kas main zarā vēl neiziet, jo labojumi gaida apvienošanu: fonts hang (A1, PR #14), style err /
+  style hang (A2, PR #15), all err / all hang (A1 + A2). Ja zināmais scenārijs sāk strādāt, tests krīt — labojuma PR to izņem
+  no saraksta. Pārbaudīts: main + PR #14 + #15 — visi 5 iziet.
+- Pārējie Z11 punkti jau ir savos PR: Mapillary „karājas” — `tests/mly-smoke.js` (PR #16), „zīme beidzas krustojumā” —
+  run.js „10.12 K1” (PR #13).
+- Tests run.js „10.12 Z11”.
+
+
+## A4 no audita 09.12 — jautājums par ziņojumu tikai pēc brauciena (zars `ask-after-drive`, 10.12.2026)
+
+- Īpašnieka lēmumi (10.12.2026): jautāt TIKAI pēc brauciena — mašīna stāv > 2 min vai navigācija pabeigta; pie luksofora /
+  sastrēgumā nekā; robežas valstu datos (`data/countries.js` `_default.reportAsk`); logs 60 min, ≤ 3 pēc kārtas, viens reizē,
+  starp jautājumiem (arī ar B3) ≥ 2 min; garāmbraukšanas atzīme serverī; vecās versijas atbildes braucot — noraidīt uzreiz;
+  sastrēgums — tāpat kā pārējie; „Ziņot” braucot — vēlāk ar A5; monētas +10 kā līdz šim.
+- SQL Nr. 50 `supabase/reports-3-ask-after-drive.sql` (+ atcelšana): `report_pass` (braucot, bez lietotāja darbības; pārbaudes kā
+  agrāk atbildei), `report_passes` (bez koordinātām, ≤ 2 h), `report_confirm` — tikai stāvot un ≤ 60 min pēc garāmbraukšanas
+  (`not_stopped`, `not_passed`, `too_late`); „JĀ” pagarina no garāmbraukšanas brīža. B3 → Nr. 51.
+- Lietotne: `reports.js` (`reportPassBlock`, `reportAskPick`, `reportAskRules`, `ReportsApi.pass`, kopīgs `CZ_STOP_ASK`),
+  `app-reports-gl.js` (garāmbraukšana fonā; stāvēšana pēc ātruma un vietas ≤ 40 m; kartīte JĀ / NĒ / Nezinu bez skaitītāja;
+  sākot braukt — pazūd), `alerts.js` (`questionAfter`), `app-gl.js` (navigācija pabeigta → `reportNavArrived`).
+  Serveris bez Nr. 50 → jaunā lietotne nejautā vispār. Izvietošana: vispirms SQL, tad lietotne.
+- Preview ar testa projektu (`CZ_PREVIEW_TESTDB`, tools/build-preview.mjs) — ziņojumi un atbildes strādā kā īstajā lietotnē.
+- Privātuma politikas teikums — `docs/JURISTAM.md` (juridiskais teksts nav mainīts).
+- Testi: run.js „10.12 A4” (2), SQL `tests/ask-after-drive-test.sql` (27), CI `tests/ask-smoke.js`.
