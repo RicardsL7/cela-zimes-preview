@@ -1,0 +1,229 @@
+# Automātiskie testi (audits A08): katrai izmaiņai main zarā un katram pull request.
+# B11 (audits 2): vietne (GitHub Pages) tiek izvietota TIKAI šeit — darbs „deploy” pēc tam, kad visi testi zaļi, un tikai
+#   main zarā. Starpposma (sarkani) commit vietnē nenonāk. Robotu commit (OSM dati, vendor, Android) palaiž šo darbplūsmu ar
+#   `gh workflow run tests.yml` (GITHUB_TOKEN push citas darbplūsmas nepalaiž). Pages iestatījumos: Source = GitHub Actions.
+#   js   — node tests/run.js uz Linux UN Windows (rindu beigas / ceļi nedrīkst ietekmēt rezultātu)
+#   sql  — visa datubāzes shēma (supabase/*.sql) tīrā PostgreSQL 16 + drošības scenāriji A01–A04 (tests/run-sql.sh)
+#   map  — kartes dūmu tests ar MapLibre no vendor/ (tests/map-smoke.js, Chromium); A10: arī lapu drošības politika (CSP);
+#          navigācijas aizkave (tests/nav-lag.js), galamērķa meklēšana (tests/search-smoke.js), „Atrast tuvumā” (tests/places-smoke.js),
+#          Mapillary neatbild (tests/mly-smoke.js)
+#          ārējie serveri nestrādā / „karājas” (tests/outage-smoke.js)
+#   e2e  — B17: kopbrauciens caur lietotni (2 cilvēki) pret lokālu Supabase Auth + PostgREST + visām migrācijām
+# Neizmanto nekādas slepenās atslēgas un nesaskaras ar Supabase / Stripe produkciju.
+# Linux — fiksēts ubuntu-24.04 (27.11.2026 GitHub noklusētais Linux kļuva 26.04: Playwright 1.56 to neatbalsta, datubāzes kopijas rīks 18 ≠ PostgreSQL 16).
+name: Testi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: JS testi (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/run.js
+      # B16: koda pārbaude — katras lapas skripti kā viens globālais tvērums (nedefinēti / divreiz deklarēti nosaukumi u.c.)
+      - name: Koda pārbaude (TypeScript)
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save --no-package-lock typescript@6.0.3
+          node tools/check-js.mjs
+
+  sql:
+    name: Datubāzes testi (PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql --version
+      - run: bash tests/run-sql.sh
+
+  authors:
+    name: Commit autori bez personīga e-pasta (B06)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+      - name: Jaunajos commit tikai GitHub noreply adreses
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash tools/check-authors.sh
+
+  map:
+    name: Kartes dūmu tests (MapLibre)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: MapLibre vendor/ sakrīt ar vendor/vendor.lock (A10)
+        run: bash tools/vendor.sh --check
+      - name: Playwright + Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.0 esbuild@0.25.5
+          npx playwright install --with-deps chromium
+      - run: node tests/map-smoke.js . "$RUNNER_TEMP/smoke"
+      - name: Bezsaistes režīms (B14)
+        run: node tests/offline-smoke.js . "$RUNNER_TEMP/offline"
+      - name: Navigācijas aizkave (02.12.2026) — bulta pret patieso vietu 50 / 90 km/h
+        run: node tests/nav-lag.js . "$RUNNER_TEMP/nav-lag" --max-mean-m=15
+      - name: Galamērķa meklēšana (08.12.2026) — ieteikumi rakstot, viens „Meklēt” (arī kompozīcija), pieskāriens → maršruts
+        run: node tests/search-smoke.js . "$RUNNER_TEMP/search"
+      - name: „Atrast tuvumā” (09.12.2026) — Latvijā nakts dati uzreiz; ārzemēs Photon → 2 s Overpass; neviens neatbild → paziņojums ≤ 6 s
+        run: node tests/places-smoke.js . "$RUNNER_TEMP/places"
+      - name: B1 zīmes no foto (preview)
+        run: node tests/b1-smoke.js . "$RUNNER_TEMP/b1"
+      - name: Mapillary neatbild (A3, 10.12.2026) — zīmju ielāde un stāvēšanas pārbaude neiestrēgst (≤ 8 s)
+        run: node tests/mly-smoke.js . "$RUNNER_TEMP/mly"
+      - name: Serveri nestrādā / „karājas” (Z11, 10.12.2026) — karte, izvēlne un GPS strādā katrā scenārijā (zināmās kļūmes — KNOWN)
+        run: node tests/outage-smoke.js . "$RUNNER_TEMP/outage"
+      - name: Jautājums pēc brauciena (A4, 10.12.2026) — braucot nekā, stāvot ≥ 2 min / pēc navigācijas — kartīte, atbilde stāvot
+        run: node tests/ask-smoke.js . "$RUNNER_TEMP/ask"
+      - name: Braucot slēgts (V5, 10.12.2026) — meklēšana, iestatījumi, „Braukt kopā”; „Esmu pasažieris” līdz apstājas
+        run: node tests/drive-lock-smoke.js . "$RUNNER_TEMP/drive-lock"
+      - name: Ainavas režīms (V4, 10.12.2026) — paneļi kreisajā kolonnā, bulta un karte redzama; portrets kā līdz šim
+        run: node tests/landscape-smoke.js . "$RUNNER_TEMP/landscape"
+      # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
+      - name: Vietnes būvēšana (B15)
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          node tools/build.mjs "$RUNNER_TEMP/site" --minify
+      - name: Būvētā vietne — kartes un bezsaistes tests
+        run: |
+          node tests/map-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/smoke-site"
+          node tests/offline-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/offline-site"
+          node tests/b1-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/b1-site"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vietne
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kartes-tests
+          path: |
+            ${{ runner.temp }}/smoke.png
+            ${{ runner.temp }}/smoke.json
+            ${{ runner.temp }}/offline.png
+            ${{ runner.temp }}/offline.json
+            ${{ runner.temp }}/smoke-site.png
+            ${{ runner.temp }}/smoke-site.json
+            ${{ runner.temp }}/offline-site.png
+            ${{ runner.temp }}/offline-site.json
+          if-no-files-found: ignore
+
+  # B17 (audits 2): kopbrauciena plūsma caur īsto lietotni pret īstiem Supabase servisiem (Auth = GoTrue, PostgREST) un
+  # visām migrācijām — bez Docker un bez īstām atslēgām (tests/e2e/stack.js). Programmas — fiksētas versijas ar SHA-256.
+  e2e:
+    name: E2E — kopbrauciens caur lietotni (Auth + PostgREST + PostgreSQL 16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Supabase Auth un PostgREST (fiksētas versijas, pārbaudīts SHA-256)
+        run: |
+          CZ_E2E_BIN="$RUNNER_TEMP/e2e-bin" && echo "CZ_E2E_BIN=$CZ_E2E_BIN" >> "$GITHUB_ENV"
+          mkdir -p "$CZ_E2E_BIN" && cd "$CZ_E2E_BIN"
+          curl -fsSL -o auth.tar.gz https://github.com/supabase/auth/releases/download/v2.199.0/auth-v2.199.0-x86.tar.gz
+          echo "caf7471bab439765aa7ce82d929a71546d2265b22cb3854949138e5c3011856f  auth.tar.gz" | sha256sum -c -
+          curl -fsSL -o postgrest.tar.xz https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz
+          echo "9f71269e61ac3a940281e93ff415760f5957e430e475ba4c3889f3ede7d5527c  postgrest.tar.xz" | sha256sum -c -
+          tar -xzf auth.tar.gz && tar -xJf postgrest.tar.xz
+          ./auth version || true
+          ./postgrest --version
+      - name: Playwright + Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.0
+          npx playwright install --with-deps chromium
+      - run: node tests/e2e/rides-flow.js
+
+  deploy:
+    name: Vietne (GitHub Pages) — tikai pēc zaļiem testiem (B11)
+    needs: [js, sql, authors, map, e2e]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      # B15: tieši tā vietne, kuru darbs „Kartes dūmu tests” uzbūvēja un pārbaudīja (tools/build.mjs)
+      - uses: actions/download-artifact@v4
+        with:
+          name: vietne
+          path: ./site
+      - uses: actions/configure-pages@v5
+      # Tas pats Jekyll, ko izmantoja „Deploy from a branch” (_config.yml: include .well-known)
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./site
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4
