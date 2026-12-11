@@ -1170,6 +1170,15 @@ test('A4: Latvijas zīmju dati bez Overpass — tools/build-osm-signs.mjs (tas p
   ok(loc.includes('OSM_STALE_MAX_AGE = 14 * 24 * 3600 * 1000') && czAppSrc().includes('cachePrune(14 * 24 * 3600 * 1000)'), 'saglabātie — 14 dienas (arī tīrīšana)');
   ok(czAppSrc().includes('osmPrefetchRoute(route);'), 'maršruta koridors iepriekš');
 });
+test('10.12 V12: ārējā uzraudzība (UptimeRobot) — adrese ar publisko atslēgu no rides-config.js, GitHub — rezerve', () => {
+  const rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const doc = rd('docs/UZRAUDZIBA.md'), cfg = rd('rides-config.js');
+  const url = (/url: '(https:\/\/[a-z0-9]+\.supabase\.co)'/.exec(cfg) || [])[1], key = (/anonKey: '([^']+)'/.exec(cfg) || [])[1];
+  ok(url && key && doc.includes(url + '/rest/v1/rpc/cz_health?apikey=' + key + '`'), 'uzrauga adrese sakrīt ar rides-config.js (mainot atslēgu — atjaunot)');
+  ok(doc.includes('`"cleanup_ok": true`') && doc.includes('**Keyword does not exist**') && doc.includes('**5 minutes**'), 'atslēgvārds un intervāls');
+  ok(!doc.includes('service_role') && !doc.includes('sb_secret_'), 'tikai publiskā atslēga');
+  ok(rd('.github/workflows/monitor.yml').includes('docs/UZRAUDZIBA.md') && rd('supabase/MIGRATIONS.md').includes('docs/UZRAUDZIBA.md'), 'GitHub darbs — rezerve, dokumentēts');
+});
 test('A3 noraidīts (īpašnieks, 01.12.2026): kartē zīmes ap lietotāju nerāda — tikai brīdinājumi (v145)', () => {
   const sg = fs.readFileSync(path.join(__dirname, '..', 'signs-gl.js'), 'utf8'), app = czAppSrc();
   ok(!/nearbyFor|_addNearby|SIGNS_NEAR_|signsNearRef/.test(sg + app), '„zīmes ap mani” kods nav atgriezts');
@@ -3891,7 +3900,7 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
     ok(/state\.mlyRetryMs = state\.mlyFailed \? Math\.min\(120000/.test(a) && /setTimeout\(loadMapillaryForView, state\.mlyRetryMs \|\| 100\)/.test(a), 'Mapillary flīzes: kļūmes gadījumā pauze, nevis ik 100 ms');
     ok(/setInterval\(\(\) => \{ if \(!document\.hidden\) loadWeather\(false\); \}, 60000\)/.test(a), 'laikapstākļi tikai redzamā cilnē');
     const rs = a.slice(a.indexOf('async function runSearch('), a.indexOf('function showResults('));
-    ok(rs.indexOf('if (enter) {') < rs.indexOf('items = await searchNominatim(q)') && rs.indexOf('} else {') > rs.indexOf('items = await searchNominatim(q)')
+    ok(rs.indexOf('if (enter) {') < rs.indexOf('items = await searchNominatim(q, searchLeft(t0))') && rs.indexOf('} else {') > rs.indexOf('items = await searchNominatim(q, searchLeft(t0))')
       && rs.split('searchNominatim(').length === 2, 'Nominatim tikai pēc „Meklēt” (noteikumi aizliedz autocomplete)');
     const r = fs.readFileSync(path.join(ROOT, 'rides-ui.js'), 'utf8');
     ok(/const idleHidden = document\.hidden && !trip;/.test(r) && /idleHidden \? 60000/.test(r) && /ridesSchedule\(300\)/.test(r), '„Kopā”: fonā bez brauciena — nepieprasa, atgriežoties uzreiz; aktīvā braucienā — turpina');
@@ -4379,7 +4388,7 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
     const ms = Date.now() - t0;
     ok(out.from === 1 && seen.join() === '0,1' && ms < 6000, 'galvenais karājas → atbilde no rezerves (' + ms + ' ms)');
     const nv = rd('nav.js');
-    ok(nv.includes('const OSRM_TRY_MS = 10000, OSRM_HEDGE_MS = 4000') && nv.includes('hedge = setTimeout(start, OSRM_HEDGE_MS);'), 'rezerve paralēli pēc 4 s; vienam serverim ≤ 10 s');
+    ok(nv.includes('const OSRM_TRY_MS = 7000, OSRM_HEDGE_MS = 3000') && nv.includes('hedge = setTimeout(start, OSRM_HEDGE_MS);'), 'V1: rezerve paralēli pēc 3 s; galvenajam ≤ 7 s → kopā ≤ 10 s');
     eq(diag.length, 0, 'ātrāk par 8 s — žurnālā nekas');
     const nav = rd('nav.js');
     ok(nav.includes("czReportError({ message: kind + ' ' + ms + 'ms; ' + tries.map(t => t.host + '=' + t.r + '/' + t.ms + 'ms')") && !/osrmDiag[^\n]*(lat|lng|path)/.test(nav), 'diagnostika: serveris, statuss, ms, tīkls — bez koordinātām');
@@ -6244,7 +6253,8 @@ exit 0
     ok(a.includes("czSearchKeys(input, $('searchForm'), q => {") && !a.includes('if (enter && items.length) return selectDestination(items[0]);') && a.includes('showResults(lastResults); else runSearch(q, true);'), '„Meklēt” — saraksts (tie paši ieteikumi uzreiz)');
     ok(a.includes("btn.addEventListener('click', () => selectDestination(it));") && a.includes("$('results').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });"), 'pieskāriens rezultātam — uzreiz maršruts (fokuss nepazūd pirms click)');
     ok(a.includes('const PHOTON_ENTER_WAIT_MS = 2000, PHOTON_TYPE_WAIT_MS = 3000, PHOTON_DOWN_MS = 60000;') && a.includes('try { ph = await photonTry(q, PHOTON_ENTER_WAIT_MS); } catch { ph = null; }')
-      && a.includes("else { try { items = await searchNominatim(q); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts)');
+      && a.includes("else { try { items = await searchNominatim(q, searchLeft(t0)); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts)');
+    ok(a.includes('const SEARCH_TOTAL_MS = 10000') && a.includes("'<li class=\"empty searching\" aria-live=\"polite\">Meklē…</li>'") && a.includes('() => fetchJson(url, {}, ms));'), 'V1: uzreiz „Meklē…”, „Meklēt” kopā ≤ 10 s');
     ok(fs.readFileSync(path.join(__dirname, '..', 'netguard.js'), 'utf8').includes("'nominatim.openstreetmap.org': { gap: 1100, conc: 1 }"), 'Nominatim ≤ 1 pieprasījums sekundē');
     const ni = vm.runInNewContext('(' + a.slice(a.indexOf('function nominatimItem('), a.indexOf('async function searchNominatim(')) + ')');
     const r1 = ni({ lat: '56.95', lon: '24.12', name: '', display_name: '11, Brīvības iela, Centrs, Rīga, Latvija', address: { house_number: '11', road: 'Brīvības iela', suburb: 'Centrs', city: 'Rīga' } });
