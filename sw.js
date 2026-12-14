@@ -9,13 +9,13 @@
 // Android lietotnē (Capacitor) netiek reģistrēts — tur lapu ielādē pati lietotne (pwa.js).
 // Avārijas izslēgšana: README → „Bezsaistes režīms (B14)”.
 
-const CZ_SW_VERSION = '170';
+const CZ_SW_VERSION = '171';
 const CZ_SW_SHELL = 'cz-shell-v1', CZ_SW_DATA = 'cz-data-v1', CZ_SW_TILES = 'cz-tiles-v1';
 const CZ_SW_KEEP = [CZ_SW_SHELL, CZ_SW_DATA, CZ_SW_TILES, 'cz-api-v1'];
 const CZ_SW_MAX = { [CZ_SW_DATA]: 600, [CZ_SW_TILES]: 4000 };
 const CZ_SW_DAY = 24 * 3600 * 1000;
 // Lapas, kuras sagatavo uzreiz (pārējais — kad pirmo reizi ielādēts)
-const CZ_SW_PAGES = ['./', './index.html', './preview.js?v=all1a2a80f', './vendor/maplibre-gl-6.15.0/maplibre-gl-worker.mjs',
+const CZ_SW_PAGES = ['./', './index.html', './preview.js?v=alle822e30', './vendor/maplibre-gl-6.15.0/maplibre-gl-worker.mjs',
   './data/osm/cameras.json', './data/osm/index.json', './data/osm-places/index.json', './data/borders.json', './data/nav-cues.json', './manifest.webmanifest', './icons/icon-192.png'];
 // Nekad neaiztikt (vienmēr tikai tīkls)
 const CZ_SW_SKIP = /^\/(admin\.(html|js|css)|sw\.js|\.well-known\/)/;
@@ -175,7 +175,7 @@ async function czSwInstall(base) {
   const c = await czSw.caches.open(CZ_SW_SHELL);
   let html = '';
   try {
-    const r = await czSw.fetch(new Request(new URL('./index.html', base).href, { cache: 'reload' }));
+    const r = await czSw.fetch(new Request(new URL('./index.html', base).href, { cache: 'no-cache' }));
     if (r.ok) html = await r.text();
   } catch { /* bez tīkla — tikai tas, kas ir */ }
   const want = new Set([...CZ_SW_PAGES, ...czSwAssets(html)].map(p => new URL(p, base).href));
@@ -185,7 +185,9 @@ async function czSwInstall(base) {
       const isData = u.pathname.startsWith('/data/');
       const fixed = u.searchParams.has('v') || u.pathname.startsWith('/vendor/');
       if (fixed && !isData && await c.match(href)) return;          // B15: nemainīgs pēc adreses un jau ir — neielādē vēlreiz
-      const r = await czSw.fetch(new Request(href, { cache: 'reload' }));
+      // V9: versijas faili (?v=, vendor/) — no pārlūka kešatmiņas, ja lapa tos tikko ielādēja (pirmajā atvēršanā agrāk
+      // visi ~65 faili tika lejupielādēti divreiz); pārējie — pārbauda serverī (ETag → 304 bez satura), tātad vienmēr svaigi
+      const r = await czSw.fetch(new Request(href, { cache: fixed ? 'default' : 'no-cache' }));
       if (!r.ok) return;
       if (isData) return czSwPut(CZ_SW_DATA, href, r);
       return czSwPut(CZ_SW_SHELL, fixed ? href : czSwPageKey(u), r);
