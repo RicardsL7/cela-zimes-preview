@@ -594,8 +594,8 @@
 - **`app-gl.js` (3 641 → 1 982 rindas) daļās:** `app-osm-gl.js` (586), `app-alerts-gl.js` (551), `app-reports-gl.js` (266),
   `app-places-gl.js` (272), `app-start.js` (`init()`). Kods pārcelts bez izmaiņām (pārbaudīts: rindas sakrīt, izņemot galvenes).
 - **`tools/check-js.mjs` + `tools/check-js.d.ts` (jauni):** TypeScript pārbaude pa lapām (index.html, admin.html, sw.js);
-  CI — typescript 6.0.3. Šobrīd: 0 kļūdas, 12 brīdinājumi (neizmantoti nosaukumi — `VEHICLE_PROFILES`, `cachedRoute` u.c.;
-  atstāti, jo nekaitē). Pārbaudīts, ka tā atrod pārrakstītu nosaukumu, dubultu deklarāciju, dubultu atslēgu, switch bez break;
+  CI — typescript 6.0.3. Šobrīd: 0 kļūdas, 0 brīdinājumi (Z12, 15.12.2026 — 12 neizmantoti nosaukumi
+  izmesti; jauns neizmantots nosaukums → CI neizdodas). Pārbaudīts, ka tā atrod pārrakstītu nosaukumu, dubultu deklarāciju, dubultu atslēgu, switch bez break;
   ja `tsc` nav vai konfigurācija kļūdaina — neizdodas (nevis „0 kļūdas”).
 - **Testi:** `run.js` (+4 B16; 45 vietas ar `index-gl.html` pārveidotas; app-gl.js teksta testi lasa visas daļas — `czAppSrc()`),
   `map-smoke.js` (atver `index.html`; pāradresācija `index-gl.html?code=abc#tok=1` → `/?code=abc#tok=1`).
@@ -1519,3 +1519,21 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - b1-core.js: JĀ / NĒ virsraksts pēc `v.stop` / `v.paid`, nevis pēc latviešu virsraksta teksta (`/apstāties/`, `/maks/`).
 - sign-read.js: servera kļūdām `unavailable`, `ai_failed`, `ai_bad` savs teksts (agrāk „pārbaudi internetu”).
 - Latviešu teksti ekrānā nav mainīti (izņemot 2 jaunos kļūdu tekstus). Piekrišanas kartītes (b1-notice) teksts nav mainīts.
+- Problēma: dzēšana (`cz_anon_cleanup`, Nr. 32, katru nakti) produkcijā vēl neko nav dzēsusi — vecākais konts jaunāks par 180 d.;
+  tāpēc nav redzams, vai tā tiešām strādā.
+- tools/anon-cleanup-check.sql (tikai lasa): anonīmo kontu skaits, vecākais konts, **pirmās iespējamās dzēšanas datums**,
+  dzēšami tagad, plānotājs, pēdējā palaišana, 7 dienu kopsumma (žurnāls glabājas 7 d.); 4 „problēma” rindas (jābūt 0).
+- tests/anon-cleanup-check-test.sql (CI): pārbaude atbilst tam, ko dzēš `cz_anon_cleanup()` (pirms / pēc palaišanas,
+  šofera konts izlaists, plānotājs izslēgts → problēma). SQL migrācijas nav mainītas.
+- Produkcijā: īpašnieks palaiž pārbaudi → datums → atgādinājums dienu pēc tā (tad atkal pārbaude; „dzēsti” jābūt > 0 vai
+  „dzēšami tagad” 0).
+- Produkcijā 15.12.2026 (īpašnieks): 55 konti / 53 anonīmi; vecākais 2026-10-16; **pirmā iespējamā dzēšana 2027-04-14**; dzēšami 0;
+  plānotājs ieslēgts; pēdējā palaišana 15.12 02:23 UTC ok (0 / 0); 7 dienās 7 palaišanas; problēmas 0. Atgādinājums — 2027-04-15.
+
+## Z12 no audita 09.12 — nelietots kods (15.12.2026)
+
+- Izmesti 12 neizmantoti nosaukumi (tsc TS6133): `gpsErrorText`, `wasOff`, `cachedRoute` (app-gl.js; `cachedRoutes` paliek),
+  `placeIconUrl` + 3 neizmantoti `c` (places.js), `trafficOnRoute` (traffic-gl.js), `VEHICLE_PROFILES` (mapillary.js; 4 vārdnīcas
+  ieraksti), `ALERT_GROUP_COLORS`, `w` → arī `ALERT_SPECIAL_WAVE` (alerts.js), `relCase` (signs-gl.js, `install`; otrs `relCase` paliek).
+- tools/check-js.mjs: brīdinājumi tagad arī neizdodas (0 → jauns neizmantots nosaukums CI apstādina). Uzvedība nav mainīta.
+
