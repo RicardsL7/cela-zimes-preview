@@ -1494,3 +1494,14 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - WOFF (nevis WOFF2): šeit nav brotli kompresora; WOFF atbalsta visi pārlūki. Ja vajag WOFF2 (~25 % mazāk) — var pārveidot ar
   `fontTools … --flavor=woff2` vidē ar brotli.
 - Testi: run.js „15.12 Z3”; vizuāli — ui-fit krieviski (Z2) ekrānuzņēmumi: virsraksti vienā stilā.
+
+## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
+
+- Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).
+- style-gl.css: zemiem ekrāniem (≤ 440 px plats un ≤ 720 px augsts) kompaktāks virsraksts, saraksts, saites un izvēļu rindas;
+  izlabota kļūda — `.set-txt b` 16 px pārrakstīja izvēļu nosaukumu mazo izmēru.
+- Bultiņa „Ritināt uz leju — vēl izvēles” virs pogām, ja zemāk vēl kas ir (auth.js `cue()`); pieskāriens ritina.
+- Teksti nav mainīti — tikai izkārtojums.
+- tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
+  visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
+

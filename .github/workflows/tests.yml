@@ -124,6 +124,8 @@ jobs:
         run: node tests/landscape-smoke.js . "$RUNNER_TEMP/landscape"
       - name: Teksti mazos ekrānos (Z2) — LV / EN / RU, 360 / 375 / 390 px
         run: node tests/ui-fit.js . "$RUNNER_TEMP/ui-fit"
+      - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
+        run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
       # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
       - name: Vietnes būvēšana (B15)
         run: |
