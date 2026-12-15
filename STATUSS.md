@@ -1505,3 +1505,17 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
   visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
 
+## Z6 no audita 09.12 — B1 un piekrišanas kartītes teksti EN / RU (15.12.2026)
+
+- Jauns tests tests/b1-i18n.js (CI): B1 „Nofotografē zīmi” angliski un krieviski — poga, piekrišanas kartīte (b1-notice),
+  12 kartītes (JĀ / NĒ / NEVAR DROŠI NOTEIKT, „tikai …”, „izņemot …”, maks. laiks, maksa, evakuācija, nepāra datumi) un 11 kļūdas;
+  pārbauda, ka ekrānā nav latviešu teksta (zīmju uzraksti no foto pēdiņās — drīkst).
+- Pirms labojuma tests atrada 16 vietas, piem. „Pārliecība: zema — mašīnas virziens nav zināms, …”, „except invalīdiem, iedzīvotājiem”,
+  „zīme 5 m aiz tevis”, „Apstāties aizliegts visu diennakti”, „nepāra datumos — tagad ir spēkā”, „· your photo · AI nolasīja”.
+  Daļa no tām ir arī parastajā „Vai drīkstu šeit stāvēt?” kartītē (parking.js), ne tikai B1.
+- i18n.js tulkotājs: „a — b” un „a, b” pa daļām (daļa pēc „ — ” vispirms kā „— …”); simbols priekšā — pirms „ · ” dalīšanas;
+  blakus „ · ” daļas, kas kopā ir vārdnīcā, tulko kopā. Precīzie un {*} tulkojumi joprojām pirmie.
+- parking.js: „{*} visu diennakti” un „zīme {*} m aiz tevis” — viens teksts ar mainīgo; parkVerdict atdod `stop` / `paid`.
+- b1-core.js: JĀ / NĒ virsraksts pēc `v.stop` / `v.paid`, nevis pēc latviešu virsraksta teksta (`/apstāties/`, `/maks/`).
+- sign-read.js: servera kļūdām `unavailable`, `ai_failed`, `ai_bad` savs teksts (agrāk „pārbaudi internetu”).
+- Latviešu teksti ekrānā nav mainīti (izņemot 2 jaunos kļūdu tekstus). Piekrišanas kartītes (b1-notice) teksts nav mainīts.

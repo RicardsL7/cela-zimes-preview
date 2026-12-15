@@ -126,6 +126,8 @@ jobs:
         run: node tests/ui-fit.js . "$RUNNER_TEMP/ui-fit"
       - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
         run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
+      - name: B1 angliski un krieviski (Z6) — piekrišanas kartīte, JĀ / NĒ kartītes, kļūdas — ekrānā nav latviešu teksta
+        run: node tests/b1-i18n.js . "$RUNNER_TEMP/b1-i18n"
       # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
       - name: Vietnes būvēšana (B15)
         run: |

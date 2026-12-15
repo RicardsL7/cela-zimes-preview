@@ -5893,6 +5893,26 @@ exit 0
     eq(legalHref('privacy.html', 'en'), 'privacy-en.html'); eq(legalHref('./terms.html#x', 'ru'), './terms-ru.html#x'); eq(legalHref('privacy.html', 'lv'), 'privacy.html');
     eq(legalHref('https://x/privacy.html', 'en'), 'https://x/privacy.html', 'svešas adreses netiek mainītas');
   });
+  test('Z6: tulkotājs — „a — b”, „a, b” pa daļām; „— …” daļa; blakus „ · ” daļas, kas kopā ir vārdnīcā', () => {
+    const { czI18nMake } = api20().CZ_I18N_API;
+    const t = czI18nMake({ 'Pārliecība: zema': 'Confidence: low', 'Mašīnas virziens nav zināms': 'Car direction unknown', 'OpenStreetMap dati nav ielādēti': 'OpenStreetMap data not loaded',
+      '— tagad ir spēkā': '— in force now', 'Stāvēt aizliegts': 'No parking', 'nepāra datumos': 'on odd dates', 'izņemot {*}': 'except {*}', 'invalīdiem': 'disabled drivers',
+      'Iedzīvotājiem': 'Residents', 'tavs foto · AI nolasīja': 'your photo · read by AI', 'tavs foto': 'your photo' }).tr;
+    eq(t('Pārliecība: zema — mašīnas virziens nav zināms, OpenStreetMap dati nav ielādēti'), 'Confidence: low — car direction unknown, OpenStreetMap data not loaded');
+    eq(t('Stāvēt aizliegts · nepāra datumos — tagad ir spēkā'), 'No parking · on odd dates — in force now');
+    eq(t('izņemot invalīdiem, iedzīvotājiem'), 'except disabled drivers, residents');
+    eq(t('„7.00-18.00” · tavs foto · AI nolasīja'), '„7.00-18.00” · your photo · read by AI', 'blakus daļas kopā');
+    eq(t('Ilze, Jānis — Rīga'), 'Ilze, Jānis — Rīga', 'nezināmais paliek');
+  });
+  test('Z6: B1 — JĀ / NĒ pēc lēmuma laukiem (ne pēc teksta), visām servera kļūdām savs teksts, tests EN / RU CI', () => {
+    const core = fs.readFileSync(path.join(__dirname, '..', 'b1-core.js'), 'utf8'), pk = fs.readFileSync(path.join(__dirname, '..', 'parking.js'), 'utf8');
+    ok(core.includes('v.stop ?') && core.includes('!!v.paid') && !core.includes('/apstāties/i' + '.test') && !core.includes('/maks/' + '.test'), 'b1-core.js bez virsraksta teksta salīdzināšanas');
+    ok(pk.includes('return { state, headline, sub, stop, paid,'), 'parkVerdict atdod stop / paid');
+    const sr = fs.readFileSync(path.join(__dirname, '..', 'sign-read.js'), 'utf8'), fn = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'b1-read', 'index.ts'), 'utf8');
+    const codes = [...new Set(fn.split("error: '").slice(1).map(x => x.slice(0, x.indexOf("'"))))].filter(c => !['method', 'bad_input', 'no_consent'].includes(c));
+    for (const c of codes) ok(sr.includes('  ' + c + ': \''), 'sign-read.js B1_ERR: ' + c);
+    ok(fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8').includes('node tests/b1-i18n.js'), 'CI: B1 angliski un krieviski');
+  });
   test('B20: vārdnīcas pilnas — katram lietotnes tekstam angļu un krievu tulkojums (vai i18n-skip.json)', async () => {
     const ex = await import(require('url').pathToFileURL(path20.join(ROOT20, 'tools', 'i18n-extract.mjs')).href);
     const all = ex.czI18nExtract(ROOT20);
