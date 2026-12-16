@@ -110,6 +110,9 @@ STEPS=(
   # A4 (Nr. 50; palaižama atkārtoti): jautājums par ziņojumu tikai pēc brauciena — garāmbraukšanas atzīme, atbilde stāvot ≤ 60 min
   s:reports-3-ask-after-drive.sql s:reports-3-ask-after-drive.sql
   t:ask-after-drive-test.sql t:grants-test.sql
+  # B3: kopienas zīmju pārbaude (tikai stāvot) — Nr. 53; palaižama atkārtoti; pēc tā — veikala sērija un atmaksa (K4)
+  s:signs-1-checks.sql s:signs-1-checks.sql
+  t:sign-checks-test.sql t:global-coin-tz-test.sql t:grants-test.sql
 )
 
 fail=0; pass=0
