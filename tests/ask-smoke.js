@@ -7,8 +7,8 @@
 // Serveris aizstāts (reportsApi.pass / confirm testā); stāvēšanas laiks testā īsāks (valstu dati lapā: stopS 4 s, gapS 3 s).
 // Lietošana: node tests/ask-smoke.js <repo mape> [izvades prefikss]
 const { chromium } = require('playwright');
-const fs = require('fs'), path = require('path');
 const { guardedLaunch } = require('./prod-guard.js');   // 17.12: produkcijas datubāze bloķēta
+const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || '.'), OUT = process.argv[3] || '/tmp/ask-smoke';
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dde' } }] };
 const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.png') ? 'image/png' : f.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
