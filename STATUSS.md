@@ -1627,3 +1627,24 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   apakšējā pusē, nepārklājas ar meklēšanu, navigācijas kartīti, apakšējo joslu, maršruta kartīti, pogām, brīdinājumiem
   un ir ≥ 40 px no bultas; miera stāvoklī — kolonnas apakšā (≤ 24 px no malas), navigācijā — pa labi no kolonnas;
   pāreja `left` 0,3 s; „samazināt kustību” — 0 s. Ar veco CSS tests atrod 6 kļūdas.
+
+## Privātuma politika un lietošanas noteikumi pārrakstīti — versija 2026-12-17 (zars `legal-2026-12-17`, bāze PR #56, 17.12.2026)
+
+- **Īpašnieka lēmumi:** juristu neizmanto; funkcijas nemainās (V3 kā tagad); lēmumi 1–20 un 2. posma atbildes — `docs/PRIVATUMS.md`.
+  LV melnrakstus īpašnieks apstiprināja 17.12.2026 ar labojumiem (drukas kļūdas, atsauces, Supabase pieteikšanās žurnāls
+  „īslaicīgi, saskaņā ar Supabase noteikumiem”, vārda vietā „[tiks norādīts]”). EN / RU tulkoti.
+- **Pirms publicēšanas jāaizpilda:** pārzinis / sniedzējs („[tiks norādīts]”) un korespondences adrese („[tiks norādīta]”)
+  visās 6 lapās — īpašnieks izlems: savs vārds vai SIA. Tests A06 pārbauda, ka vietas ir.
+- **Politika (12 punkti):** kopsavilkums, datu saraksts pa funkcijām, Android lietotne, ārējie pakalpojumi (ko katrs saņem),
+  glabāšanas termiņu tabula, tiesības (arī konta dzēšana bez lietotnes), izmaiņu vēsture. Neapstiprinātā versija 2026-12-05
+  apvienota ar 2026-12-17 (tās vēstures ieraksts noņemts — produkcijā tā nekad nav bijusi).
+- **Noteikumi (12 punkti):** vecums (13+, kopbraucieni un maksājumi 18+), telefons braucot, brīdinājumi atkarīgi no valsts,
+  monētas un tēli bez naudas vērtības (8. punkts), satura moderēšana, licencēti pārvadātāji.
+- **Piekrišana:** noteikumi 2026-12-17 — `consent: true` (esošajiem vienreiz „Piekrītu”); politika 2026-12-17 — paziņojums
+  joslā (`material: true`). `CZ_POLICY_CHANGES` 2026-12-05 ieraksti aizstāti ar 2026-12-17; EN / RU tulkojumi.
+- Precizēts kodā: vieta citu kartē citiem redzama 2 min, dzēsta ne vēlāk kā pēc 10 min (`presence_nearby` 2 min,
+  `cz_cleanup` ik 5 min ierakstiem > 5 min) — teksts atbilst kodam, kods nav mainīts.
+- `legal.css` — tabulas (`.legal-table`, horizontāla ritināšana šauros ekrānos). Versijas: legal.css 94, auth.js 168
+  (admin 166), i18n-en / i18n-ru 2.
+- Testi run.js — teksti pārbauda to pašu saturu jaunajā formulējumā (V7, V8, V10, A06, A11, A15, B07, B08, B12, B14, K5,
+  piekrišana). 352/352.
