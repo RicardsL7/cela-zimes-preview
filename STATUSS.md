@@ -1458,6 +1458,20 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 
 - „Uzmetumus nedzēs nevienā projektā, es pats tos sakopšu” — Supabase „Untitled query” uzmetumus (produkcijā un testa
   projektā) nedzēš neviens, izņemot īpašnieku.
+
+## Nestabils E2E „pēc pieņemšanas pasažieris redz šofera tālruni” (17.12.2026, zars `rides-refresh-guard`)
+
+- **Kas notika:** 1 reizi ~200 CI palaidienos (b1-i18n, 17.12): „Šoferis atrasts” parādījās, tālrunis 40 s ne; atkārtojot — zaļš.
+  Lokāli ar īstu Auth / PostgREST 13 / 13 zaļi (arī 4–6× palēnināts CPU + noslodze) — neatkārtojās.
+- **Privātums — noplūdes nav:** kļūme bija „neparāda, kad drīkst”. Tālruni atdod tikai serveris (RLS `contacts_read` →
+  `matched_with`: saskaņots pāris); SQL testi A01 un E2E „svešs konts neredz … tālruņus” zaļi arī tajā palaidienā; pieņemšana
+  vienā transakcijā (`ride_offer_accept`).
+- **Cēlonis (visticamāk) — lietotnes saraksta atjaunošana:** 1) `ridesRefresh` varēja iet paralēli (pēc „Pieņemt” + taimeris),
+  vecāki dati varēja pārrakstīt jaunākus; 2) kopbraucienu pieprasījumiem nebija noildzes — „iestrēdzis” pieprasījums apturēja
+  taimera ciklu līdz lapas pārlādei.
+- **Labots:** atjaunošana nekad neiet paralēli (vēlreiz pēc tekošās, gaidītāji gaida to pašu); REST noildze ~15 s, maksājumi ~30 s.
+  E2E kļūmes gadījumā izdrukā katra lietotāja kopbraucienu stāvokli un pēdējos 25 pieprasījumus (DIAG). Gaidīšanas laiki nemainīti.
+- Tests run.js „17.12: kopbraucieni — atjaunošana nekad neiet paralēli…”.
 ## A4 no audita 09.12 — jautājums par ziņojumu tikai pēc brauciena (zars `ask-after-drive`, 10.12.2026)
 
 - Īpašnieka lēmumi (10.12.2026): jautāt TIKAI pēc brauciena — mašīna stāv > 2 min vai navigācija pabeigta; pie luksofora /
@@ -1783,6 +1797,15 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   (admin 166), i18n-en / i18n-ru 2.
 - Testi run.js — teksti pārbauda to pašu saturu jaunajā formulējumā (V7, V8, V10, A06, A11, A15, B07, B08, B12, B14, K5,
   piekrišana). 352/352.
+
+## B3 — brīvprātīga funkcija ar savu piekrišanu (PR #58 + #4, 17.12.2026)
+
+- Īpašnieka lēmums (variants A): B3 pirmajā piekrišanas ekrānā slēdža **nav** (`gate: false`); iestatījumos „Privātums” — ir;
+  pirmo reizi atbildot — `czFeatureUse` „Piekrītu un nosūtīt” (kā B1). „Atcelt” — nekas netiek saglabāts, šajā sesijā vairs nejautā.
+- `consents.js` (#58): `gate: false`, `czFeatureUse(… cancel)`. `sign-check.js` (#4): atbilde tikai ar piekrišanu; bez consents.js — nejautā.
+- Politika LV / EN / RU 8. punkts, termiņu tabula un 2026-12-17 izmaiņu ieraksts — B3 „ar savu piekrišanu” (teksts apstiprināts 17.12.2026);
+  B1 — joprojām „vēl nedarbojas”. Versija paliek 2026-12-17 (produkcijā vēl nav bijusi).
+- Apvienot vienā dienā: #58 → Nr. 53 → #4.
 ## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
 
 - Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).

@@ -1321,9 +1321,9 @@ test('B3: kopienas zīmju pārbaude — tikai stāvot (klients: kad jautāt, ats
   ok(/<script defer src="sign-check\.js\?v=\d+"><\/script>/.test(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')), 'sign-check.js lapā');
   // 17.12.2026: atbilde tikai ar B3 piekrišanu (czFeatureUse „Piekrītu un nosūtīt”); pirmajā ekrānā nav (gate: false); iestatījumos — ir
   ok(src.includes("b.addEventListener('click', () => { scHide(); scAnswerWithConsent(s, v); });") && src.includes("if (scFeature() === 'none') return;")
-    && src.includes("if (typeof czFeatureNeedsConsent === 'function' && !czFeatureNeedsConsent(SC_FEATURE, SC_CONSENT_V)) return scAnswer(s, v);")
-    && src.includes('czFeatureUse({ id: SC_FEATURE, version: SC_CONSENT_V,'), 'atbilde serverim tikai pēc piekrišanas');
-  ok(src.includes("czFeatureRegister({ id: SC_FEATURE, gate: false,") && src.includes("cancel: () => { scMarkAsked(scKey(s)); scState.declined = true; }"), 'pirmajā ekrānā nav; „Atcelt” — šajā sesijā vairs nejautā');
+    && src.includes("if (typeof C.czFeatureNeedsConsent === 'function' && !C.czFeatureNeedsConsent(SC_FEATURE, SC_CONSENT_V)) return scAnswer(s, v);")
+    && src.includes('C.czFeatureUse({ id: SC_FEATURE, version: SC_CONSENT_V,'), 'atbilde serverim tikai pēc piekrišanas');
+  ok(src.includes("C.czFeatureRegister({ id: SC_FEATURE, gate: false,") && src.includes("cancel: () => { scMarkAsked(scKey(s)); scState.declined = true; }"), 'pirmajā ekrānā nav; „Atcelt” — šajā sesijā vairs nejautā');
 });
 test('10.12 K3: B3 — viltus anonīmie konti nevar paslēpt zīmes (tikai īsti konti ≥ 7 d.; drošības zīmes nekad; ātruma ✓ tikai ar OSM)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'sign-check.js'), 'utf8');
@@ -6372,8 +6372,11 @@ exit 0
       ok(h.join() === '1,2,3,4,5,6,7,8,9,10,11,12', l + ': noteikumu punkti 1–12 pēc kārtas');
       ok((P[l].match(/<h2[^>]*>\d+\./g) || []).length === 12, l + ': politikā 12 punkti');
     }
-    ok(P.lv.includes('<b>Kopienas zīmju pārbaude</b> (vēl nedarbojas — tiks aktivizēta vēlāk).') && (P.lv.match(/vēl nedarbojas — tiks aktivizēta vēlāk/g) || []).length === 2, 'B3 un B1 — nepārprotami „vēl nedarbojas”');
-    ok((P.en.match(/not yet active — it will be activated later/g) || []).length === 2 && (P.ru.match(/пока не работает — будет включен[ао] позже/g) || []).length === 2, 'tas pats EN / RU');
+    // 17.12.2026: B3 — ar savu piekrišanu („Piekrītu un nosūtīt”, pirmajā ekrānā nav); B1 — joprojām „vēl nedarbojas”
+    ok(P.lv.includes('<b>Kopienas zīmju pārbaude.</b> Kad mašīna stāv,') && P.lv.includes('pirmo reizi atbildot, lietotne lūdz piekrišanu ar pogu „Piekrītu un nosūtīt”. Pirmajā ekrānā šīs funkcijas slēdža nav')
+      && (P.lv.match(/vēl nedarbojas — tiks aktivizēta vēlāk/g) || []).length === 1, 'B3 — ar savu piekrišanu; B1 — nepārprotami „vēl nedarbojas”');
+    ok(P.en.includes('the app asks for your consent with the button “Agree and send”') && P.ru.includes('приложение просит согласие кнопкой «Согласен и отправить»')
+      && (P.en.match(/not yet active — it will be activated later/g) || []).length === 1 && (P.ru.match(/пока не работает — будет включен[ао] позже/g) || []).length === 1, 'tas pats EN / RU');
     ok(P.lv.includes('šādi dati tiek apstrādāti tikai nolasīšanas brīdī') && P.lv.includes('Pēc nolasīšanas foto netiek glabāts ne serverī, ne lietotnē.'), 'B1: citas personas / numurzīmes — tikai fotografēšanas un nolasīšanas brīdī; foto netiek glabāts');
     ok(T.lv.includes('lūdz tai skaidri piekrist; ja nepiekrīti, vari pārtraukt lietošanu') && P.lv.includes('tas ir redzams, līdz to aizver („Sapratu” vai ×)'), 'noteikumi: skaidra piekrišana vai pārtraukt; politika: paziņojums līdz aizvēršanai');
     const h = rd23('index.html'), au = rd23('auth.js');
@@ -7303,6 +7306,32 @@ test('10.12 V4: ainavas režīms — paneļi un kartītes kreisajā kolonnā, ka
     eq(typeof speedSignKind, 'function');
   });
 }
+});
+
+test('17.12: kopbraucieni — atjaunošana nekad neiet paralēli (pēc „Pieņemt” + taimeris); pieprasījumiem noildze ~15 s', async () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'rides-ui.js'), 'utf8'), rj = fs.readFileSync(path.join(__dirname, '..', 'rides.js'), 'utf8');
+  const fnSrc = ui.slice(ui.indexOf('async function ridesRefresh(first) {'), ui.indexOf('\nasync function ridesRefreshOnce(first) {'));
+  ok(fnSrc.length > 100 && ui.includes('refreshing: null, refreshAgain: false, refreshFirst: false,'), 'ridesRefresh + stāvoklis rides objektā');
+  const log = [];
+  let active = 0, maxActive = 0;
+  const c = vm.createContext({ rides: { refreshing: null, refreshAgain: false, refreshFirst: false }, log, Promise,
+    ridesRefreshOnce: async f => { active++; maxActive = Math.max(maxActive, active); log.push(f); await new Promise(r => setTimeout(r, 20)); active--; } });
+  c.setTimeout = setTimeout;
+  vm.runInContext(fnSrc + ';globalThis.R = ridesRefresh;', c);
+  const R = vm.runInContext('R', c);
+  const p1 = R(false), p2 = R(true), p3 = R(false);
+  await Promise.all([p1, p2, p3]);
+  eq(maxActive, 1, 'nekad divas vienlaicīgi');
+  eq(JSON.stringify(log), '[false,true]', 'pirmā + viena atkārtota palaišana (ar first, ja kāds to prasīja), nevis trīs');
+  ok(vm.runInContext('rides.refreshing', c) === null && !vm.runInContext('rides.refreshAgain', c), 'visi pabeidzas pēc atkārtotās palaišanas; pēc tam brīvs');
+  await R(false); eq(log.length, 3, 'nākamā atjaunošana pēc tam — parasti');
+  // Noildze: viens „iestrēdzis” pieprasījums neaptur taimera ciklu
+  ok(rj.includes('const RIDE_FETCH_TIMEOUT_MS = 15000;') && rj.includes("signal: opts.signal || rideTimeoutSignal() });") && rj.includes('signal: rideTimeoutSignal(30000) });'), 'REST ~15 s, maksājumi ~30 s');
+  const c2 = vm.createContext({ AbortSignal });
+  vm.runInContext(rj.slice(rj.indexOf('const RIDE_FETCH_TIMEOUT_MS'), rj.indexOf('function rideRpcMissing')) + ';globalThis.S = rideTimeoutSignal;', c2);
+  const sig = vm.runInContext('S', c2)(30);
+  await new Promise(r => setTimeout(r, 80));
+  ok(sig && sig.aborted && sig.reason && sig.reason.name === 'TimeoutError', 'pēc noildzes pieprasījums tiek pārtraukts (TimeoutError)');
 });
 
 test('10.12 A4: jautājums par ziņojumu tikai pēc brauciena — stāv ≥ 2 min vai navigācija pabeigta, ≤ 60 min, ≤ 3 pēc kārtas, ≥ 2 min starpa', () => {
