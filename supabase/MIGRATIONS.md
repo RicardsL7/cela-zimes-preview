@@ -68,19 +68,15 @@ atkārtoti pilnā datubāzē un salīdzinot visas funkcijas, politikas, trigerus
 | 48 | global-6-coin-day-tz.sql | **Z4:** monētu diena pēc lietotāja joslas, ko nosaka serveris pēc ziņojuma vietas (`cz_tz_at`: Latvija + 10 km — vienmēr Europe/Riga; citur 0,5° režģis no tz-lookup); joslas maiņa ≤ reizi 7 dienās, maiņa skaitītāju nenodzēš. Atcelšana — `rollback/global-6-coin-day-tz-rollback.sql` | jā |
 | 49 | shop-1-daily.sql | **Dienas veikals (itemshop, 1. posms):** retuma līmeņi datos (`shop_rarities`: Parasts 150–300, Rets 400–700, Epic 900–1500, Leģendārs 2000+), `skins.tier` + trigeris (cena līmeņa diapazonā); cenas bez pieauguma (350 → 300, 750 / 800 → 700), starpība agrākajiem pircējiem (`coin_ledger` `refund`); dienas piedāvājums 1 + 5, vienāds visiem, maiņa lietotāja vietējā pusnaktī (`shop_get`, `shop_days`, slepena sēkla); pirkt tikai šodienas piedāvājumā (`shop_buy` ar `request_id`; vecais `skin_buy` — tas pats); dienas sērija +5…+50 (`streak_checkin`); `wallet_merge` — sērijas monētas tikai no viena (lielākā) konta; atsaukšana `admin_purchase_refund`. Atcelšana — `rollback/shop-1-daily-rollback.sql` | jā |
 | 50 | reports-3-ask-after-drive.sql | **A4 (audits 09.12):** par citu ziņojumiem jautā tikai PĒC brauciena. Braucot — `report_pass` (garāmbraukšanas atzīme `report_passes`: ziņojums, lietotājs, laiks, ātrums, virziens — bez koordinātām; pārbaudes kā agrāk atbildei: tuvumā, 5–220 km/h, virziens, GPS); `report_confirm` (tas pats paraksts) — tikai stāvot (≤ 3 km/h vai nav zināms) un ≤ 60 min pēc garāmbraukšanas (`not_stopped`, `not_passed`, `too_late`); „JĀ” pagarina no garāmbraukšanas brīža; atzīmes > 2 h dzēš. Monētas kā līdz šim. Atcelšana — `rollback/reports-3-ask-after-drive-rollback.sql` | jā |
-
-**Produkcijā:** palaisti visi 1–49 (49 — 04.12.2026 18:59 pēc produkcijas `cz_migrations`; pārbaudīts 09.12.2026 audita laikā, tikai lasot — Z7; 48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
-Faili ar `cz_migration_begin` (27–…) atkārtoti palaižami tikai, kamēr nav palaists jaunāks (tad tie paši atsakās).
-
-## Dienas veikals — Nr. 49 (itemshop, sagatavots 04.12.2026; produkcijā palaists 04.12.2026 18:59)
-**Produkcijā:** palaisti visi 1–48 (49 — sagatavots, nav palaists; 50 — sagatavots, nav palaists) (48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
-**Produkcijā:** palaisti visi 1–48 (49 — sagatavots, nav palaists; 50 — sagatavots, nav palaists; 51 — sagatavots, nav palaists; 52 — sagatavots, nav palaists) (48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
-**Produkcijā:** palaisti visi 1–48 (49 — sagatavots, nav palaists; 50 — sagatavots, nav palaists; 51 — sagatavots, nav palaists) (48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
+| 51 | reports-4-coin-guard.sql | **A6 (audits 09.12):** monētu krāpšana — monētas par atbildi un autora bonuss tikai kontiem ≥ 7 dienas; kontu pāris (atbildētājs → autors) ≤ 3 reizes 7 dienās (`report_coin_pairs`, 7 d., nakts tīrīšana `cz-report-pairs`); jauna konta „JĀ” neskaitās (`report_votes.counted`), „NĒ” — skaitās; `report_pass` — arī GPS lēcieni > 300 m ar > 250 km/h. Atcelšana — `rollback/reports-4-coin-guard-rollback.sql` | jā |
+| 52 | client-errors-2-guard.sql | **V6 (audits 09.12):** kļūdu žurnālu nevar piepildīt — `client_error` caur API tikai ar lietotnes Origin (growlab.cc, preview, localhost); kad dienā 300 kļūdu, jauna aizvieto retāko (Space-Saving, `n_base` — mantotais skaits; īstais = n − n_base); kopsavilkuma rinda (`pinned`) rāda pārpildi; `admin_client_errors` + `n_base`. Personas dati netiek glabāti. Atcelšana — `rollback/client-errors-2-guard-rollback.sql` | jā |
 | 53 | signs-1-checks.sql | **B3:** kopienas zīmju pārbaude — tikai konti ar apstiprinātu e-pastu, ≥ 7 dienas veci (K3); drošības zīmes nekad `hidden` (K3); tikai stāvot (≤ 3 km/h), ≤ 80 m no zīmes, ≤ 20 dienā, viena zīme ≤ reizi 30 d., GPS lēciena pārbaude; monētas (2) tikai pēc ≥ 2 citu tādas pašas atbildes; statuss `hidden` (≥ 3 pret, ≥ 70 %) / `community` (≥ 5 ✅ no trust ≥ 0,8); `sign_check_list` kartei (anon); atbildes glabā 12 mēn. Atcelšana — `rollback/signs-1-checks-rollback.sql` | jā |
 | 54 | reports-5-police-legal.sql | **V3 (audits 11.12):** ziņojumi par policiju (`police`, `police-hidden`) tikai valstīs, kur tie atļauti — LV, LT, SE, NL, LU, CZ, ES (+ Kanāriju salas), GB, US, CA (`data/countries.js` → `cz_police_rings`, ģenerē `node tools/build-police-regions.mjs`; `cz_police_ok`); citur `report_create` → `police_not_allowed`. Saraksts mainās → dati jāģenerē un jāpalaiž jauna migrācija. Atcelšana — `rollback/reports-5-police-legal-rollback.sql` | jā |
 | 55 | shop-2-tz-location.sql | **V10 (audits 14.12):** veikala josla tikai no atrašanās vietas — `shop_get(p_tz, p_lat, p_lng)`: `cz_tz_at` (Nr. 48); konts — `wallet_tz_note` (pirmā reize uzreiz, maiņa reizi 7 dienās), bez vietas — saglabātā josla; bez konta — vietas josla vai UTC. Ierīces `p_tz` netiek lietots; `shop_tz_init` izdzēsts. Atcelšana — `rollback/shop-2-tz-location-rollback.sql` | jā |
+| 56 | traffic-3-min-samples.sql | **Z10 (audits 15.12):** sastrēgumu karte — `traffic_now` (publiska, arī bez konta) rāda tikai šūnas ar **≥ 3** mērījumiem pēdējās 20 min (bija ≥ 2 — var būt viena mašīna, jo mērījumos nav lietotāja ID). Pārējais vārdu pa vārdam kā Nr. 9; jauni dati netiek vākti. Atcelšana — `rollback/traffic-3-min-samples-rollback.sql` | jā |
+| 57 | user-reports-2-retention.sql | **K5 (īpašnieka lēmums 17.12.2026, docs/PRIVATUMS.md):** ziņojumi par citu kopbrauciena dalībnieku (`user_reports`) glabājas **1 gadu pēc izskatīšanas** — jauna kolonna `reviewed_at` (`admin_user_report_set` to ieraksta; atpakaļ uz „new” — notīra; jau izskatītiem — palaišanas brīdis), nakts darbs `cz-user-reports` 02:41 UTC (`cz_user_reports_cleanup`). Neizskatīti netiek dzēsti. Lietotne nav jāmaina. Testi: `tests/user-reports-retention-test.sql`. Atcelšana — `rollback/user-reports-2-retention-rollback.sql`. |
 
-**Produkcijā:** palaisti visi 1–48 (49 — sagatavots, nav palaists; 50 — sagatavots, nav palaists; 51 — sagatavots, nav palaists; 53 (B3) — sagatavots, nav palaists; 54 (V3) — sagatavots, nav palaists; 55 (V10) — sagatavots, nav palaists) (48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
+**Produkcijā:** palaisti visi 1–49 (49 — 04.12.2026 18:59 pēc produkcijas `cz_migrations`; pārbaudīts 09.12.2026 audita laikā, tikai lasot — Z7; 48 — 30.11.2026 pēc rezerves kopijas #24, `status.sql` — VISS KĀRTĪBĀ; 43 — 29.11.2026, palaida īpašnieks pēc rezerves kopijas #21; 44–47 — 30.11.2026 pēc rezerves kopijas #23, pa vienam, pēc katra `status.sql` — VISS KĀRTĪBĀ; 22–31 — 08.11.2026, 32–35 — 10.11.2026, 36 — 11.11.2026, 37 — 27.11.2026, 38 — 28.11.2026, 39–42 — 29.11.2026, ar īpašnieka atļauju; pēc tam `status.sql` — VISS KĀRTĪBĀ). Jaunus failus — tikai pēc kārtas no `ORDER.txt`.
 Faili ar `cz_migration_begin` (27–…) atkārtoti palaižami tikai, kamēr nav palaists jaunāks (tad tie paši atsakās).
 
 ## Jautājums pēc brauciena — Nr. 50 (audits A4, sagatavots 10.12.2026)
@@ -93,7 +89,7 @@ B3 (kopienas zīmju pārbaude, PR #4) — pēc A6 (Nr. 51) un V6 (Nr. 52) kā Nr
 **Pārbaude pēc palaišanas:** `select to_regprocedure('public.report_pass(uuid, float8, float8, int, float8, float8, boolean)');` — nav null;
 `select count(*) from report_passes;` — skaitlis (tabula ir).
 
-## Dienas veikals — Nr. 49 (itemshop, sagatavots 04.12.2026)
+## Dienas veikals — Nr. 49 (itemshop, sagatavots 04.12.2026; produkcijā palaists 04.12.2026 18:59)
 
 Palaiž **pēc īpašnieka atļaujas**, pēc rezerves kopijas; pēc tam `status.sql` → „VISS KĀRTĪBĀ”. Lietotnes jaunā versija strādā gan
 pirms, gan pēc Nr. 49: pirms — cilne „Veikals” saka „drīz būs pieejams”, pirkšana Garāžā kā līdz šim; pēc — pirkt tikai veikalā.
@@ -245,6 +241,11 @@ kopija — kā Nr. 43 (pietiek ar vienu kopiju pirms visas sērijas). Lietotne s
   Nedzēš, ja ir aktīvs brauciens / nepabeigts maksājums / šofera Stripe konts. Dzēšana — `account_erase()` (tā pati, ko
   izmanto `delete_my_account`). Palaišanas — `cz_cleanup_runs` (admin.html).
 - Pirms palaišanas var paskatīties, cik kontu tiktu dzēsti — vaicājums faila beigās (neko nedzēš).
+- **Vai dzēšana tiešām strādā produkcijā (audits Z9):** `tools/anon-cleanup-check.sql` (tikai lasa; SQL Editor → Run).
+  Rāda: anonīmo kontu skaitu, vecāko kontu, **pirmās iespējamās dzēšanas datumu** (līdz tam „dzēsti 0” ir pareizi —
+  neviens konts vēl nav 180 dienas neaktīvs), cik dzēšami tagad, plānotāju, pēdējo palaišanu un 7 dienu kopsummu (palaišanu žurnāls `cz_cleanup_runs` glabājas 7 dienas);
+  rindām „problēma: …” jābūt 0. Palaiž **dienu pēc pirmās iespējamās dzēšanas** un tad reizi mēnesī. Pārbaude atbilst
+  tieši tam, ko dzēš `cz_anon_cleanup()` (`tests/anon-cleanup-check-test.sql`).
 - CAPTCHA (Cloudflare Turnstile) — nav SQL: `rides-config.js` → `captchaSiteKey`, tad Supabase → Authentication →
   Attack Protection → CAPTCHA. Secība svarīga: vispirms lietotne, tad Supabase (citādi jauni konti neizdodas).
 
@@ -304,6 +305,32 @@ palaid **visus failus no tā, kas definē šo funkciju jaunāko versiju, līdz b
 4. Pievienot failu `tests/run-sql.sh` sarakstam `STEPS` (un testu, ja maina drošību). `tests/run.js` pārbauda, ka nekas nav aizmirsts.
 5. Atjaunot `status.sql`: uzbūvē lokālu datubāzi pēc `ORDER.txt` un palaid
    `PGDATABASE=<datubāze> bash tests/gen-status.sh > supabase/status.sql` (vai skaties CI kļūdas tekstu).
+6. **Atcelšanas skripts ir obligāts** (no Nr. 43): `rollback/<fails>-rollback.sql` — atsakās, ja fails nav palaists vai ir
+   palaisti jaunāki; atjauno iepriekšējās funkciju versijas vārdu pa vārdam; datus nedzēš; beigās izņem savu numuru no
+   `cz_migrations`. Migrācijas failā — norāde uz to. `tests/run.js` un `tests/run-sql.sh` (visa ķēde turp un atpakaļ) pārbauda.
+
+## Atcelšana — kuriem failiem ir skripts (audits Z8, 15.12.2026)
+
+| Faili | Atcelšana | Kāpēc |
+|---|---|---|
+| **Nr. 43 un jaunāki** | skripts `rollback/<fails>-rollback.sql`, **no jaunākā uz vecāko** | obligāts katrai jaunai migrācijai (iepriekšējā sadaļa, 6. solis); CI pārbauda visu ķēdi |
+| **Nr. 1–42** | **skripta nav un netiks rakstīts** — ja vajag, labo ar jaunu migrāciju vai atjauno no rezerves kopijas | sk. zemāk |
+
+Kāpēc 1–42 bez atcelšanas skripta:
+- Tie produkcijā palaisti līdz 29.11.2026 un pārbaudīti (`status.sql` — VISS KĀRTĪBĀ); uz tiem balstās visi jaunākie faili (43–…).
+- Daudzi veido pamata tabulas (braucieni, maksājumi, monētas, konti). To „atcelšana” nozīmētu dzēst tabulas ar lietotāju
+  datiem vai atgriezt vecas funkcijas, kas neatbilst jaunākajām (piem. A03 / B24 drošības labojumi) — tas ir bīstamāk par kļūdu.
+
+Ko darīt, ja problēma ir kādā no 1–42:
+1. **Kļūda funkcijā vai noteikumā** (dati kārtībā) — **labo uz priekšu**: jauna migrācija ar nākamo numuru, kas ar
+   `create or replace` / `drop … if exists` ieliek pareizo versiju (ar savu atcelšanas skriptu). Vecas versijas teksts —
+   `git log -p supabase/<fails>.sql` vai `git show <commit>:supabase/<fails>.sql`; nekad nepalaid vecu failu visu.
+2. **Dati izdzēsti vai sabojāti** — atjauno no rezerves kopijas (sadaļa „Datu rezerves kopija un atjaunošana”), vispirms
+   jaunā Supabase projektā; pēc tam `status.sql`.
+3. **Shēmu vajag atgriezt vecākā stāvoklī** (ļoti reti) — tikai no rezerves kopijas, kas taisīta pirms attiecīgā faila
+   palaišanas (kopijas glabājas 14 dienas), pēc tam trūkstošie `ORDER.txt` faili pēc kārtas.
+
+Visos gadījumos — tikai pēc īpašnieka atļaujas un pēc jaunas rezerves kopijas (sadaļa „Kā palaist migrāciju produkcijā”).
 
 ## Jauns Supabase projekts (atjaunošana no nulles)
 

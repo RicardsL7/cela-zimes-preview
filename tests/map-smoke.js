@@ -8,6 +8,7 @@
 // Lietošana: node tests/map-smoke.js <repo mape> <izvades prefikss>   (vendor/ jābūt — bash tools/vendor.sh)
 // Rezultāts: <prefikss>.json (res.xss jābūt 0, res.app visi „ok”/skaitļi, nav PAGEERROR, res.csp tukšs) un <prefikss>.png
 const { chromium } = require('playwright');
+const { guardedLaunch } = require('./prod-guard.js');   // 17.12: produkcijas datubāze bloķēta
 const fs = require('fs'), path = require('path');
 const ARGS = process.argv.slice(2);
 const ROOT = ARGS[0], OUT = ARGS[ARGS.length - 1];   // vecais izsaukums ar 3 argumentiem (dist mape vidū) arī der
@@ -25,7 +26,7 @@ const STYLE = {
 };
 const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.png') ? 'image/png' : 'application/octet-stream';
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ timezoneId: 'Europe/Riga', serviceWorkers: 'block', viewport: { width: 420, height: 860 }, geolocation: { latitude: 56.95, longitude: 24.11 }, permissions: ['geolocation'] });
   // Piekrišana pašreizējām versijām (no auth.js — pēc versijas maiņas tests neapstājas pie piekrišanas loga)
   const authSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'auth.js'), 'utf8');
@@ -137,8 +138,14 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       return [!!map.getLayer('turn-arrow-line'), map.hasImage('turn-arrow-head'), !!(state.nav.turnArrow && state.nav.turnArrow.line.length >= 2)].join('/');
     });
     await tryit('alert', () => { alerts.add({ id: 'rep:t1', rid: 't1', type: 'police', lat: 56.951, lng: 24.101, source: 'server', createdAt: Date.now(), expiresAt: Date.now() + 3600e3, still: 0 }); refreshAlerts(); return 'added'; });
-    // CI mašīna lēnāka — gaida, līdz ikona uzzīmēta (līdz 8 s), nevis fiksētu laiku
-    for (let i = 0; i < 40 && !map.listImages().some(x => x === 'alert:police'); i++) { map.triggerRepaint(); await T(200); }
+    // 17.12.2026: ikonu lietotne ielādē tikai redzamam punktam — kamera uz brīdinājuma (iepriekšējie soļi / GPS sekošana to
+    // varēja atstāt citur → „ikona netika uzzīmēta”); gaida nosacījumu: avots ielādēts, rep:t1 avotā, ikona uzzīmēta (≤ 10 s)
+    state.follow = false; map.stop(); map.jumpTo({ center: [24.101, 56.951], zoom: 16 });
+    const alertReady = () => map.isSourceLoaded('alerts') && map.querySourceFeatures('alerts').some(f => f.properties.id === 'rep:t1') && map.hasImage('alert:police');
+    for (const t0 = Date.now(); !alertReady() && Date.now() - t0 < 10000;) { map.triggerRepaint(); await T(100); }
+    await tryit('alertDiag', () => { const b = map.getBounds(), c = map.getCenter(); return JSON.stringify({ ready: alertReady(), center: [+c.lng.toFixed(4), +c.lat.toFixed(4)], zoom: +map.getZoom().toFixed(2),
+      inView: b.contains([24.101, 56.951]), loaded: map.isSourceLoaded('alerts'), inSource: map.querySourceFeatures('alerts').some(f => f.properties.id === 'rep:t1'),
+      inList: alerts.list().some(a => a.id === 'rep:t1'), signsOn: state.signsOn, moving: map.isMoving() }); });
     await tryit('alertImg', () => String(map.listImages().filter(x => /^alert:/.test(x)).join(',')));
     await tryit('alertSrc', () => String(map.querySourceFeatures('alerts').length));
     await tryit('popup', () => { showAlertPopup('rep:t1', [24.101, 56.951]); return String(!!document.querySelector('.maplibregl-popup')); });
@@ -469,10 +476,11 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       list: document.getElementById('consentChanges').hidden ? null : [...document.querySelectorAll('#consentChanges li')].map(li => li.textContent),
       want: typeof czPolicyChangesSince === 'function' ? Math.min(6, czPolicyChangesSince({ terms: '2026-11-08', privacy: '2026-11-10' }).length) : -1 }));
     await ctx6.close(); }
-  // Piekrišanas modelis (05.12.2026): piekrita 2026-11-29 → loga nav, karte strādā; josla „Atjaunināta privātuma politika”
+  // Piekrišanas modelis: piekrita noteikumiem 2026-12-17 un politikai 2026-11-29 → loga nav, karte strādā; josla „Atjaunināta privātuma politika”
+  // (politika 2026-12-17 — paziņojums; noteikumi 2026-12-17 — consent: true, tos pārbauda run.js „Piekrišana: logs”)
   // ar „Kas mainījies”; pēc „Sapratu” josla pazūd un, atverot vēlreiz, vairs neparādās
   { const ctx7 = await browser.newContext({ timezoneId: 'Europe/Riga', serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
-    await ctx7.addInitScript(() => { try { if (!sessionStorage.getItem('cz.t7')) { sessionStorage.setItem('cz.t7', '1'); localStorage.setItem('cz.consent', JSON.stringify({ terms: '2026-11-29', privacy: '2026-11-29', at: 'x' })); localStorage.setItem('cz.lang', 'lv'); } } catch (e) {} });
+    await ctx7.addInitScript(() => { try { if (!sessionStorage.getItem('cz.t7')) { sessionStorage.setItem('cz.t7', '1'); localStorage.setItem('cz.consent', JSON.stringify({ terms: '2026-12-17', privacy: '2026-11-29', at: 'x' })); localStorage.setItem('cz.lang', 'lv'); } } catch (e) {} });
     await ctx7.route('**/*', routeAll);
     const pg = await ctx7.newPage();
     await pg.goto('https://app.test/index.html');
@@ -597,7 +605,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   if (res.app && res.app.cardCollapse !== 'true/true/true/true') bad.push('maršruta kartītes saraušana / spidometrs meklējot: ' + (res.app && res.app.cardCollapse));
   if (res.app && res.app.parkCollapse !== 'true/true') bad.push('stāvēšanas paneļa saraušana: ' + (res.app && res.app.parkCollapse));
   if (res.app && res.app.turnArrow !== 'true/true/true') bad.push('pagrieziena bulta: ' + (res.app && res.app.turnArrow));
-  if (res.app && !/alert:police/.test(res.app.alertImg || '')) bad.push('brīdinājuma ikona netika uzzīmēta');
+  if (res.app && !/alert:police/.test(res.app.alertImg || '')) bad.push('brīdinājuma ikona netika uzzīmēta — ' + res.app.alertDiag);
   if (!Array.isArray(res.layers) || res.layers.length < 10) bad.push('par maz slāņu: ' + JSON.stringify(res.layers).slice(0, 80));
   for (const l of logs) if (l.startsWith('PAGEERROR')) bad.push(l.slice(0, 200));
   // A10
@@ -661,9 +669,9 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   // B23
   { const N = res.notice || {};
     const f = N.first || {}, a = N.afterOk || {}, r = N.reload || {};
-    if (f.gate || !f.bar || f.items !== 2 || !f.map || !N.moreOpen) bad.push('Piekrišana: piekrita 2026-11-29 → bez loga, josla ar 2 izmaiņām, karte strādā: ' + JSON.stringify(N));
+    if (f.gate || !f.bar || f.items !== 1 || !f.map || !N.moreOpen) bad.push('Piekrišana: piekrita noteikumiem 2026-12-17, politikai 2026-11-29 → bez loga, josla ar 1 izmaiņu, karte strādā: ' + JSON.stringify(N));
     else if (!(N.reloadOpen || {}).bar) bad.push('Piekrišana: neaizvērta josla nākamajā atvēršanā jārāda vēlreiz: ' + JSON.stringify(N));
-    else if (N.title !== 'Atjaunināti noteikumi un privātuma politika') bad.push('Piekrišana: joslas virsraksts (abi dokumenti): ' + JSON.stringify(N));
+    else if (N.title !== 'Atjaunināta privātuma politika') bad.push('Piekrišana: joslas virsraksts (tikai politika): ' + JSON.stringify(N));
     else if (a.bar || r.bar || r.gate) bad.push('Piekrišana: pēc „Sapratu” josla vairs nerādās: ' + JSON.stringify(N));
     else console.log('Piekrišana: josla bez loga, karte strādā; neaizvērta — rādās vēlreiz; pēc „Sapratu” — pazūd');
   }

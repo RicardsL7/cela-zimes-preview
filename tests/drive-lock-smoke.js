@@ -6,13 +6,14 @@
 //   4) Apstājas (< 5 km/h ≥ 3 s) → kartīte pazūd; nākamajā braucienā atkal slēgts.
 // Lietošana: node tests/drive-lock-smoke.js <repo mape> [izvades prefikss]
 const { chromium } = require('playwright');
+const { guardedLaunch } = require('./prod-guard.js');   // 17.12: produkcijas datubāze bloķēta
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || '.'), OUT = process.argv[3] || '/tmp/drive-lock-smoke';
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dde' } }] };
 const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.png') ? 'image/png' : f.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ timezoneId: 'Europe/Riga', serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   const v = { terms: (authSrc.match(/CZ_TERMS_VERSION\s*=\s*['"]([^'"]+)/) || [])[1], privacy: (authSrc.match(/CZ_PRIVACY_VERSION\s*=\s*['"]([^'"]+)/) || [])[1] };
@@ -51,8 +52,9 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
   await openSettings();
   res.stoppedSettings = (await look()).settings;
   // 2) brauc
-  await speed(50); await page.waitForTimeout(1500);
-  res.drivingSettingsClosed = !(await look()).settings;
+  // 16.12.2026: gaida, līdz aizveras (≤ 3 s), nevis fiksētas 1,5 s — lēnā CI taimeris kavējās (nestabils tests)
+  await speed(50);
+  res.drivingSettingsClosed = await page.waitForFunction(() => document.getElementById('settings').hidden, null, { timeout: 3000 }).then(() => true, () => false);
   await page.click('#searchInput'); await page.keyboard.type('Liepāja'); await page.waitForTimeout(200);
   res.drivingSearch = Object.assign(await look(), { typed: await page.inputValue('#searchInput') });
   await page.screenshot({ path: OUT + '-card.png' });
@@ -70,7 +72,7 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
   // 4) apstājas, tad atkal brauc
   for (let i = 0; i < 5; i++) { await speed(0); await page.waitForTimeout(1000); }
   res.afterStop = await page.evaluate(() => ({ moving: driveLock.moving, passenger: driveLock.passenger }));
-  await speed(40); await page.waitForTimeout(1500);
+  await speed(40); await page.waitForFunction(() => driveLock.moving, null, { timeout: 3000 }).catch(() => {});
   const before = await page.inputValue('#searchInput');          // pasažiera ievadītais paliek, jaunu teksta nav
   await page.click('#searchInput'); await page.keyboard.type('Ogre'); await page.waitForTimeout(200);
   res.nextDrive = Object.assign(await look(), { before, typed: await page.inputValue('#searchInput') });

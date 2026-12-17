@@ -1106,41 +1106,108 @@ brīžiem atbild 0,1–0,3 s, brīžiem atdod „200” ar kļūdas lapu. Lietot
 - Brīdinājums (`tools/osm-stale.sh`, pēc katras palaišanas): ja dati vecāki par 48 h (2 naktis pēc kārtas) — GitHub issue
   ar @pieminējumu (e-pasts) un neizdevies darbs; kad dati atkal svaigi — issue aizveras pats.
 - Tests: `tests/osm-fetch-test.sh` (curl / osmium aizstāti; izsauc run.js).
-## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
 
-- Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
-  lēmumi: redzētais paziņojums — tikai ierīcē; citu braucēju redzēšana — līgums (b), kā līdz šim; B3 atbildes — **3 mēneši**
-  (arī pēc atsaukšanas ne ilgāk); B1 — „Beta: palīgs, nevis juridiska garantija”.
-- `auth.js`: `consent: true / false` katrai izmaiņai; logs tikai jaunam lietotājam un pēc `consent: true`; citādi josla. B23 14 dienu
-  noteikums noņemts. `consents.js` + iestatījumi „Privātums” (ātruma dalīšana, „Rādīt mani citu kartē”; vēlāk B3, B1).
-- Privātuma politika un noteikumi 2026-12-05 (paziņojums, bez jaunas piekrišanas) LV / EN / RU: juridiskie pamati, brīvprātīgās
-  funkcijas, B3 un B1 apraksts, jauna izmaiņu kārtība. **Teksti jāapstiprina juristam pirms merge** (saraksts vecais → jaunais).
-- **Vienkāršotā UX (05.12.2026 vakarā, īpašnieka uzdevums):** pirmais ekrāns ar „Pēc izvēles” slēdžiem (izslēgti) un vienu pogu
-  „Piekrītu un turpināt”; ikdienā bez logiem (ātruma dalīšanas uznirstošais jautājums noņemts); brīvprātīgās funkcijas — kopā ar
-  darbību („Piekrītu un …”, `czFeatureUse`), bez „Ne tagad / 30 dienas”; josla tikai būtiskām izmaiņām (`material: true`) un vienu
-  reizi; nebūtiskās — tikai dokumentā un „Privātums” → „Kas mainījies”. Politikas §6 un §10, noteikumu §8 un §9 pielāgoti (LV / EN / RU).
-  **Merge — tikai pēc jurista apstiprinājuma un īpašnieka preview testa.**
-- SQL nav. Testi: run.js 337/337, SQL 1492/1492, karte (pirmais ekrāns ietilpst ekrānā, josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
+## V12 no audita 09.12 — monitorings (zars `monitor-reliable`, 11.12.2026)
 
-## PR #7 — jurista labojumi (09.12.2026)
-Jurists apstiprināja ar labojumiem: (1) precizējumi — paziņojums bez piekrišanas; jauns nolūks / saņēmējs — informēt pirms,
-piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekrišana vai pārtraukt lietošanu (ekrāns paliek kodā);
-(2) B1 / B3 politikā „vēl nedarbojas”; pirms palaišanas — B3 pamats un B1 žurnālu pārbaude (B1 PR laikā); (3) noteikumu
-7. punkts par monētām un tēliem; (4) josla — līdz aizvēršanai (tests); (5) redakcionāli labojumi. Pārbaudot tekstu pret kodu,
-precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
-konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
-Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
+- **Problēma:** GitHub „Uzraudzība” (`23 * * * *`) reāli palaiž ik ~10 h (min 5,2 h, max 26 h; 10.12. 09:49 → nākamā > 14 h).
+- **Īpašnieka lēmums (11.12):** ārējais uzraugs — UptimeRobot (bezmaksas, ik 5 min, e-pasts); kontu reģistrē īpašnieks pats.
+- **Kas izdarīts:** `docs/UZRAUDZIBA.md` — precīzi iestatījumi (Keyword monitors uz `cz_health` ar GET `?apikey=` publisko atslēgu,
+  „Keyword does not exist”, 5 min; otrs — growlab.cc). Pārbaudīts: GET ar `?apikey=` strādā (testa projekts → `cleanup_ok: true`).
+  GitHub darbs paliek kā rezerve (komentārs), MIGRATIONS.md atjaunots. Tests „10.12 V12”: adrese dokumentā sakrīt ar `rides-config.js`.
+- **11.12.2026 — salabots:** īpašnieks izveidoja UptimeRobot monitorus, abi „Up”: 1) „Ceļa Zīmes serveris” — Keyword uz
+  `cz_health`, ik 5 min, e-pasts; 2) growlab.cc — HTTP (bez atslēgvārda: vietne aiz Cloudflare Access, redzama tikai PIN lapa).
 
+## V11 no audita 09.12 — nakts OSM dati, 10.–11.12. pārbaude (zars `osm-mirror`, 11.12.2026)
 
+- **10.12. (ieplānotā, sākās 15:22 UTC, nevis 01:17 — GitHub aizkavē):** neizdevās. Geofabrik no GitHub nebija sasniedzams
+  (`curl: (7) Failed to connect … port 443`), un rezerve nebija iespējama — `main` zarā vēl nebija iepriekšējā izraksta
+  kešatmiņas (rezerve PR #12 apvienota 09.12.; kešatmiņa no `osm-fallback` zara `main` nav redzama). Dati palika 09.12.
+  (39 h — brīdinājuma robeža 48 h nav sasniegta, issue pareizi netika atvērts).
+- **11.12. (sākās 16:24 UTC):** izdevās no Geofabrik (izraksts 10.12. 21:21 UTC), dati `main` iesūtīti (`e0db652`), un **izraksts
+  saglabāts kešatmiņā `lv-osm-48824536587`** — no šī brīža, ja Geofabrik nav sasniedzams, darbojas rezerve (iepriekšējais +
+  OSM ikdienas izmaiņas).
+- **Labojums (`tools/osm-fetch.sh`):** ja kešatmiņas nav, Geofabrik mēģina vēl 3 reizes ik 5 min (10.12. gadījums), tikai tad
+  kļūda; ar kešatmiņu — negaida, uzreiz rezerve. Testi `tests/osm-fetch-test.sh` +3.
+- **Paliek:** GitHub ieplānotie darbi kavējas (tāpat kā V12) — dati atjaunojas 1× dienā, bet ne 04:17; brīdinājums pēc 48 h strādā.
 
-## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
+## Z8 no audita 09.12 — atcelšanas skripti vecākām migrācijām (15.12.2026)
 
-- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
-  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
-  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
-  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
-- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
-- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
+- Lēmums: Nr. 1–42 atcelšanas skriptus **neraksta** (pamata tabulas ar lietotāju datiem, uz tiem balstās 43–…; atcelšana būtu
+  bīstamāka par kļūdu). Ko darīt — supabase/MIGRATIONS.md „Atcelšana — kuriem failiem ir skripts”: kļūda funkcijā → labo uz priekšu
+  ar jaunu migrāciju; dati sabojāti / vajag vecāku shēmu → rezerves kopija. Nr. 43–… — skripts obligāts (6. solis „Kā uzrakstīt”).
+- supabase/rollback/README.md; tests run.js „Z8” (dokuments atbilst failiem, katram skriptam ir migrācija). SQL nav mainīts.
+
+## Z9 no audita 09.12 — anonīmo kontu dzēšana pēc 180 d. (15.12.2026)
+
+- Problēma: dzēšana (`cz_anon_cleanup`, Nr. 32, katru nakti) produkcijā vēl neko nav dzēsusi — vecākais konts jaunāks par 180 d.;
+  tāpēc nav redzams, vai tā tiešām strādā.
+- tools/anon-cleanup-check.sql (tikai lasa): anonīmo kontu skaits, vecākais konts, **pirmās iespējamās dzēšanas datums**,
+  dzēšami tagad, plānotājs, pēdējā palaišana, 7 dienu kopsumma (žurnāls glabājas 7 d.); 4 „problēma” rindas (jābūt 0).
+- tests/anon-cleanup-check-test.sql (CI): pārbaude atbilst tam, ko dzēš `cz_anon_cleanup()` (pirms / pēc palaišanas,
+  šofera konts izlaists, plānotājs izslēgts → problēma). SQL migrācijas nav mainītas.
+- Produkcijā: īpašnieks palaiž pārbaudi → datums → atgādinājums dienu pēc tā (tad atkal pārbaude; „dzēsti” jābūt > 0 vai
+  „dzēšami tagad” 0).
+- Produkcijā 15.12.2026 (īpašnieks): 55 konti / 53 anonīmi; vecākais 2026-10-16; **pirmā iespējamā dzēšana 2027-04-14**; dzēšami 0;
+  plānotājs ieslēgts; pēdējā palaišana 15.12 02:23 UTC ok (0 / 0); 7 dienās 7 palaišanas; problēmas 0. Atgādinājums — 2027-04-15.
+
+## Z7 no audita 09.12 — MIGRATIONS.md atbilst produkcijai (zars `migrations-doc`, 10.12.2026)
+
+- `supabase/MIGRATIONS.md` teica „49 — sagatavots, nav palaists”, bet produkcijas `cz_migrations` ir ieraksts
+  `49 shop-1-daily.sql 2026-12-04 18:59` (pārbaudīts 09.12.2026, tikai SELECT). Tagad: „palaisti visi 1–49”, ar datumu.
+- Augstāk (sadaļā „Dienas veikals”, 04.12.2026) rinda „produkcijā NAV palaists” bija patiesa tajā brīdī — 18:59 tas palaists.
+- Tikai dokumentācija; produkcijā nekas nav mainīts.
+
+## Z11 no audita 09.12 — CI scenāriji, kad serveri nestrādā vai „karājas” (zars `ci-outages`, 10.12.2026)
+
+- Jauns CI tests `tests/outage-smoke.js` (Playwright): 9 ārējie serveri (kartes stils, Google Fonts, Supabase, Overpass,
+  laikapstākļi, Photon, Nominatim, OSRM, OSM API) × „503” un „neatbild” + visi vienlaikus = 20 scenāriji, ~1 min. Katrā:
+  karte gatava ≤ 15 s, izvēlne atveras ≤ 3 s, GPS mērījums apstrādāts, nav lapas kļūdu.
+- `KNOWN` — 5 scenāriji, kas main zarā vēl neiziet, jo labojumi gaida apvienošanu: fonts hang (A1, PR #14), style err /
+  style hang (A2, PR #15), all err / all hang (A1 + A2). Ja zināmais scenārijs sāk strādāt, tests krīt — labojuma PR to izņem
+  no saraksta. Pārbaudīts: main + PR #14 + #15 — visi 5 iziet.
+- Pārējie Z11 punkti jau ir savos PR: Mapillary „karājas” — `tests/mly-smoke.js` (PR #16), „zīme beidzas krustojumā” —
+  run.js „10.12 K1” (PR #13).
+- Tests run.js „10.12 Z11”.
+
+## A1 no audita 09.12 — burti no lietotnes pašas lapas (zars `fonts-local`, 10.12.2026)
+
+- Google Fonts `<link>` (index.html, admin.html) bloķēja visu skriptu izpildi, ja fonts.googleapis.com neatbildēja (Playwright:
+  DOMContentLoaded > 30 s, tukšs ekrāns), un nosūtīja IP adresi Google jau pirms piekrišanas.
+- Tagad `fonts/` — Barlow 400/500/600/700 un Barlow Condensed 600/700 (jpt/barlow, SIL OFL 1.1), apgriezti latin + latin-ext
+  (196 KB kopā; pārlūks ielādē tikai vajadzīgo); `@font-face` ar `font-display: swap` — `style-gl.css`, `admin.css`; CSP
+  `font-src 'self'`, bez Google. Pārbaudīts: Google „karājas” → karte gatava 0,6 s, burti ielādēti, 0 pieprasījumu Google.
+- Privātuma politikā (2. un 7. punkts) Google Fonts vēl minēts — juridisks teksts, mainīt tikai ar īpašnieka atļauju.
+- Tests run.js „10.12 A1”.
+
+## Z3 no audita — Barlow fontam nav kirilicas (zars `cyr-font`, bāze PR #14 A1, 15.12.2026)
+
+- Krievu burti — **Fira Sans** (Barlow 400 / 500 / 600 / 700) un **Fira Sans Compressed** (Barlow Condensed 600 / 700), OFL,
+  tikai kirilica (~10 KB WOFF katrs), `@font-face` tajā pašā saimē ar `unicode-range` — latīņu burti Barlow, krievu Fira;
+  ielādējas tikai, ja lapā ir kirilica. `size-adjust` 96 / 97 % — tāds pats x-augstums kā Barlow. Platums: Fira ≈ Barlow (+2 %),
+  Compressed ≈ Barlow Condensed (+1 %). Avots un apgriešana — `fonts/README.md`.
+- WOFF (nevis WOFF2) — īpašnieka lēmums 15.12.2026: WOFF pietiek (atbalsta visi pārlūki, ~10 KB), WOFF2 nevajag.
+- Testi: run.js „15.12 Z3”; vizuāli — ui-fit krieviski (Z2) ekrānuzņēmumi: virsraksti vienā stilā.
+
+## A2 no audita 09.12 — kartes stils neielādējas (zars `map-style-down`, 10.12.2026)
+
+- Ja OpenFreeMap stils atbildēja ar kļūdu (piem. 503), lietotne pārgāja uz vienkāršo (rastra) karti, bet `RoadTracker`
+  saņēma `null` ceļu indeksu → katrā GPS mērījumā TypeError (`roads-gl.js`), `onFix` pārtrūka (ātrums, navigācija, satiksme).
+  Ja stils neatbildēja vispār, karte gaidīja bez ierobežojuma (Playwright: > 30 s).
+- Tagad: `RoadTracker.update` un `SignStore.setRoads` bez ceļu indeksa strādā bez piesaistes; stilam 8 s termiņš
+  (`BASEMAP_STYLE_MS`, pieprasījums tiek atcelts), tad vienkāršā karte; lietotājam paziņojums „Pilnā karte šobrīd nav
+  pieejama — rādu vienkāršo karti…” (LV/EN/RU) — startā un mainot stilu.
+- Pārbaudīts Playwright: 503 → karte 2,3 s, 0 kļūdu, GPS apstrāde turpinās, ziņa redzama; neatbild → vienkāršā karte ~9 s.
+- Tests run.js „10.12 A2”.
+
+## A3 no audita 09.12 — Mapillary neatbild (zars `mapillary-timeout`, 10.12.2026)
+
+- `fetchMapillaryTile` gaidīja bez ierobežojuma: ja Mapillary neatbildēja, „Ielādē zīmes…” un `mlyLoading` palika uz visu
+  sesiju (zīmes vairs nekad neielādējās), un „Vai drīkstu šeit stāvēt?” palika „Pārbaudu vietu…”.
+- Tagad: flīzēm 8 s termiņš (`MLY_TILE_MS`, ar atbildes saturu, pieprasījums tiek atcelts) → kļūda, un esošā atkārtošana
+  ar pieaugošu pauzi (A13) mēģina vēlreiz; zīmes foto — 10 s (`MLY_PHOTO_MS`), neizdevies foto netiek paturēts kešatmiņā;
+  stāvēšanas pārbaude zīmes gaida ≤ 8 s (`PARK_MLY_MS`), un, ja neielādējās neviena flīze, virzienus negaida — atbilde no OSM.
+- Testi: run.js „10.12 A3”; jauns CI tests `tests/mly-smoke.js` (Mapillary „karājas”): zīmju ielāde 8,0 s, stāvēšanas
+  atbilde 8,0 s (main: zīmes > 20 s un stāvēšana bez atbildes).
 ## Navigācijas logi pēc laika (zars `nav-smart`, 05.12.2026) — preview, produkcijā vēl nav
 
 Īpašnieka uzdevums pēc brauciena: (1) pagrieziena logs ikdienā nav redzams, parādās ~30 s pirms pagrieziena (150…1000 m), paliek
@@ -1158,6 +1225,373 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - `navAlertsDecide`: aptuvenam nav „pārsniegts” (sarkanais logs) un nav pīkstiena — kā B4 spidometrā; skaitlis logā pelēks
   ar „≈” (`.ns-limit.approx`). Drošam — kā līdz šim.
 - Zars pārbāzēts uz main (A8). Tests run.js „10.12 K2”.
+## V1 no audita 09.12 — meklēšana, kad serveri „karājas” (zars `search-wait`, 11.12.2026)
+
+- **Problēma:** ja Photon / Nominatim / OSRM „karājas”, kļūdas ziņa parādās tikai pēc 10–20 s, līdz tam saraksts tukšs bez norādes.
+- **Meklēšana (`app-gl.js`):** sarakstā uzreiz „Meklē…” (LV / EN / RU); „Meklēt” kopā ≤ 10 s — Photon ≤ 2 s, Nominatim ar
+  atlikušo laiku (`SEARCH_TOTAL_MS`, `searchLeft`), tad „Meklēšanas serveri šobrīd neatbild — pamēģini pēc brīža.”
+- **Maršruts (`nav.js`):** galvenais serveris ≤ 7 s, rezerve paralēli no 3. s → kopā ≤ 10 s (agrāk ≤ 14 s); „Meklē maršrutu…” jau bija.
+- **Tests (`tests/search-smoke.js` 5. solis):** visi serveri karājas → „Meklē…” pēc 0,4 s, kļūdas ziņa pēc 10,0 s; maršruts — 10,0 s.
+## V2 no audita 09.12 — Mapillary kļūmes laikā (zars `mly-quiet`, 11.12.2026)
+
+- **Problēma:** kamēr Mapillary nestrādā, „Ielādē zīmes…” mirgo ik 5 s – 2 min (atkārtojumi) bez paskaidrojuma.
+- **Labojums:** `app-gl.js` — atkārtojumos kļūmes laikā indikators netiek rādīts (tikai pirmajā mēģinājumā);
+  `mapillary.js` `mlyDownNotice()` — vienreiz ziņa „Zīmju serveris (Mapillary) šobrīd neatbild — kartē var trūkt dažu zīmju.
+  Mēģināšu vēlreiz fonā.” (LV / EN / RU), ne biežāk kā reizi 30 min. Pēc atjaunošanās — parastais indikators.
+- **Tests:** run.js „11.12 V2” (4 kļūmes pēc kārtas → 1 indikators, 1 ziņa; pēc 30 min — vēl 1; pēc atjaunošanās — indikators).
+## V9 no audita — pirmā atvēršana (zars `perf-first-open`, 14.12.2026)
+
+- **Mērījums** (`tests/first-open.js`: būvētā vietne, gzip + ETag kā GitHub Pages, Chromium, Rīga; pirms → pēc):
+  līdz lapas „load” 82 → 76 faili, **1377 → 1202 KB gzip**; pirmajās 15 s **143 → 81 pieprasījums, 2040 → 1530 KB gzip (−25 %)**;
+  JS atmiņa 23–24 MB.
+- **Galvenais cēlonis:** sw.js uzstādīšana pirmajā atvēršanā ar `cache: 'reload'` lejupielādēja visus ~63 lietotnes failus
+  otrreiz (arī MapLibre, robežas, i18n) — tieši tad, kad lādējas karte. Tagad: versijas faili (`?v=`, `vendor/`) — no pārlūka
+  kešatmiņas (`default`), pārējie — `no-cache` (ETag → 304, tātad vienmēr svaigi); sw.js reģistrē pēc „load” + miera (≤ 3 s).
+  Paliek 1 dublikāts — `maplibre-gl-worker.mjs` (Chromium moduļu darbinieka skriptu kešatmiņā neliek).
+- **Robežas (borders.json, 178 KB gzip):** pēc lapas „load” un `priority: 'low'` (līdz tam valsts nezināma — droši).
+- **Iespējams uzlabojums nākotnē (īpašnieka lēmums 14.12.2026 — pagaidām NEDARĪT, ieguvums par mazu pret risku pazaudēt zīmes):**
+  zīmju šūnās (`data/osm-signs`, Rīgā 5 faili, 328 KB gzip / 2,6 MB) atmest tagus, ko lietotne nelasa (piem. `surface`, `lit`,
+  `sidewalk*`, `cycleway*`, `lanes*`) — ~20 % mazāk gzip. Tagus lasa vairākas funkcijas (`classifyNode`, `readTimeRules`,
+  `readOsmAlert` ar `name`, `parseMaxspeed`, `speedCondition`). Darīt TIKAI ar testu, kas visām Latvijas šūnām pierāda, ka
+  `processOsmElements` rezultāts nemainās: tās pašas zīmes (vieta, veids, vērtība), tie paši ceļu ātrumi un nosacījumi,
+  laika noteikumi un brīdinājumi.
+- **V9 pabeigts** (īpašnieka lēmums 14.12.2026).
+- Testi: run.js „11.12 V9” (sw.js kešatmiņas režīmi, robežas pēc „load”), B14 pwa.js (reģistrē pēc „load”); bezsaistes tests ✓.
+
+## Z1 no audita 09.12 — maršruta alternatīvu teksts EN / RU (zars `route-alt-i18n`, 10.12.2026)
+
+- Maršruta alternatīvu kartītē attālums, sastrēgumi un barjeras bija salīmēti vienā tekstā („1.2 km · bez sastrēgumiem ·
+  bez barjerām”), tāpēc tulkotājs neatrada „· bez sastrēgumiem” un „· bez barjerām” — angliski un krieviski palika latviski.
+- Tagad katra daļa savā `<span>` (`drawAltRoutes`, app-gl.js) — tulkojas: „1.2 km · no traffic jams · no barriers”,
+  „1,2 км · без пробок · без шлагбаумов”. Tulkojumi jau bija vārdnīcās.
+- Tests run.js „10.12 Z1”; Playwright LV / EN / RU pārbaudīts.
+
+## Z5 no audita 09.12 — pieskāriena laukums ≥ 44 px (zars `touch-targets`, 10.12.2026)
+
+- Aizvēršanas pogas („Aizvērt” 6 logos) bija 30 px augstas, iestatījumu „Gatavs” — 34 px, navigācijas „Beigt” — 39 px.
+- Tagad visas ≥ 44 px augstas (style-gl.css). Negatīvā atkāpe kompensē papildu augstumu — logu galvas augstums nemainās
+  (30 / 48 / 52 px kā līdz šim); `flex-shrink: 0`, lai garā virsrakstā poga nesaraujas. „Beigt” pati kļuvusi 5 px augstāka,
+  navigācijas josla — tā pati (58–59 px).
+- Pārbaudīts Playwright: LV / RU 375 px, EN 412 px — visas 8 pogas 44 px. Tests run.js „10.12 Z5”.
+
+## Nestabils tests: run.js A2 / A3 termiņu testi Windows CI (16.12.2026)
+
+- Kurš: CI darbs „JS testi (windows-latest)”, `node tests/run.js`; testi „10.12 A2: kartes stils neielādējas …” un
+  „10.12 A3: Mapillary neatbild …”.
+- Kurā solī: A2 — `loadBasemapStyle('dark', 80)` ar „neatbildošu” fetch; A3 — `fetchMapillaryTile(1, 2, 'x', 80)`.
+  Abi prasa, lai kļūda pēc 80 ms termiņa atnāk ātrāk par 1500 ms un pieprasījums būtu atcelts.
+- Kāda kļūda: „neatbild → vienkāršā karte pēc termiņa, pieprasījums atcelts” un „flīze: neatbild → kļūda pēc termiņa,
+  pieprasījums atcelts” — neizpildījās (PR #17 zarā, commit 22e8849). Ubuntu tajā pašā palaišanā — izdevās; Windows
+  atkārtoti palaižot — izdevās.
+- Vēl NAV noskaidrots: lēns Windows CI (laika robeža 1500 ms) vai īsta kļūda termiņa / atcelšanas loģikā. Pagaidām neko nemaina.
+
+## V5 no audita 09.12 — braucot nevar rakstīt un mainīt iestatījumus (zars `drive-lock`, 10.12.2026)
+
+- Agrāk braucot varēja rakstīt meklēšanā, mainīt iestatījumus un aizpildīt „Braukt kopā” formas / čatu (slēgta bija tikai Garāža).
+- Tagad `drive-lock.js`: kad brauc (≥ 10 km/h; brīvs, kad < 5 km/h ≥ 3 s — kā Garāžai), meklēšanā rakstīt nevar, iestatījumi
+  un „Braukt kopā” neatveras (atvērti — aizveras); kartīte „Braucot rakstīt un mainīt iestatījumus nevar” ar „Esmu pasažieris”
+  (atbloķē līdz apstāšanās brīdim) un „Labi”. Braucot ievadīts teksts (ārēja tastatūra, IME) tiek atcelts.
+- Neskarts: karte, navigācija, „Ziņot” (atlikts līdz A5), „Atrast tuvumā”, „Vai drīkstu šeit stāvēt?”, Garāžas slēgšana.
+- Testi: run.js „10.12 V5”, CI `tests/drive-lock-smoke.js`.
+
+## V4 no audita 09.12 — ainavas režīms (zars `landscape`, 10.12.2026)
+
+- Ainavā (telefons turētājā, 844×390) paneļi aizsedza gandrīz visu karti un bultu; navigācijā bulta bija zem apakšējās joslas.
+- Tagad (`@media (orientation: landscape) and (max-height: 500px)`, style-gl.css „V4”): meklēšana, navigācijas kartīte,
+  apakšējā josla, maršruta kartīte, jautājumu kartītes un visi paneļi — kreisajā kolonnā (min(380 px, 46 %)); spidometrs —
+  kartes daļas apakšā pa kreisi. `layout.js`: kartes atkāpe no kreisās = kolonna (kamera, maršruta un stāvēšanas skati,
+  „Atrast tuvumā”), mainot orientāciju — atjauno. Portretā nekas nemainās (pārbaudīts ar to pašu testu).
+- Pārbaudīts Playwright 844×390 un 667×375: bulta redzama visos 9 stāvokļos, redzami 40–80 % kartes (agrāk 31–36 % ar paneli,
+  navigācijā bulta paslēpta). Testi: run.js „10.12 V4”, CI `tests/landscape-smoke.js`.
+
+## Nestabils tests: drive-lock-smoke — „iestatījumi neaizvērās, sākot braukt” (16.12.2026)
+
+- Kurš: CI darbs „Kartes dūmu tests (MapLibre)”, solis `node tests/drive-lock-smoke.js`.
+- Kurā solī: 2) „brauc” — iestatījumi atvērti stāvot, tad `onFix(…, 50 km/h)` un 1500 ms gaidīšana; jābūt aizvērtiem.
+- Kāda kļūda: `drivingSettingsClosed: false` (pārējie soļi pareizi) — PR #22 zarā, commit 2c30bf9. Atkārtoti palaižot — izdevās;
+  lokāli 6 / 6 reizes izdevās.
+- Vēl NAV noskaidrots: lēns CI (1500 ms nepietiek, braukšanas noteikšanai vajag vairākus punktus) vai īsta kļūda
+  (`driveLockApply` / `toggleSettings`). Pagaidām neko nemaina.
+
+## K1 no audita 09.12 — ātruma zīmes darbība līdz tuvākajam krustojumam (zars `speed-junction`, 10.12.2026)
+
+- Likums (LV, CSN 269. p.): 323. zīme darbojas no zīmes līdz tuvākajam krustojumam aiz tās; ja krustojuma nav — līdz 520. / 556.
+  zīmei; zīme pirms apdzīvotas vietas — līdz 519. / 555. zīmei; nebeidzas pie izbrauktuvēm no pagalma / stāvvietas / DUS un
+  lauku / meža ceļiem. Agrāk lietotne zīmi turēja līdz nogriešanās (brīvi) vai 2 km (navigācijā) — arī aiz krustojumiem.
+- **Valsts dati:** `data/countries.js` LV `speed.signZone: 'junction'` (avots — CSN 269); `slSignZoneAt()`. Citām valstīm datu
+  nav — tur kā līdz šim (jauna valsts = jauns datu ieraksts).
+- **Krustojumi:** `signs-gl.js` `_trackJunctions()` — ceļu indeksa `walk()` (vairāk par vienu turpinājumu, bez `service` un
+  lauku ceļiem) → garām pabraukto krustojumu žurnāls; `_junctionAfter()` — krustojums aiz zīmes braukšanas virzienā.
+- **Brīvā braukšana:** atmiņa beidzas krustojumā aiz zīmes; apdzīvotas vietas sākuma zīme to tur līdz beigām.
+- **Navigācija:** `signs.routeSpeedSign(along)` aizstāj `lastRouteSignBefore(…, 2000)`: ņem vērā arī beigu un apdzīvotas vietas
+  zīmes (agrāk navigācijā ignorētas) un krustojumu aiz zīmes. Kad zīme beidzas — OSM vai valsts noklusējums (≈, nebrīdina).
+- Testi: run.js „10.12 K1” (5), F7 testi — valstij bez datiem.
+## V13 no audita — ja ierīce nedod GPS ātrumu (zars `gps-speed`, 15.12.2026)
+
+- **Problēma:** `coords.speed = null` (daži pārlūki / ierīces) → spidometrs „–”, nav ātruma arī navigācijai, „jautāt pēc brauciena”, stāvēšanai.
+- **Labojums (`speedlimit.js` `GpsSpeedEstimate`, `app-gl.js` `onPosition`):** ja ierīce ātrumu nedod — aptuvens ātrums no pēdējo ≤ 5 s
+  GPS punktiem (pēc GPS laikspiedoliem, ≥ 2 s): precizitāte > 30 m → logs no jauna; pārvietojums ≤ trokšņa → 0; > 300 km/h → null.
+  Ierīces ātrums vienmēr noteicošais.
+- **Drošībai:** aptuvenais ātrums spidometrā ar „≈” (aria: „Tavs ātrums aptuveni …”), bet **ātruma pārsniegšanas brīdinājums no tā
+  neskan** (kļūdains GPS punkts nedrīkst dot viltus trauksmi). Ja vajag brīdinājumu arī tad — atsevišķs lēmums (piem. tikai ar ±10 m).
+- **Testi:** run.js „15.12 V13” (13 m/s Rīgā, Tromsø, Sidnejā, pie antimeridiāna; stāvot; 120 km/h; vājš punkts; lēciens; 5 s logs),
+  map-smoke „V13” (Playwright: 13 m/s bez ātruma → „≈47”, nav „over” pie 20 km/h ierobežojuma; ierīces ātrums → bez „≈”).
+## Z6 (1. daļa) — „Vai drīkstu šeit stāvēt?” angliski / krieviski bez latviešu teksta (15.12.2026)
+
+- Atrasts ar B1 testu (Z6, PR #41), bet attiecas uz parasto stāvēšanas kartīti — tāpēc atsevišķi no main, bez B1.
+- i18n.js tulkotājs: „a — b” un „a, b” pa daļām (daļa pēc „ — ” vispirms kā „— …”); simbols priekšā — pirms „ · ” dalīšanas;
+  blakus „ · ” daļas, kas kopā ir vārdnīcā, tulko kopā. Precīzie un {*} tulkojumi joprojām pirmie.
+  Piem. „Pārliecība: zema — mašīnas virziens nav zināms, OpenStreetMap dati nav ielādēti”, „… · nepāra datumos — tagad ir spēkā”.
+- parking.js: „{*} visu diennakti” un „zīme {*} m aiz tevis” — viens teksts ar mainīgo; parkVerdict atdod `stop` / `paid`
+  (B1 tos izmanto JĀ / NĒ virsrakstam, nevis latviešu teksta salīdzināšanu).
+- Tests run.js „Z6”: 11 stāvēšanas situācijas (parkVerdict) angliski un krieviski — neviena latviešu burta; tulkotāja vienības tests.
+- Latviešu teksti ekrānā nav mainīti.
+## Z2 no audita — krievu teksts mazos ekrānos (zars `ru-small`, 15.12.2026)
+
+- **Jauns tests `tests/ui-fit.js` (CI):** LV / EN / RU × 360 / 375 / 390 px — navigācijas josla (sliktākais gadījums: „11:58 PM”,
+  „3 h 59 min · 123 km”), ziņošanas poga, meklēšanas vietturis, spidometra vienība, apakšējās pogas. Pirms labojuma krieviski:
+  vietturis nogriezts (327 > 238–268 px), „Сообщить” neietilpst (53 / 52 px), „km/h”; ar garu ceļu — laiks pieskaras „Завершить”.
+- **Labojumi:** spidometrā vienība pēc valodas (км/ч); „{*} h {*} min” tulkots („3 ч 59 мин”, agrāk „3 h 59 мин”); ierašanās
+  rinda lūst tikai pie „·” (daļas tulkotas, nedalāmas atstarpes); `#endNav` nesaspiežas, ≤ 400 px — mazāka atstarpe un burts;
+  RU pogas 56 px; meklēšanas lauks ≤ 380 px — mazāka iekšējā atstarpe + daudzpunkte; RU vietturis „Куда едем? Введите адрес”.
+- Ekrānuzņēmumi: CI artefakts nav; lokāli `node tests/ui-fit.js . /tmp/fit` → /tmp/fit-<valoda>-<platums>.png.
+- **Atklājums (CI, 15.12):** fontam Barlow nav kirilicas — krievu teksts tālrunī vienmēr ir rezerves fontā (Android Roboto, iOS SF),
+  kas ir platāks. `tests/ui-fit.js` tāpēc mēra ar platāko izplatīto (DejaVu Sans) — vienāds rezultāts lokāli un CI. RU pogas labajā
+  pusē 60 px, uzraksts 9,5 px; ≤ 370 px — ielas lauks 35 %, ierašanās 13 px. czLocale: nederīgs pārlūka kods („en-US@posix”) vairs nekļūdās.
+## Z12 no audita 09.12 — nelietots kods (15.12.2026)
+
+- Izmesti 12 neizmantoti nosaukumi (tsc TS6133): `gpsErrorText`, `wasOff`, `cachedRoute` (app-gl.js; `cachedRoutes` paliek),
+  `placeIconUrl` + 3 neizmantoti `c` (places.js), `trafficOnRoute` (traffic-gl.js), `VEHICLE_PROFILES` (mapillary.js; 4 vārdnīcas
+  ieraksti), `ALERT_GROUP_COLORS`, `w` → arī `ALERT_SPECIAL_WAVE` (alerts.js), `relCase` (signs-gl.js, `install`; otrs `relCase` paliek).
+- tools/check-js.mjs: brīdinājumi tagad arī neizdodas (0 → jauns neizmantots nosaukums CI apstādina). Uzvedība nav mainīta.
+## V3 (lietotnes daļa) — radaru un policijas brīdinājumi pa valstīm, atsevišķi no main (16.12.2026)
+
+- Īpašnieka lēmums 16.12: V3 lietotnes daļu iznest no PR #31 atsevišķi, lai tā nonāk lietotājiem pirms SQL ķēdes (Nr. 50–56).
+- Tas pats kā #31 lietotnē: data/countries.js (22 valstis, avoti, `quality: 'secondary'`, `policeTerritories`, `policeReview`),
+  country.js `czPoliceOk` — policija tikai `allowed` valstīs (LV, LT, SE, NL, LU, CZ, ES, GB, US, CA); radari nerāda DE, FR, CH, LI
+  un NO, BE, IE, PL, PT, CY; paziņojumi `czEnforcementText` (vienreiz sesijā); kļūdas teksts `police_not_allowed`.
+- Servera pārbaude (report_create noraida policiju neatļautās valstīs, Nr. 54) — paliek PR #31. Līdz tam ziņot par policiju
+  neatļautā valstī var tikai, apejot lietotni (tieši API).
+
+
+## CI: mainītiem failiem jābūt kāpinātam ?v= (16.12.2026)
+
+- Atradums 16.12 (apvienojot #37): 6 faili main zarā mainīti, bet lapā ?v= palicis tas pats (divi zari abi kāpināja to pašu
+  versiju, git apvienoja bez konflikta). sw.js versiju failus glabā pēc adreses — ierīce varēja paturēt veco failu. Labots #37.
+- tools/check-versions.mjs: salīdzina ar bāzi (PR — bāzes commit, main — commit pirms push); katram mainītam failam, uz kuru
+  kāda lapa (*.html) atsaucas ar ?v=, versijai jābūt lielākai nekā bāzē. CI — darbā „Commit autori … ?v= versijas”.
+- Tests run.js „16.12: ?v= versijas” (kāpināts / nav / jauna atsauce / jauna lapa / samazināts).
+
+## drive-lock-smoke nestabilitāte — cēlonis un labojums (16.12.2026)
+
+- Cēlonis: braukšanu pārbaudīja tikai taimeris reizi sekundē (`setInterval(driveLockTick, 1000)`); tests pēc 50 km/h
+  gaidīja fiksētas 1500 ms. Izmērīts, palēninot procesoru: parasti 0,1–1 s, 16× — līdz 1,1 s, 24× — 1,6 s un 3,5 s
+  (taimeri aizkavē cits darbs). Aizslēgšana vienmēr nostrādāja, bet lēnā ierīcē — ar 1–3 s aizkavi.
+- Labojums (īpašnieka atļauja 16.12): app-gl.js `onFix` — `driveLockTick()` uzreiz katrā GPS punktā (taimeris paliek
+  apstāšanās noteikšanai); tests gaida, līdz iestatījumi aizveras (≤ 3 s). Pēc labojuma 24× palēninot — aizveras jau
+  tajā pašā GPS punktā; parastā ātrumā — ~1 ms. Tests run.js „16.12: braucot slēgts uzreiz katrā GPS punktā”.
+
+
+## Ainavā spidometrs kartes apakšējā kreisajā stūrī (16.12.2026, īpašnieka atradums iPhone Safari)
+
+- Problēma: ainavā (V4) spidometrs ar ātruma zīmi stāvēja kartes vidū — portreta noteikumi (`top: 140px`, navigācijā
+  `bottom: 120px`) bija specifiskāki par ainavas noteikumu un to pārrakstīja.
+- style-gl.css: ainavā spidometrs vienmēr kreisajā pusē (drošā zona — `--side-l` ietver iPhone izgriezumu, abos pagriezienos).
+  Miera stāvoklī — pašā apakšējā kreisajā stūrī (zem kolonnas kartītēm); navigācijā, kad apakšā josla ar „Beigt”, — blakus
+  joslai; pāreja plūstoša 300 ms (`left`, `bottom`), ar „samazināt kustību” — bez pārejas (īpašnieka norāde 16.12).
+- tests/landscape-smoke.js: jauns izmērs 750×340 (iPhone Safari ar rīkjoslu); pārbauda, ka spidometrs (ar zīmi) ir kartes
+  apakšējā pusē, nepārklājas ar meklēšanu, navigācijas kartīti, apakšējo joslu, maršruta kartīti, pogām, brīdinājumiem
+  un ir ≥ 40 px no bultas; miera stāvoklī — kolonnas apakšā (≤ 24 px no malas), navigācijā — pa labi no kolonnas;
+  pāreja `left` 0,3 s; „samazināt kustību” — 0 s. Ar veco CSS tests atrod 6 kļūdas.
+
+## Nestabilie testi A2/A3 (Windows) un kartes testa policijas ikona — cēlonis un labojums (17.12.2026)
+
+- **A2/A3 cēlonis:** run.js visus asinhronos testus palaiž vienlaikus vienā notikumu cilpā. A2/A3 ar 80 ms termiņu
+  mēra, vai kļūda atnāk ātrāk par 1500 ms, bet tajā laikā citi testi (tools/build.mjs, Nr. 48 dati, git diff) aizņem
+  cilpu — lokāli termiņš nostrādāja pēc 350–460 ms, lēnajā Windows CI > 1500 ms. Lietotnē kļūdas nav (pieprasījums
+  vienmēr atcelts, kļūda vienmēr atnāk). Turklāt A2/A3 nomaina kopīgo `global.fetch` / `global.self`, kamēr citi strādā.
+- **Labojums:** `testLate()` — A2 un A3 palaižas pa vienam pēc visiem pārējiem testiem; robežas nemainītas (80 ms /
+  1500 ms). Pēc labojuma termiņš nostrādā pēc 79–81 ms.
+- **Kartes tests:** lietotne brīdinājuma ikonu ielādē tikai redzamam punktam, bet tests kameru uz punkta nenovietoja
+  (to atstāja iepriekšējie soļi / GPS sekošana). Atkārtots lokāli: kamera aiz cita GPS punkta → „ikona netika uzzīmēta”.
+  Precīzu CI gadījumu pierādīt nevar (žurnāls pārrakstīts). Labojums: kamera uz brīdinājuma, gaida nosacījumu (avots
+  ielādēts, rep:t1 avotā, ikona) ≤ 10 s; kļūmes gadījumā izdrukā `alertDiag` (centrs, tālummaiņa, vai skatā, vai ielādēts).
+  Pārbaudīts arī ar to pašu kameras nobīdi un 6× palēninātu procesoru — izdodas.
+- Tests run.js „17.12: laika testi (A2, A3) — pa vienam pēc pārējiem”.
+- Lokāli (šajā vidē) kartes testā ir CSP „script-src-attr inline” pārkāpums arī uz tīra main — CI tā nav; nav saistīts.
+## Testi nesasniedz produkcijas datubāzi (17.12.2026)
+
+- **Atrasts:** pārlūka testi ielādē īsto lietotni ar produkcijas adresi (`RIDES_CONFIG`). Lielāko daļu pieprasījumu
+  testu maršruti atbildēja ar 503, bet ne visus: `errlog.js` kļūdu pieraksts (`rpc/client_error`, `keepalive`) lapas
+  aizvēršanas brīdī Playwright maršrutus apiet — lokāli tīkla starpniekserveris redzēja 2–8 savienojumus uz
+  `pkqusuoicxmwcgwsrdqy.supabase.co` vienā kartes testa palaišanā. Produkcijā testu ierakstu nav (pārbaudīts 17.12 —
+  sk. „Kļūdu žurnāls produkcijā strādā” zemāk); sargs vajadzīgs, lai tā paliktu.
+- **Labojums:** `tests/prod-guard.js` — `guardedLaunch(chromium, …)` visiem pārlūka testiem (arī E2E):
+  - produkcijas adrese pārlūkā neatrisinās (`--host-resolver-rules`, esošos noteikumus papildina);
+  - viltotas atbildes (503, CORS priekšpārbaude — 204): katram kontekstam; testa maršruts drīkst atbildēt / atcelt pats
+    (outage-smoke „neatbild”), bet `continue()` uz tīklu aizstāj ar viltotu; pārlūka līmenī (CDP Fetch) — arī tam,
+    ko konteksta maršruti nepārtver (keepalive pēc lapas aizvēršanas); first-open.js — caur CDP (bez Playwright
+    maršrutēšanas, kas izslēgtu kešatmiņu);
+  - **pārbaude:** produkcijas pieprasījums, kas nav atbildēts testā, vai pārlūka tīkla žurnālā (`--log-net-log`) īsts
+    mēģinājums (`URL_REQUEST_START_JOB`) → izdruka „TESTS MĒĢINĀJA SASNIEGT PRODUKCIJAS DATUBĀZI” un exit code 1.
+  - Node (`run.js`): `guardNode()` — īstais `fetch`, `http(s).request` uz produkciju → kļūda + tests krīt.
+- Pārbaudīts: ar sargu visos 11 pārlūka testos 0 mēģinājumu (starpniekserveris neredz nevienu); bez viltotām
+  atbildēm (`PROD_GUARD_OFF=1`) un keepalive gadījumā — pārbaude mēģinājumu noķer un tests krīt.
+- Tests run.js „17.12: neviens tests nesasniedz produkcijas datubāzi” (visi pārlūka testi caur `guardedLaunch`).
+- CI darbam „Kartes dūmu tests” kopējais laiks 15 → 20 min: visi testi izdevās, bet darbs pārsniedza 15 min artefakta
+  augšupielādes brīdī (jau agrāk 11,5–14 min). Testu gaidīšanas laiki nav mainīti.
+
+## Kļūdu žurnāls produkcijā strādā; testu ierakstu nav (17.12.2026)
+
+- Produkcijas `client_errors` (īpašnieka tikai lasošs vaicājums, 17.12): tabula tukša — nevienas testu rindas.
+- Pārbaude ar īpašnieka atļauju: viens ieraksts no growlab.cc caur lietotnes pašas `czReportError` (tieši kā
+  `errlog.js`: `POST rpc/client_error` ar publisko atslēgu) — serveris HTTP 200, `true`; tabulā: id 2,
+  2026-12-17 13:32:20 UTC, kind `report`, msg „cz pārbaude 17.12”, page `app`, Chrome 156. Kļūdu žurnāls strādā.
+- id = 2 → secībā pirms tam bijis tikai viens ieraksts kopš tabulas izveides — testi produkcijā nekad nav rakstījuši.
+  Tukšā tabula = pēdējās 30 dienās lietotnē nebija neapstrādātu kļūdu (lapa aiz Cloudflare Access, lieto gandrīz tikai
+  īpašnieks).
+- Testa ieraksts netiek dzēsts — izzudīs pats pēc 30 dienām (`cz-client-errors`, katru nakti).
+- Piezīme par 17.12 vaicājumu „client-errors-testi-parbaude.sql”: pazīme „versija nav main” bija kļūdaina — būvētā vietne
+  `ver` laukā sūta faila kontrolsummu (piem., `89f21b1830`), nevis numuru.
+
+## Z14: Supabase SQL redaktora uzmetumi (īpašnieka lēmums)
+
+- „Uzmetumus nedzēs nevienā projektā, es pats tos sakopšu” — Supabase „Untitled query” uzmetumus (produkcijā un testa
+  projektā) nedzēš neviens, izņemot īpašnieku.
+## A4 no audita 09.12 — jautājums par ziņojumu tikai pēc brauciena (zars `ask-after-drive`, 10.12.2026)
+
+- Īpašnieka lēmumi (10.12.2026): jautāt TIKAI pēc brauciena — mašīna stāv > 2 min vai navigācija pabeigta; pie luksofora /
+  sastrēgumā nekā; robežas valstu datos (`data/countries.js` `_default.reportAsk`); logs 60 min, ≤ 3 pēc kārtas, viens reizē,
+  starp jautājumiem (arī ar B3) ≥ 2 min; garāmbraukšanas atzīme serverī; vecās versijas atbildes braucot — noraidīt uzreiz;
+  sastrēgums — tāpat kā pārējie; „Ziņot” braucot — vēlāk ar A5; monētas +10 kā līdz šim.
+- SQL Nr. 50 `supabase/reports-3-ask-after-drive.sql` (+ atcelšana): `report_pass` (braucot, bez lietotāja darbības; pārbaudes kā
+  agrāk atbildei), `report_passes` (bez koordinātām, ≤ 2 h), `report_confirm` — tikai stāvot un ≤ 60 min pēc garāmbraukšanas
+  (`not_stopped`, `not_passed`, `too_late`); „JĀ” pagarina no garāmbraukšanas brīža. B3 → Nr. 51.
+- Lietotne: `reports.js` (`reportPassBlock`, `reportAskPick`, `reportAskRules`, `ReportsApi.pass`, kopīgs `CZ_STOP_ASK`),
+  `app-reports-gl.js` (garāmbraukšana fonā; stāvēšana pēc ātruma un vietas ≤ 40 m; kartīte JĀ / NĒ / Nezinu bez skaitītāja;
+  sākot braukt — pazūd), `alerts.js` (`questionAfter`), `app-gl.js` (navigācija pabeigta → `reportNavArrived`).
+  Serveris bez Nr. 50 → jaunā lietotne nejautā vispār. Izvietošana: vispirms SQL, tad lietotne.
+- Preview ar testa projektu (`CZ_PREVIEW_TESTDB`, tools/build-preview.mjs) — ziņojumi un atbildes strādā kā īstajā lietotnē.
+- Privātuma politikas teikums — `docs/JURISTAM.md` (juridiskais teksts nav mainīts).
+- Testi: run.js „10.12 A4” (2), SQL `tests/ask-after-drive-test.sql` (27), CI `tests/ask-smoke.js`.
+
+## A6 no audita 09.12 — monētu krāpšana (zars `coin-guard`, SQL Nr. 51, 10.12.2026)
+
+- **Problēma:** anonīms konts izveido 10 ziņojumus ik 333 m, otrs konts tos „apstiprina” ar viltotu GPS → 100 monētas dažās
+  sekundēs; ziņojumi citiem izskatās apstiprināti.
+- **Īpašnieka lēmumi (10.12):** A6 = Nr. 51, B3 → Nr. 52; monētas no 7 dienām veciem kontiem; kontu pāris ≤ 3 reizes 7 dienās;
+  jauna konta „JĀ” neskaitās.
+- **SQL (`reports-4-coin-guard.sql`, Nr. 51, pēc A4):** „servera žetons” — A4 garāmbraukšanas atzīme (bez tās atbildi nepieņem);
+  `report_pass` — arī īsi GPS lēcieni (> 300 m ar > 250 km/h; agrāk tikai > 1 km); monētas par atbildi un autora bonuss — tikai
+  kontiem ≥ 7 dienas (`report_account_old`); kontu pāris atbildētājs → autors ≤ 3 reizes 7 dienās (`report_coin_pairs`, 7 d.,
+  `cz-report-pairs`); jauna konta „JĀ” saglabājas ar `counted = false` — neskaitās `still_count` / `yes_w`, nepagarina; „NĒ” skaitās.
+  `report_confirm` atbildē `no_coins`: `account_too_new` / `pair_limit`. Atcelšana — `rollback/reports-4-coin-guard-rollback.sql`.
+- **Lietotne:** paziņojums, kāpēc monētu nav (LV / EN / RU).
+- **Juristam (`docs/JURISTAM.md`):** teikums par pāru ierakstu (7 dienas) un monētu nosacījumiem.
+- **Testi:** `tests/coin-guard-test.sql` (13: jauns konts, jauns autors, 3 + 1 pāris, tīrīšana, lēciens 340 m, tiesības, konta
+  dzēšana), run.js „10.12 A6”. SQL 1576 / 0, JS 348 / 0. Nr. 51 nav palaists nekur.
+
+## V6 no audita 09.12 — kļūdu žurnāls (zars `client-errors-guard`, SQL Nr. 52, 10.12.2026)
+
+- **Problēma:** `client_error` (bez konta) ieraksta ≤ 300 jaunas kļūdas dienā, pēc tam jaunas neieraksta — ar 300 izdomātām
+  kļūdām var panākt, ka īstās vairs netiek ierakstītas.
+- **SQL (`client-errors-2-guard.sql`, Nr. 52, pēc A6):** 1) caur API tikai ar lietotnes Origin (growlab.cc, www, preview
+  ricardsl7.github.io, localhost); 2) kad dienā jau 300, jauna kļūda aizvieto retāko šodienas kļūdu un manto tās skaitu
+  (Space-Saving; `n_base`) — bieža īsta kļūda paliek (pārbaudīts: ×50 kļūda paliek pēc 600 viltotām); 3) kopsavilkuma rinda
+  „Žurnāls pārpildīts …” (`pinned`) rāda aizvietojumu skaitu. Personas dati netiek glabāti (nav ID, IP, vietas).
+- **Administrēšana (`admin.js`):** rāda īsto skaitu (n − n_base), aizvietotajām — „~”.
+- **Numurs:** Nr. 52 aiz A6 (tāpat kā A6 — drošības labojums pirms B3); B3 → Nr. 53. Secība: #21 → #25 → V6 → #4.
+- **Testi:** `client-errors-guard-test.sql` 9, run.js „10.12 V6”. Nr. 52 nav palaists nekur.
+- **Testa projektā palaists 11.12.2026 ~00:05 (ar īpašnieka atļauju):** Nr. 51 (A6) un Nr. 52 (V6), pēc tam `status.sql` —
+  VISS KĀRTĪBĀ. Pārbaude: `client_error` no svešas lapas (supabase.com) → `false`, no preview lapas → `true`.
+## K4 no audita 09.12 — B3 migrācija pārlikta uz Nr. 51 (zars `signs-b3`, PR #4, 10.12.2026)
+
+- **Problēma:** B3 (`signs-1-checks.sql`) bija Nr. 49 — tas pats numurs, kas veikalam (`shop-1-daily.sql`, produkcijā kopš 04.12).
+  Jaunais `coin_ledger_reason_check` neietvēra `streak` un `refund` — produkcijā migrācija neizdotos (esoši ieraksti) vai,
+  ja izdotos, salauztu dienas sēriju un atmaksas.
+- **Labojums:** zars pārbāzēts uz `ask-after-drive` (A4, Nr. 50); B3 tagad **Nr. 51** (kā nolemts A4 plānā: „A4 Nr. 50, B3 vēlāk Nr. 51”).
+  Priekšnoteikums — Nr. 50 ir palaists. Ierobežojumā visi iemesli: `answer, author_bonus, purchase, merge, admin, streak, refund, sign_check`.
+  Atcelšana atjauno veikala sarakstu (ar `streak`, `refund`). `ORDER.txt`, `status.sql` (ģenerēts no jauna), `MIGRATIONS.md`, `run-sql.sh` atjaunoti.
+- **Testi:** `sign-checks-test.sql` + K4: pēc Nr. 51 `streak_checkin()` dod bonusu un `streak` ierakstu, `refund` ieraksts tiek pieņemts.
+  SQL testi: 1602 / 0.
+- **Secība:** PR #4 jāapvieno PĒC PR #21 (A4, Nr. 50). Nr. 51 nav palaists ne testa projektā, ne produkcijā.
+
+## K3 no audita 09.12 — B3: viltus anonīmie konti nevar paslēpt zīmes (zars `signs-b3`, PR #4, 10.12.2026)
+
+- **Problēma:** 3 jauni anonīmi konti ar viltotu GPS varēja paslēpt jebkuru zīmi (arī pāreju, pārbrauktuvi, luksoforu) un
+  dabūt monētas; 5 — „✓ kopienas apstiprināta” ātruma zīmei.
+- **Serveris (`signs-1-checks.sql`, Nr. 53):** atbildēt drīkst tikai konts ar apstiprinātu e-pastu (`wallet_can_spend`), kas
+  izveidots ≥ 7 dienas atpakaļ (`sign_check_min_account_days()`); citādi `need_account` / `account_too_new` un nekas netiek
+  ierakstīts. Jauns `p_safety`: drošības zīmei `sign_check_sum.safety` (reiz — uz visiem laikiem); tāda nekad nekļūst `hidden`.
+- **Lietotne (`sign-check.js`):** anonīmiem nejautā (Garāžas `can_spend`); `scSafety` — pārejas, pārbrauktuves, luksofori,
+  prioritāte (Stop / Dodiet ceļu), bīstamības `warning--*`, bērni / skola, ātrumvaļņi — kartē nepaslēpj pat ar `hidden`.
+  Pēc `need_account` / `account_too_new` šajā sesijā vairs nejautā (viens paziņojums).
+- **Ātruma zīmes ✓ (`app-osm-gl.js`):** no kopienas — tikai, ja arī OSM ātrums tajā vietā ir tieši tāds pats (avots).
+- **Testi:** sign-checks-test.sql 31 (anonīms / neapstiprināts / 2 d. vecs konts; drošības zīme pēc 3 „nav” — `ok`; atzīme
+  paliek), run.js „10.12 K3”, map-smoke B3 (anonīmam nejautā, pāreja kartē paliek). SQL 1608 / 0, JS 349 / 0.
+- Nr. 51 nav palaists nekur.
+
+## B3 → Nr. 52 (10.12.2026, īpašnieka lēmums pie A6)
+
+- A6 (monētu krāpšana, `reports-4-coin-guard.sql`) ir Nr. 51, lai drošības labojums var iet produkcijā, negaidot B3. B3
+  (`signs-1-checks.sql`) tagad **Nr. 52**, priekšnoteikums — Nr. 51; zars `signs-b3` pārbāzēts uz `coin-guard` (PR #25).
+  Apvienošanas secība: #21 (A4) → #25 (A6) → #4 (B3).
+
+## B3 → Nr. 53 (10.12.2026, pēc V6)
+
+- V6 (kļūdu žurnāla aizsardzība, `client-errors-2-guard.sql`) ir Nr. 52 — drošības labojums pirms B3 (tāpat kā A6). B3 tagad
+  **Nr. 53**, priekšnoteikums Nr. 52; zars `signs-b3` pārbāzēts uz `client-errors-guard` (PR #26). Secība: #21 → #25 → #26 → #4.
+
+## V3 no audita — radaru un policijas brīdinājumi pa valstīm (zars `police-legal`, 11.12.2026)
+
+- **Īpašnieka lēmumi (11.12.2026):** 1) policija tikai LV, LT, SE, NL, LU, CZ, ES, GB, US, CA (ES — pārbaude ik pusgadu);
+  2) radari nepārbaudītās valstīs (DK, IS, HU, SI, HR, BG, RO, GR, MT, EE) — kā līdz šim; 3) neskaidrās (NO, BE, IE, PL, PT,
+  CY) — ne radari, ne policija; 4) sekundārie avoti radariem pietiek; 5) tabula — juristam (`docs/JURISTAM.md`), ieviešana
+  netiek apturēta; 6) migrācija — nākamais brīvais numurs **Nr. 54** (51 — A6, 52 — V6, 53 — B3).
+- **Pēc pārbāzēšanas (17.12.2026):** šajā PR tikai servera daļa (Nr. 54, `tools/build-police-regions.mjs`, testi). Dati un
+  lietotne jau ir main (PR #48, 16.12.2026).
+- **Dati (`data/countries.js`):** (jau main, #48) 22 jaunas valstis ar avotiem; LV — radari un policija `allowed` (CSN 225.2).
+  `policeTerritories` (ES: IC), `policeReview` (ES: 2027-06-11).
+- **Lietotne (`country.js`, jau main, #48):** policija tikai `allowed` (nezināma valsts / jūra / nepārbaudīta teritorija → nē); radari kā K5.
+  Ziņošanas logā un robežu šķērsojot — „ziņojumi par policiju šajā valstī netiek rādīti” (vienreiz sesijā katrai valstij).
+- **Serveris (`reports-5-police-legal.sql`, Nr. 54):** `cz_police_rings` (ģenerē `node tools/build-police-regions.mjs`),
+  `cz_police_ok`, `report_create` → `police_not_allowed` (arī vecām lietotnes versijām). Atcelšana — rollback fails.
+- **Testi:** police-legal-test.sql 19, run.js „V3” (30 vietas), K5 / 5. posms / 3. posms atjaunoti.
+- Nr. 54 nav palaists nekur. Apvienošanas secība: #21 → #25 → #26 → #4 → V3.
+
+## V10 no audita — veikala josla tikai no vietas (zars `shop-tz`, bāze PR #31, Nr. 55, 14.12.2026)
+
+- **Īpašnieka lēmums (14.12.2026):** josla no GPS (variants „Josla no GPS”).
+- **Problēma:** `shop_get(p_tz)` ticēja ierīces joslai — bez konta katrā pieprasījumā (var redzēt rītdienas piedāvājumu),
+  ar kontu pirmajā reizē (`shop_tz_init`: piem. +14 h uz visiem laikiem → pērk agrāk par citiem).
+- **Serveris `supabase/shop-2-tz-location.sql` (Nr. 55):** `shop_get(p_tz, p_lat, p_lng)` — josla `cz_tz_at(vieta)`;
+  konts — `wallet_tz_note` (pirmā reize uzreiz, maiņa reizi 7 dienās); bez vietas — saglabātā josla (nav → Europe/Riga);
+  bez konta — vietas josla vai UTC. `p_tz` netiek lietots, `shop_tz_init` izdzēsts. Rollback fails. Nav palaists nekur.
+- **Lietotne:** `shop.js` sūta aptuvenu GPS vietu (~1 km, tikai `state.me`, ne kartes centru); ja serverī vēl nav Nr. 55 (404) —
+  vēlreiz bez vietas (kā agrāk). `reports.js` `shopGet(tz, loc)`.
+- **Politika:** teksta melnraksts gaida īpašnieka apstiprinājumu (5. punkts — josla pēc aptuvenās vietas).
+- **Testi:** `shop-tz-test.sql` 11 (SQL 1761 / 0), run.js „14.12 V10”.
+
+## Z10 no audita 09.12 — traffic_now publiskie dati (15.12.2026)
+
+- Problēma: `traffic_now` (ikviens, arī bez konta) rādīja šūnu (~55 × 30 m, virziens) ar ≥ 2 mērījumiem pēdējās 20 min;
+  mērījumos nav lietotāja ID, tāpēc tie var būt no vienas mašīnas → publiski redzams viena cilvēka ātrums vietā un laikā.
+- supabase/traffic-3-min-samples.sql (**Nr. 56**, pēc Nr. 55): tikai šūnas ar **≥ 3** mērījumiem; pārējais kā Nr. 9.
+  Audita otrs variants („≥ 2 dažādi konti”) prasītu pie mērījuma glabāt konta pazīmi — tas būtu jauns personas datu
+  apstrādes veids un politikas maiņa, tāpēc nav izvēlēts. Jauni dati netiek vākti; lietotne un politika nav jāmaina.
+- Atcelšana rollback/traffic-3-min-samples-rollback.sql; tests/traffic-k-test.sql (2 / 3 mērījumi, veci neskaitās, virzieni
+  atsevišķi, apgabals, tiesības); status.sql atjaunots. Testa projektā (cela-zimes-test) palaists 15.12.2026 ar īpašnieka atļauju (SHA-256 pārbaudīts; pēc tam
+  status.sql — VISS KĀRTĪBĀ, max seq 56, traffic_now ≥ 3). Produkcijā — NAV palaists.
+- Īpašnieks 15.12: lēmums „≥ 3 mērījumi” apstiprināts, konta pazīmi pie mērījumiem neglabājam.
+
+## K5: ziņojumi par citu dalībnieku — 1 gads pēc izskatīšanas (SQL Nr. 57, 17.12.2026)
+
+- Īpašnieka lēmums (privātuma politikas pārskats, docs/PRIVATUMS.md; „Juristam” 2-B, 1. posma jautājums 1-A): `user_reports`
+  glabājas 1 gadu pēc izskatīšanas, nevis līdz ziņotāja konta dzēšanai.
+- `supabase/user-reports-2-retention.sql` (Nr. 57): `reviewed_at` (izskatīšanas laiks; jau izskatītiem — palaišanas brīdis),
+  `admin_user_report_set` to ieraksta, nakts darbs `cz-user-reports` dzēš izskatītos pirms > 1 gada; neizskatītos nedzēš.
+- Testi: `tests/user-reports-retention-test.sql` (7 scenāriji), atcelšana — `supabase/rollback/user-reports-2-retention-rollback.sql`,
+  `tools/restore-cron.sql`, `supabase/status.sql` atjaunināti. Produkcijā palaiž īpašnieks (pēc Nr. 50–56).
 
 ## B1 pilottests — AI zīmju nolasīšana, tikai testa vide (01.12.2026, zars `b1-pilot`, NAV apvienots)
 
@@ -1233,193 +1667,68 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - **Politika un kods tagad sakrīt** („pie konta 1 dienu”) — juridiskie teksti NAV mainīti.
 - **Vertex AI „zero data retention”** — kodā to nevar ieslēgt: Google Cloud projektā jāpārbauda/jāizslēdz datu kešošana un jāpieprasa
   izņēmums no ļaunprātības uzraudzības žurnāliem; jurista sarakstā (pirms B1 produkcijā).
-- **Kas jāizdara, lai preview strādā ar jauno aizsardzību (īpašnieks):** testa projektā palaist `b1-pilot/sql/b1-read-quota.sql` un
-  izvietot jauno `b1-read` (`deploy.ts`). Līdz tam vecā funkcija strādā kā līdz šim (lietotne sūta arī JWT — vecajai tas netraucē).
+- **Testa projektā izvietots 10.12.2026 21:2x (ar īpašnieka atļauju):** `b1-read-quota.sql` palaists (jaunā `b1_take` ir, vecā dzēsta,
+  `parking_photo` piekrišanas veids ir, `authenticated` nevar izsaukt); jaunais `b1-read` izvietots. Pārbaude no preview lapas:
+  bez konta atslēgas → 401 `need_account`, ar viltotu atslēgu → 401 `need_account`.
 - **Testi:** b1-quota-test.sql 8 (bez piekrišanas, atsaukta, kvota pie konta, nav konta id, tikai šodiena), run.js B1 serveris
   (JWT, Rīgas diena, HMAC ar sāli, nav IP, secība), b1-smoke (JWT + apikey, piekrišana `parking_photo`, `no_consent` → piekrišana).
   Zars pārbāzēts uz main; i18n lieki atslēgas un B17 skaits salaboti.
 
+## Z6 (2. daļa) — B1 un piekrišanas kartītes teksti EN / RU (15.12.2026)
 
-## K1 no audita 09.12 — ātruma zīmes darbība līdz tuvākajam krustojumam (zars `speed-junction`, 10.12.2026)
+- Jauns tests tests/b1-i18n.js (CI): B1 „Nofotografē zīmi” angliski un krieviski — poga, piekrišanas kartīte (b1-notice),
+  12 kartītes (JĀ / NĒ / NEVAR DROŠI NOTEIKT, „tikai …”, „izņemot …”, maks. laiks, maksa, evakuācija, nepāra datumi) un 11 kļūdas;
+  pārbauda, ka ekrānā nav latviešu teksta (zīmju uzraksti no foto pēdiņās — drīkst).
+- Pirms labojuma tests atrada 16 vietas, piem. „Pārliecība: zema — mašīnas virziens nav zināms, …”, „except invalīdiem, iedzīvotājiem”,
+  „zīme 5 m aiz tevis”, „Apstāties aizliegts visu diennakti”, „nepāra datumos — tagad ir spēkā”, „· your photo · AI nolasīja”.
+  Parastās stāvēšanas kartītes daļa (i18n.js tulkotājs, parking.js) — atsevišķi no main: PR #42 (Z6 1. daļa); šis zars uz tā.
+- b1-core.js: JĀ / NĒ virsraksts pēc `v.stop` / `v.paid`, nevis pēc latviešu virsraksta teksta (`/apstāties/`, `/maks/`).
+- sign-read.js: servera kļūdām `unavailable`, `ai_failed`, `ai_bad` savs teksts (agrāk „pārbaudi internetu”).
+- Latviešu teksti ekrānā nav mainīti (izņemot 2 jaunos kļūdu tekstus). Piekrišanas kartītes (b1-notice) teksts nav mainīts.
+## Z13 no audita 09.12 — b1-img (Wikimedia starpnieks) testa projektā (15.12.2026)
 
-- Likums (LV, CSN 269. p.): 323. zīme darbojas no zīmes līdz tuvākajam krustojumam aiz tās; ja krustojuma nav — līdz 520. / 556.
-  zīmei; zīme pirms apdzīvotas vietas — līdz 519. / 555. zīmei; nebeidzas pie izbrauktuvēm no pagalma / stāvvietas / DUS un
-  lauku / meža ceļiem. Agrāk lietotne zīmi turēja līdz nogriešanās (brīvi) vai 2 km (navigācijā) — arī aiz krustojumiem.
-- **Valsts dati:** `data/countries.js` LV `speed.signZone: 'junction'` (avots — CSN 269); `slSignZoneAt()`. Citām valstīm datu
-  nav — tur kā līdz šim (jauna valsts = jauns datu ieraksts).
-- **Krustojumi:** `signs-gl.js` `_trackJunctions()` — ceļu indeksa `walk()` (vairāk par vienu turpinājumu, bez `service` un
-  lauku ceļiem) → garām pabraukto krustojumu žurnāls; `_junctionAfter()` — krustojums aiz zīmes braukšanas virzienā.
-- **Brīvā braukšana:** atmiņa beidzas krustojumā aiz zīmes; apdzīvotas vietas sākuma zīme to tur līdz beigām.
-- **Navigācija:** `signs.routeSpeedSign(along)` aizstāj `lastRouteSignBefore(…, 2000)`: ņem vērā arī beigu un apdzīvotas vietas
-  zīmes (agrāk navigācijā ignorētas) un krustojumu aiz zīmes. Kad zīme beidzas — OSM vai valsts noklusējums (≈, nebrīdina).
-- Testi: run.js „10.12 K1” (5), F7 testi — valstij bez datiem.
+- Pārbaudīts testa projektā (cela-zimes-test → Edge Functions, tikai skatīts): izvietotas 2 funkcijas — `b1-pilot` (pirms 14 d.)
+  un `b1-read` (pirms 5 d.). **`b1-img` nav** — nekas nav jādzēš. Produkcijā nekas nav skatīts / mainīts.
+- Kods `supabase/functions/b1-img` paliek (tikai pilottesta sagatavošanas atkārtošanai); b1-pilot/README.md — pārbaudes norāde.
+- `b1-pilot` (pilottesta funkcija) testa projektā **izdzēsta 16.12.2026 (īpašnieks)**. Testa projektā paliek tikai `b1-read`.
+  Kods `supabase/functions/b1-pilot` paliek repozitorijā (vajadzības gadījumā izvieto no jauna).
+- PR #47 (tikai dokumenti) apvieno kopā ar B1 zaru — pēc #24, ne agrāk (īpašnieka lēmums 16.12).
 
+## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
 
-## A1 no audita 09.12 — burti no lietotnes pašas lapas (zars `fonts-local`, 10.12.2026)
+- Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
+  lēmumi: redzētais paziņojums — tikai ierīcē; citu braucēju redzēšana — līgums (b), kā līdz šim; B3 atbildes — **3 mēneši**
+  (arī pēc atsaukšanas ne ilgāk); B1 — „Beta: palīgs, nevis juridiska garantija”.
+- `auth.js`: `consent: true / false` katrai izmaiņai; logs tikai jaunam lietotājam un pēc `consent: true`; citādi josla. B23 14 dienu
+  noteikums noņemts. `consents.js` + iestatījumi „Privātums” (ātruma dalīšana, „Rādīt mani citu kartē”; vēlāk B3, B1).
+- Privātuma politika un noteikumi 2026-12-05 (paziņojums, bez jaunas piekrišanas) LV / EN / RU: juridiskie pamati, brīvprātīgās
+  funkcijas, B3 un B1 apraksts, jauna izmaiņu kārtība. **Teksti jāapstiprina juristam pirms merge** (saraksts vecais → jaunais).
+- **Vienkāršotā UX (05.12.2026 vakarā, īpašnieka uzdevums):** pirmais ekrāns ar „Pēc izvēles” slēdžiem (izslēgti) un vienu pogu
+  „Piekrītu un turpināt”; ikdienā bez logiem (ātruma dalīšanas uznirstošais jautājums noņemts); brīvprātīgās funkcijas — kopā ar
+  darbību („Piekrītu un …”, `czFeatureUse`), bez „Ne tagad / 30 dienas”; josla tikai būtiskām izmaiņām (`material: true`) un vienu
+  reizi; nebūtiskās — tikai dokumentā un „Privātums” → „Kas mainījies”. Politikas §6 un §10, noteikumu §8 un §9 pielāgoti (LV / EN / RU).
+  **Merge — tikai pēc jurista apstiprinājuma un īpašnieka preview testa.**
+- SQL nav. Testi: run.js 337/337, SQL 1492/1492, karte (pirmais ekrāns ietilpst ekrānā, josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
 
-- Google Fonts `<link>` (index.html, admin.html) bloķēja visu skriptu izpildi, ja fonts.googleapis.com neatbildēja (Playwright:
-  DOMContentLoaded > 30 s, tukšs ekrāns), un nosūtīja IP adresi Google jau pirms piekrišanas.
-- Tagad `fonts/` — Barlow 400/500/600/700 un Barlow Condensed 600/700 (jpt/barlow, SIL OFL 1.1), apgriezti latin + latin-ext
-  (196 KB kopā; pārlūks ielādē tikai vajadzīgo); `@font-face` ar `font-display: swap` — `style-gl.css`, `admin.css`; CSP
-  `font-src 'self'`, bez Google. Pārbaudīts: Google „karājas” → karte gatava 0,6 s, burti ielādēti, 0 pieprasījumu Google.
-- Privātuma politikā (2. un 7. punkts) Google Fonts vēl minēts — juridisks teksts, mainīt tikai ar īpašnieka atļauju.
-- Tests run.js „10.12 A1”.
-
-
-## A2 no audita 09.12 — kartes stils neielādējas (zars `map-style-down`, 10.12.2026)
-
-- Ja OpenFreeMap stils atbildēja ar kļūdu (piem. 503), lietotne pārgāja uz vienkāršo (rastra) karti, bet `RoadTracker`
-  saņēma `null` ceļu indeksu → katrā GPS mērījumā TypeError (`roads-gl.js`), `onFix` pārtrūka (ātrums, navigācija, satiksme).
-  Ja stils neatbildēja vispār, karte gaidīja bez ierobežojuma (Playwright: > 30 s).
-- Tagad: `RoadTracker.update` un `SignStore.setRoads` bez ceļu indeksa strādā bez piesaistes; stilam 8 s termiņš
-  (`BASEMAP_STYLE_MS`, pieprasījums tiek atcelts), tad vienkāršā karte; lietotājam paziņojums „Pilnā karte šobrīd nav
-  pieejama — rādu vienkāršo karti…” (LV/EN/RU) — startā un mainot stilu.
-- Pārbaudīts Playwright: 503 → karte 2,3 s, 0 kļūdu, GPS apstrāde turpinās, ziņa redzama; neatbild → vienkāršā karte ~9 s.
-- Tests run.js „10.12 A2”.
-
-
-## A3 no audita 09.12 — Mapillary neatbild (zars `mapillary-timeout`, 10.12.2026)
-
-- `fetchMapillaryTile` gaidīja bez ierobežojuma: ja Mapillary neatbildēja, „Ielādē zīmes…” un `mlyLoading` palika uz visu
-  sesiju (zīmes vairs nekad neielādējās), un „Vai drīkstu šeit stāvēt?” palika „Pārbaudu vietu…”.
-- Tagad: flīzēm 8 s termiņš (`MLY_TILE_MS`, ar atbildes saturu, pieprasījums tiek atcelts) → kļūda, un esošā atkārtošana
-  ar pieaugošu pauzi (A13) mēģina vēlreiz; zīmes foto — 10 s (`MLY_PHOTO_MS`), neizdevies foto netiek paturēts kešatmiņā;
-  stāvēšanas pārbaude zīmes gaida ≤ 8 s (`PARK_MLY_MS`), un, ja neielādējās neviena flīze, virzienus negaida — atbilde no OSM.
-- Testi: run.js „10.12 A3”; jauns CI tests `tests/mly-smoke.js` (Mapillary „karājas”): zīmju ielāde 8,0 s, stāvēšanas
-  atbilde 8,0 s (main: zīmes > 20 s un stāvēšana bez atbildes).
+## PR #7 — jurista labojumi (09.12.2026)
+Jurists apstiprināja ar labojumiem: (1) precizējumi — paziņojums bez piekrišanas; jauns nolūks / saņēmējs — informēt pirms,
+piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekrišana vai pārtraukt lietošanu (ekrāns paliek kodā);
+(2) B1 / B3 politikā „vēl nedarbojas”; pirms palaišanas — B3 pamats un B1 žurnālu pārbaude (B1 PR laikā); (3) noteikumu
+7. punkts par monētām un tēliem; (4) josla — līdz aizvēršanai (tests); (5) redakcionāli labojumi. Pārbaudot tekstu pret kodu,
+precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
+konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
+Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
 
 
-## Z1 no audita 09.12 — maršruta alternatīvu teksts EN / RU (zars `route-alt-i18n`, 10.12.2026)
 
-- Maršruta alternatīvu kartītē attālums, sastrēgumi un barjeras bija salīmēti vienā tekstā („1.2 km · bez sastrēgumiem ·
-  bez barjerām”), tāpēc tulkotājs neatrada „· bez sastrēgumiem” un „· bez barjerām” — angliski un krieviski palika latviski.
-- Tagad katra daļa savā `<span>` (`drawAltRoutes`, app-gl.js) — tulkojas: „1.2 km · no traffic jams · no barriers”,
-  „1,2 км · без пробок · без шлагбаумов”. Tulkojumi jau bija vārdnīcās.
-- Tests run.js „10.12 Z1”; Playwright LV / EN / RU pārbaudīts.
+## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
 
-
-## Z5 no audita 09.12 — pieskāriena laukums ≥ 44 px (zars `touch-targets`, 10.12.2026)
-
-- Aizvēršanas pogas („Aizvērt” 6 logos) bija 30 px augstas, iestatījumu „Gatavs” — 34 px, navigācijas „Beigt” — 39 px.
-- Tagad visas ≥ 44 px augstas (style-gl.css). Negatīvā atkāpe kompensē papildu augstumu — logu galvas augstums nemainās
-  (30 / 48 / 52 px kā līdz šim); `flex-shrink: 0`, lai garā virsrakstā poga nesaraujas. „Beigt” pati kļuvusi 5 px augstāka,
-  navigācijas josla — tā pati (58–59 px).
-- Pārbaudīts Playwright: LV / RU 375 px, EN 412 px — visas 8 pogas 44 px. Tests run.js „10.12 Z5”.
-
-
-## Z7 no audita 09.12 — MIGRATIONS.md atbilst produkcijai (zars `migrations-doc`, 10.12.2026)
-
-- `supabase/MIGRATIONS.md` teica „49 — sagatavots, nav palaists”, bet produkcijas `cz_migrations` ir ieraksts
-  `49 shop-1-daily.sql 2026-12-04 18:59` (pārbaudīts 09.12.2026, tikai SELECT). Tagad: „palaisti visi 1–49”, ar datumu.
-- Augstāk (sadaļā „Dienas veikals”, 04.12.2026) rinda „produkcijā NAV palaists” bija patiesa tajā brīdī — 18:59 tas palaists.
-- Tikai dokumentācija; produkcijā nekas nav mainīts.
-
-
-## Z11 no audita 09.12 — CI scenāriji, kad serveri nestrādā vai „karājas” (zars `ci-outages`, 10.12.2026)
-
-- Jauns CI tests `tests/outage-smoke.js` (Playwright): 9 ārējie serveri (kartes stils, Google Fonts, Supabase, Overpass,
-  laikapstākļi, Photon, Nominatim, OSRM, OSM API) × „503” un „neatbild” + visi vienlaikus = 20 scenāriji, ~1 min. Katrā:
-  karte gatava ≤ 15 s, izvēlne atveras ≤ 3 s, GPS mērījums apstrādāts, nav lapas kļūdu.
-- `KNOWN` — 5 scenāriji, kas main zarā vēl neiziet, jo labojumi gaida apvienošanu: fonts hang (A1, PR #14), style err /
-  style hang (A2, PR #15), all err / all hang (A1 + A2). Ja zināmais scenārijs sāk strādāt, tests krīt — labojuma PR to izņem
-  no saraksta. Pārbaudīts: main + PR #14 + #15 — visi 5 iziet.
-- Pārējie Z11 punkti jau ir savos PR: Mapillary „karājas” — `tests/mly-smoke.js` (PR #16), „zīme beidzas krustojumā” —
-  run.js „10.12 K1” (PR #13).
-- Tests run.js „10.12 Z11”.
-
-
-## A4 no audita 09.12 — jautājums par ziņojumu tikai pēc brauciena (zars `ask-after-drive`, 10.12.2026)
-
-- Īpašnieka lēmumi (10.12.2026): jautāt TIKAI pēc brauciena — mašīna stāv > 2 min vai navigācija pabeigta; pie luksofora /
-  sastrēgumā nekā; robežas valstu datos (`data/countries.js` `_default.reportAsk`); logs 60 min, ≤ 3 pēc kārtas, viens reizē,
-  starp jautājumiem (arī ar B3) ≥ 2 min; garāmbraukšanas atzīme serverī; vecās versijas atbildes braucot — noraidīt uzreiz;
-  sastrēgums — tāpat kā pārējie; „Ziņot” braucot — vēlāk ar A5; monētas +10 kā līdz šim.
-- SQL Nr. 50 `supabase/reports-3-ask-after-drive.sql` (+ atcelšana): `report_pass` (braucot, bez lietotāja darbības; pārbaudes kā
-  agrāk atbildei), `report_passes` (bez koordinātām, ≤ 2 h), `report_confirm` — tikai stāvot un ≤ 60 min pēc garāmbraukšanas
-  (`not_stopped`, `not_passed`, `too_late`); „JĀ” pagarina no garāmbraukšanas brīža. B3 → Nr. 51.
-- Lietotne: `reports.js` (`reportPassBlock`, `reportAskPick`, `reportAskRules`, `ReportsApi.pass`, kopīgs `CZ_STOP_ASK`),
-  `app-reports-gl.js` (garāmbraukšana fonā; stāvēšana pēc ātruma un vietas ≤ 40 m; kartīte JĀ / NĒ / Nezinu bez skaitītāja;
-  sākot braukt — pazūd), `alerts.js` (`questionAfter`), `app-gl.js` (navigācija pabeigta → `reportNavArrived`).
-  Serveris bez Nr. 50 → jaunā lietotne nejautā vispār. Izvietošana: vispirms SQL, tad lietotne.
-- Preview ar testa projektu (`CZ_PREVIEW_TESTDB`, tools/build-preview.mjs) — ziņojumi un atbildes strādā kā īstajā lietotnē.
-- Privātuma politikas teikums — `docs/JURISTAM.md` (juridiskais teksts nav mainīts).
-- Testi: run.js „10.12 A4” (2), SQL `tests/ask-after-drive-test.sql` (27), CI `tests/ask-smoke.js`.
-
-
-## V5 no audita 09.12 — braucot nevar rakstīt un mainīt iestatījumus (zars `drive-lock`, 10.12.2026)
-
-- Agrāk braucot varēja rakstīt meklēšanā, mainīt iestatījumus un aizpildīt „Braukt kopā” formas / čatu (slēgta bija tikai Garāža).
-- Tagad `drive-lock.js`: kad brauc (≥ 10 km/h; brīvs, kad < 5 km/h ≥ 3 s — kā Garāžai), meklēšanā rakstīt nevar, iestatījumi
-  un „Braukt kopā” neatveras (atvērti — aizveras); kartīte „Braucot rakstīt un mainīt iestatījumus nevar” ar „Esmu pasažieris”
-  (atbloķē līdz apstāšanās brīdim) un „Labi”. Braucot ievadīts teksts (ārēja tastatūra, IME) tiek atcelts.
-- Neskarts: karte, navigācija, „Ziņot” (atlikts līdz A5), „Atrast tuvumā”, „Vai drīkstu šeit stāvēt?”, Garāžas slēgšana.
-- Testi: run.js „10.12 V5”, CI `tests/drive-lock-smoke.js`.
-
-
-## V4 no audita 09.12 — ainavas režīms (zars `landscape`, 10.12.2026)
-
-- Ainavā (telefons turētājā, 844×390) paneļi aizsedza gandrīz visu karti un bultu; navigācijā bulta bija zem apakšējās joslas.
-- Tagad (`@media (orientation: landscape) and (max-height: 500px)`, style-gl.css „V4”): meklēšana, navigācijas kartīte,
-  apakšējā josla, maršruta kartīte, jautājumu kartītes un visi paneļi — kreisajā kolonnā (min(380 px, 46 %)); spidometrs —
-  kartes daļas apakšā pa kreisi. `layout.js`: kartes atkāpe no kreisās = kolonna (kamera, maršruta un stāvēšanas skati,
-  „Atrast tuvumā”), mainot orientāciju — atjauno. Portretā nekas nemainās (pārbaudīts ar to pašu testu).
-- Pārbaudīts Playwright 844×390 un 667×375: bulta redzama visos 9 stāvokļos, redzami 40–80 % kartes (agrāk 31–36 % ar paneli,
-  navigācijā bulta paslēpta). Testi: run.js „10.12 V4”, CI `tests/landscape-smoke.js`.
-
-## V12 no audita 09.12 — monitorings (zars `monitor-reliable`, 11.12.2026)
-
-- **Problēma:** GitHub „Uzraudzība” (`23 * * * *`) reāli palaiž ik ~10 h (min 5,2 h, max 26 h; 10.12. 09:49 → nākamā > 14 h).
-- **Īpašnieka lēmums (11.12):** ārējais uzraugs — UptimeRobot (bezmaksas, ik 5 min, e-pasts); kontu reģistrē īpašnieks pats.
-- **Kas izdarīts:** `docs/UZRAUDZIBA.md` — precīzi iestatījumi (Keyword monitors uz `cz_health` ar GET `?apikey=` publisko atslēgu,
-  „Keyword does not exist”, 5 min; otrs — growlab.cc). Pārbaudīts: GET ar `?apikey=` strādā (testa projekts → `cleanup_ok: true`).
-  GitHub darbs paliek kā rezerve (komentārs), MIGRATIONS.md atjaunots. Tests „10.12 V12”: adrese dokumentā sakrīt ar `rides-config.js`.
-- **11.12.2026 — salabots:** īpašnieks izveidoja UptimeRobot monitorus, abi „Up”: 1) „Ceļa Zīmes serveris” — Keyword uz
-  `cz_health`, ik 5 min, e-pasts; 2) growlab.cc — HTTP (bez atslēgvārda: vietne aiz Cloudflare Access, redzama tikai PIN lapa).
-
-## V11 no audita 09.12 — nakts OSM dati, 10.–11.12. pārbaude (zars `osm-mirror`, 11.12.2026)
-
-- **10.12. (ieplānotā, sākās 15:22 UTC, nevis 01:17 — GitHub aizkavē):** neizdevās. Geofabrik no GitHub nebija sasniedzams
-  (`curl: (7) Failed to connect … port 443`), un rezerve nebija iespējama — `main` zarā vēl nebija iepriekšējā izraksta
-  kešatmiņas (rezerve PR #12 apvienota 09.12.; kešatmiņa no `osm-fallback` zara `main` nav redzama). Dati palika 09.12.
-  (39 h — brīdinājuma robeža 48 h nav sasniegta, issue pareizi netika atvērts).
-- **11.12. (sākās 16:24 UTC):** izdevās no Geofabrik (izraksts 10.12. 21:21 UTC), dati `main` iesūtīti (`e0db652`), un **izraksts
-  saglabāts kešatmiņā `lv-osm-48824536587`** — no šī brīža, ja Geofabrik nav sasniedzams, darbojas rezerve (iepriekšējais +
-  OSM ikdienas izmaiņas).
-- **Labojums (`tools/osm-fetch.sh`):** ja kešatmiņas nav, Geofabrik mēģina vēl 3 reizes ik 5 min (10.12. gadījums), tikai tad
-  kļūda; ar kešatmiņu — negaida, uzreiz rezerve. Testi `tests/osm-fetch-test.sh` +3.
-- **Paliek:** GitHub ieplānotie darbi kavējas (tāpat kā V12) — dati atjaunojas 1× dienā, bet ne 04:17; brīdinājums pēc 48 h strādā.
-
-## V1 no audita 09.12 — meklēšana, kad serveri „karājas” (zars `search-wait`, 11.12.2026)
-
-- **Problēma:** ja Photon / Nominatim / OSRM „karājas”, kļūdas ziņa parādās tikai pēc 10–20 s, līdz tam saraksts tukšs bez norādes.
-- **Meklēšana (`app-gl.js`):** sarakstā uzreiz „Meklē…” (LV / EN / RU); „Meklēt” kopā ≤ 10 s — Photon ≤ 2 s, Nominatim ar
-  atlikušo laiku (`SEARCH_TOTAL_MS`, `searchLeft`), tad „Meklēšanas serveri šobrīd neatbild — pamēģini pēc brīža.”
-- **Maršruts (`nav.js`):** galvenais serveris ≤ 7 s, rezerve paralēli no 3. s → kopā ≤ 10 s (agrāk ≤ 14 s); „Meklē maršrutu…” jau bija.
-- **Tests (`tests/search-smoke.js` 5. solis):** visi serveri karājas → „Meklē…” pēc 0,4 s, kļūdas ziņa pēc 10,0 s; maršruts — 10,0 s.
-## V2 no audita 09.12 — Mapillary kļūmes laikā (zars `mly-quiet`, 11.12.2026)
-
-- **Problēma:** kamēr Mapillary nestrādā, „Ielādē zīmes…” mirgo ik 5 s – 2 min (atkārtojumi) bez paskaidrojuma.
-- **Labojums:** `app-gl.js` — atkārtojumos kļūmes laikā indikators netiek rādīts (tikai pirmajā mēģinājumā);
-  `mapillary.js` `mlyDownNotice()` — vienreiz ziņa „Zīmju serveris (Mapillary) šobrīd neatbild — kartē var trūkt dažu zīmju.
-  Mēģināšu vēlreiz fonā.” (LV / EN / RU), ne biežāk kā reizi 30 min. Pēc atjaunošanās — parastais indikators.
-- **Tests:** run.js „11.12 V2” (4 kļūmes pēc kārtas → 1 indikators, 1 ziņa; pēc 30 min — vēl 1; pēc atjaunošanās — indikators).
-- V6 (kļūdu žurnāla aizsardzība, `client-errors-2-guard.sql`) ir Nr. 52 — drošības labojums pirms B3 (tāpat kā A6). B3 tagad
-  **Nr. 53**, priekšnoteikums Nr. 52; zars `signs-b3` pārbāzēts uz `client-errors-guard` (PR #26). Secība: #21 → #25 → #26 → #4.
-
-## V3 no audita — radaru un policijas brīdinājumi pa valstīm (zars `police-legal`, 11.12.2026)
-
-- **Īpašnieka lēmumi (11.12.2026):** 1) policija tikai LV, LT, SE, NL, LU, CZ, ES, GB, US, CA (ES — pārbaude ik pusgadu);
-  2) radari nepārbaudītās valstīs (DK, IS, HU, SI, HR, BG, RO, GR, MT, EE) — kā līdz šim; 3) neskaidrās (NO, BE, IE, PL, PT,
-  CY) — ne radari, ne policija; 4) sekundārie avoti radariem pietiek; 5) tabula — juristam (`docs/JURISTAM.md`), ieviešana
-  netiek apturēta; 6) migrācija — nākamais brīvais numurs **Nr. 54** (51 — A6, 52 — V6, 53 — B3).
-- **Dati (`data/countries.js`):** 22 jaunas valstis ar avotiem; LV — radari un policija `allowed` (CSN 225.2).
-  `policeTerritories` (ES: IC), `policeReview` (ES: 2027-06-11).
-- **Lietotne (`country.js`):** policija tikai `allowed` (nezināma valsts / jūra / nepārbaudīta teritorija → nē); radari kā K5.
-  Ziņošanas logā un robežu šķērsojot — „ziņojumi par policiju šajā valstī netiek rādīti” (vienreiz sesijā katrai valstij).
-- **Serveris (`reports-5-police-legal.sql`, Nr. 54):** `cz_police_rings` (ģenerē `node tools/build-police-regions.mjs`),
-  `cz_police_ok`, `report_create` → `police_not_allowed` (arī vecām lietotnes versijām). Atcelšana — rollback fails.
-- **Testi:** police-legal-test.sql 19, run.js „V3” (30 vietas), K5 / 5. posms / 3. posms atjaunoti.
-- Nr. 54 nav palaists nekur. Apvienošanas secība: #21 → #25 → #26 → #4 → V3.
+- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
+  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
+  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
+  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
+- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
+- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
 
 ## V7 no audita — atrašanās vieta ārējiem pakalpojumiem (zars `coarse-location`, bāze PR #7, 11.12.2026)
 
@@ -1447,186 +1756,12 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - Tests run.js „V8”: juridiskās lapas ielādē tikai sarakstā esošos failus, saites tikai uz lietotni / juridiskajām lapām / e-pastu,
   `legal.css` bez ārējiem failiem, saraksts = Cloudflare soļi, teksti LV / EN / RU.
 - Cloudflare nav aiztikts.
-## V9 no audita — pirmā atvēršana (zars `perf-first-open`, 14.12.2026)
-
-- **Mērījums** (`tests/first-open.js`: būvētā vietne, gzip + ETag kā GitHub Pages, Chromium, Rīga; pirms → pēc):
-  līdz lapas „load” 82 → 76 faili, **1377 → 1202 KB gzip**; pirmajās 15 s **143 → 81 pieprasījums, 2040 → 1530 KB gzip (−25 %)**;
-  JS atmiņa 23–24 MB.
-- **Galvenais cēlonis:** sw.js uzstādīšana pirmajā atvēršanā ar `cache: 'reload'` lejupielādēja visus ~63 lietotnes failus
-  otrreiz (arī MapLibre, robežas, i18n) — tieši tad, kad lādējas karte. Tagad: versijas faili (`?v=`, `vendor/`) — no pārlūka
-  kešatmiņas (`default`), pārējie — `no-cache` (ETag → 304, tātad vienmēr svaigi); sw.js reģistrē pēc „load” + miera (≤ 3 s).
-  Paliek 1 dublikāts — `maplibre-gl-worker.mjs` (Chromium moduļu darbinieka skriptu kešatmiņā neliek).
-- **Robežas (borders.json, 178 KB gzip):** pēc lapas „load” un `priority: 'low'` (līdz tam valsts nezināma — droši).
-- **Nav darīts (vajag lēmumu):** zīmju šūnu (`data/osm-signs`, Rīgā 5 faili, 328 KB gzip / 2,6 MB) liekie tagi — ietaupītu ~20 %
-  gzip, bet tagus lasa vairākas funkcijas (zīmes, laika noteikumi, brīdinājumi ar nosaukumu); vajag līdzvērtības testu.
-- Testi: run.js „11.12 V9” (sw.js kešatmiņas režīmi, robežas pēc „load”), B14 pwa.js (reģistrē pēc „load”); bezsaistes tests ✓.
-## V10 no audita — veikala josla tikai no vietas (zars `shop-tz`, bāze PR #31, Nr. 55, 14.12.2026)
-
-- **Īpašnieka lēmums (14.12.2026):** josla no GPS (variants „Josla no GPS”).
-- **Problēma:** `shop_get(p_tz)` ticēja ierīces joslai — bez konta katrā pieprasījumā (var redzēt rītdienas piedāvājumu),
-  ar kontu pirmajā reizē (`shop_tz_init`: piem. +14 h uz visiem laikiem → pērk agrāk par citiem).
-- **Serveris `supabase/shop-2-tz-location.sql` (Nr. 55):** `shop_get(p_tz, p_lat, p_lng)` — josla `cz_tz_at(vieta)`;
-  konts — `wallet_tz_note` (pirmā reize uzreiz, maiņa reizi 7 dienās); bez vietas — saglabātā josla (nav → Europe/Riga);
-  bez konta — vietas josla vai UTC. `p_tz` netiek lietots, `shop_tz_init` izdzēsts. Rollback fails. Nav palaists nekur.
-- **Lietotne:** `shop.js` sūta aptuvenu GPS vietu (~1 km, tikai `state.me`, ne kartes centru); ja serverī vēl nav Nr. 55 (404) —
-  vēlreiz bez vietas (kā agrāk). `reports.js` `shopGet(tz, loc)`.
-- **Politika:** teksta melnraksts gaida īpašnieka apstiprinājumu (5. punkts — josla pēc aptuvenās vietas).
-- **Testi:** `shop-tz-test.sql` 11 (SQL 1761 / 0), run.js „14.12 V10”.
 
 ## V10 — politikas teksts (zars `shop-tz-text`, bāze PR #33, 14.12.2026)
 
 - Īpašnieks LV tekstu apstiprināja 14.12.2026; EN / RU tulkoti. Versija 2026-12-05: 5. punkts (laika josla — pēc aptuvenās
   vietas ~1 km, maiņa reizi 7 dienās, bez konta vieta netiek saglabāta) + 10. punkta ieraksts. `docs/JURISTAM.md` — V10.
 - Kods — PR #35 (Nr. 55). Nr. 55 palaists testa projektā 14.12.2026 (status.sql „VISS KĀRTĪBĀ”); produkcijā — nav.
-## V13 no audita — ja ierīce nedod GPS ātrumu (zars `gps-speed`, 15.12.2026)
-
-- **Problēma:** `coords.speed = null` (daži pārlūki / ierīces) → spidometrs „–”, nav ātruma arī navigācijai, „jautāt pēc brauciena”, stāvēšanai.
-- **Labojums (`speedlimit.js` `GpsSpeedEstimate`, `app-gl.js` `onPosition`):** ja ierīce ātrumu nedod — aptuvens ātrums no pēdējo ≤ 5 s
-  GPS punktiem (pēc GPS laikspiedoliem, ≥ 2 s): precizitāte > 30 m → logs no jauna; pārvietojums ≤ trokšņa → 0; > 300 km/h → null.
-  Ierīces ātrums vienmēr noteicošais.
-- **Drošībai:** aptuvenais ātrums spidometrā ar „≈” (aria: „Tavs ātrums aptuveni …”), bet **ātruma pārsniegšanas brīdinājums no tā
-  neskan** (kļūdains GPS punkts nedrīkst dot viltus trauksmi). Ja vajag brīdinājumu arī tad — atsevišķs lēmums (piem. tikai ar ±10 m).
-- **Testi:** run.js „15.12 V13” (13 m/s Rīgā, Tromsø, Sidnejā, pie antimeridiāna; stāvot; 120 km/h; vājš punkts; lēciens; 5 s logs),
-  map-smoke „V13” (Playwright: 13 m/s bez ātruma → „≈47”, nav „over” pie 20 km/h ierobežojuma; ierīces ātrums → bez „≈”).
-## Z2 no audita — krievu teksts mazos ekrānos (zars `ru-small`, 15.12.2026)
-
-- **Jauns tests `tests/ui-fit.js` (CI):** LV / EN / RU × 360 / 375 / 390 px — navigācijas josla (sliktākais gadījums: „11:58 PM”,
-  „3 h 59 min · 123 km”), ziņošanas poga, meklēšanas vietturis, spidometra vienība, apakšējās pogas. Pirms labojuma krieviski:
-  vietturis nogriezts (327 > 238–268 px), „Сообщить” neietilpst (53 / 52 px), „km/h”; ar garu ceļu — laiks pieskaras „Завершить”.
-- **Labojumi:** spidometrā vienība pēc valodas (км/ч); „{*} h {*} min” tulkots („3 ч 59 мин”, agrāk „3 h 59 мин”); ierašanās
-  rinda lūst tikai pie „·” (daļas tulkotas, nedalāmas atstarpes); `#endNav` nesaspiežas, ≤ 400 px — mazāka atstarpe un burts;
-  RU pogas 56 px; meklēšanas lauks ≤ 380 px — mazāka iekšējā atstarpe + daudzpunkte; RU vietturis „Куда едем? Введите адрес”.
-- Ekrānuzņēmumi: CI artefakts nav; lokāli `node tests/ui-fit.js . /tmp/fit` → /tmp/fit-<valoda>-<platums>.png.
-## Z3 no audita — Barlow fontam nav kirilicas (zars `cyr-font`, bāze PR #14 A1, 15.12.2026)
-
-- Krievu burti — **Fira Sans** (Barlow 400 / 500 / 600 / 700) un **Fira Sans Compressed** (Barlow Condensed 600 / 700), OFL,
-  tikai kirilica (~10 KB WOFF katrs), `@font-face` tajā pašā saimē ar `unicode-range` — latīņu burti Barlow, krievu Fira;
-  ielādējas tikai, ja lapā ir kirilica. `size-adjust` 96 / 97 % — tāds pats x-augstums kā Barlow. Platums: Fira ≈ Barlow (+2 %),
-  Compressed ≈ Barlow Condensed (+1 %). Avots un apgriešana — `fonts/README.md`.
-- WOFF (nevis WOFF2): šeit nav brotli kompresora; WOFF atbalsta visi pārlūki. Ja vajag WOFF2 (~25 % mazāk) — var pārveidot ar
-  `fontTools … --flavor=woff2` vidē ar brotli.
-- Testi: run.js „15.12 Z3”; vizuāli — ui-fit krieviski (Z2) ekrānuzņēmumi: virsraksti vienā stilā.
-
-## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
-
-- Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).
-- style-gl.css: zemiem ekrāniem (≤ 440 px plats un ≤ 720 px augsts) kompaktāks virsraksts, saraksts, saites un izvēļu rindas;
-  izlabota kļūda — `.set-txt b` 16 px pārrakstīja izvēļu nosaukumu mazo izmēru.
-- Bultiņa „Ritināt uz leju — vēl izvēles” virs pogām, ja zemāk vēl kas ir (auth.js `cue()`); pieskāriens ritina.
-- Teksti nav mainīti — tikai izkārtojums.
-- tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
-  visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
-
-## Z6 no audita 09.12 — B1 un piekrišanas kartītes teksti EN / RU (15.12.2026)
-
-- Jauns tests tests/b1-i18n.js (CI): B1 „Nofotografē zīmi” angliski un krieviski — poga, piekrišanas kartīte (b1-notice),
-  12 kartītes (JĀ / NĒ / NEVAR DROŠI NOTEIKT, „tikai …”, „izņemot …”, maks. laiks, maksa, evakuācija, nepāra datumi) un 11 kļūdas;
-  pārbauda, ka ekrānā nav latviešu teksta (zīmju uzraksti no foto pēdiņās — drīkst).
-- Pirms labojuma tests atrada 16 vietas, piem. „Pārliecība: zema — mašīnas virziens nav zināms, …”, „except invalīdiem, iedzīvotājiem”,
-  „zīme 5 m aiz tevis”, „Apstāties aizliegts visu diennakti”, „nepāra datumos — tagad ir spēkā”, „· your photo · AI nolasīja”.
-  Daļa no tām ir arī parastajā „Vai drīkstu šeit stāvēt?” kartītē (parking.js), ne tikai B1.
-- i18n.js tulkotājs: „a — b” un „a, b” pa daļām (daļa pēc „ — ” vispirms kā „— …”); simbols priekšā — pirms „ · ” dalīšanas;
-  blakus „ · ” daļas, kas kopā ir vārdnīcā, tulko kopā. Precīzie un {*} tulkojumi joprojām pirmie.
-- parking.js: „{*} visu diennakti” un „zīme {*} m aiz tevis” — viens teksts ar mainīgo; parkVerdict atdod `stop` / `paid`.
-- b1-core.js: JĀ / NĒ virsraksts pēc `v.stop` / `v.paid`, nevis pēc latviešu virsraksta teksta (`/apstāties/`, `/maks/`).
-- sign-read.js: servera kļūdām `unavailable`, `ai_failed`, `ai_bad` savs teksts (agrāk „pārbaudi internetu”).
-- Latviešu teksti ekrānā nav mainīti (izņemot 2 jaunos kļūdu tekstus). Piekrišanas kartītes (b1-notice) teksts nav mainīts.
-- Problēma: dzēšana (`cz_anon_cleanup`, Nr. 32, katru nakti) produkcijā vēl neko nav dzēsusi — vecākais konts jaunāks par 180 d.;
-  tāpēc nav redzams, vai tā tiešām strādā.
-- tools/anon-cleanup-check.sql (tikai lasa): anonīmo kontu skaits, vecākais konts, **pirmās iespējamās dzēšanas datums**,
-  dzēšami tagad, plānotājs, pēdējā palaišana, 7 dienu kopsumma (žurnāls glabājas 7 d.); 4 „problēma” rindas (jābūt 0).
-- tests/anon-cleanup-check-test.sql (CI): pārbaude atbilst tam, ko dzēš `cz_anon_cleanup()` (pirms / pēc palaišanas,
-  šofera konts izlaists, plānotājs izslēgts → problēma). SQL migrācijas nav mainītas.
-- Produkcijā: īpašnieks palaiž pārbaudi → datums → atgādinājums dienu pēc tā (tad atkal pārbaude; „dzēsti” jābūt > 0 vai
-  „dzēšami tagad” 0).
-- Produkcijā 15.12.2026 (īpašnieks): 55 konti / 53 anonīmi; vecākais 2026-10-16; **pirmā iespējamā dzēšana 2027-04-14**; dzēšami 0;
-  plānotājs ieslēgts; pēdējā palaišana 15.12 02:23 UTC ok (0 / 0); 7 dienās 7 palaišanas; problēmas 0. Atgādinājums — 2027-04-15.
-
-## Z12 no audita 09.12 — nelietots kods (15.12.2026)
-
-- Izmesti 12 neizmantoti nosaukumi (tsc TS6133): `gpsErrorText`, `wasOff`, `cachedRoute` (app-gl.js; `cachedRoutes` paliek),
-  `placeIconUrl` + 3 neizmantoti `c` (places.js), `trafficOnRoute` (traffic-gl.js), `VEHICLE_PROFILES` (mapillary.js; 4 vārdnīcas
-  ieraksti), `ALERT_GROUP_COLORS`, `w` → arī `ALERT_SPECIAL_WAVE` (alerts.js), `relCase` (signs-gl.js, `install`; otrs `relCase` paliek).
-- tools/check-js.mjs: brīdinājumi tagad arī neizdodas (0 → jauns neizmantots nosaukums CI apstādina). Uzvedība nav mainīta.
-
-## A6 no audita 09.12 — monētu krāpšana (zars `coin-guard`, SQL Nr. 51, 10.12.2026)
-
-- **Problēma:** anonīms konts izveido 10 ziņojumus ik 333 m, otrs konts tos „apstiprina” ar viltotu GPS → 100 monētas dažās
-  sekundēs; ziņojumi citiem izskatās apstiprināti.
-- **Īpašnieka lēmumi (10.12):** A6 = Nr. 51, B3 → Nr. 52; monētas no 7 dienām veciem kontiem; kontu pāris ≤ 3 reizes 7 dienās;
-  jauna konta „JĀ” neskaitās.
-- **SQL (`reports-4-coin-guard.sql`, Nr. 51, pēc A4):** „servera žetons” — A4 garāmbraukšanas atzīme (bez tās atbildi nepieņem);
-  `report_pass` — arī īsi GPS lēcieni (> 300 m ar > 250 km/h; agrāk tikai > 1 km); monētas par atbildi un autora bonuss — tikai
-  kontiem ≥ 7 dienas (`report_account_old`); kontu pāris atbildētājs → autors ≤ 3 reizes 7 dienās (`report_coin_pairs`, 7 d.,
-  `cz-report-pairs`); jauna konta „JĀ” saglabājas ar `counted = false` — neskaitās `still_count` / `yes_w`, nepagarina; „NĒ” skaitās.
-  `report_confirm` atbildē `no_coins`: `account_too_new` / `pair_limit`. Atcelšana — `rollback/reports-4-coin-guard-rollback.sql`.
-- **Lietotne:** paziņojums, kāpēc monētu nav (LV / EN / RU).
-- **Juristam (`docs/JURISTAM.md`):** teikums par pāru ierakstu (7 dienas) un monētu nosacījumiem.
-- **Testi:** `tests/coin-guard-test.sql` (13: jauns konts, jauns autors, 3 + 1 pāris, tīrīšana, lēciens 340 m, tiesības, konta
-  dzēšana), run.js „10.12 A6”. SQL 1576 / 0, JS 348 / 0. Nr. 51 nav palaists nekur.
-
-## V6 no audita 09.12 — kļūdu žurnāls (zars `client-errors-guard`, SQL Nr. 52, 10.12.2026)
-
-- **Problēma:** `client_error` (bez konta) ieraksta ≤ 300 jaunas kļūdas dienā, pēc tam jaunas neieraksta — ar 300 izdomātām
-  kļūdām var panākt, ka īstās vairs netiek ierakstītas.
-- **SQL (`client-errors-2-guard.sql`, Nr. 52, pēc A6):** 1) caur API tikai ar lietotnes Origin (growlab.cc, www, preview
-  ricardsl7.github.io, localhost); 2) kad dienā jau 300, jauna kļūda aizvieto retāko šodienas kļūdu un manto tās skaitu
-  (Space-Saving; `n_base`) — bieža īsta kļūda paliek (pārbaudīts: ×50 kļūda paliek pēc 600 viltotām); 3) kopsavilkuma rinda
-  „Žurnāls pārpildīts …” (`pinned`) rāda aizvietojumu skaitu. Personas dati netiek glabāti (nav ID, IP, vietas).
-- **Administrēšana (`admin.js`):** rāda īsto skaitu (n − n_base), aizvietotajām — „~”.
-- **Numurs:** Nr. 52 aiz A6 (tāpat kā A6 — drošības labojums pirms B3); B3 → Nr. 53. Secība: #21 → #25 → V6 → #4.
-- **Testi:** `client-errors-guard-test.sql` 9, run.js „10.12 V6”. Nr. 52 nav palaists nekur.
-- **Testa projektā palaists 11.12.2026 ~00:05 (ar īpašnieka atļauju):** Nr. 51 (A6) un Nr. 52 (V6), pēc tam `status.sql` —
-  VISS KĀRTĪBĀ. Pārbaude: `client_error` no svešas lapas (supabase.com) → `false`, no preview lapas → `true`.
-## K4 no audita 09.12 — B3 migrācija pārlikta uz Nr. 51 (zars `signs-b3`, PR #4, 10.12.2026)
-
-- **Problēma:** B3 (`signs-1-checks.sql`) bija Nr. 49 — tas pats numurs, kas veikalam (`shop-1-daily.sql`, produkcijā kopš 04.12).
-  Jaunais `coin_ledger_reason_check` neietvēra `streak` un `refund` — produkcijā migrācija neizdotos (esoši ieraksti) vai,
-  ja izdotos, salauztu dienas sēriju un atmaksas.
-- **Labojums:** zars pārbāzēts uz `ask-after-drive` (A4, Nr. 50); B3 tagad **Nr. 51** (kā nolemts A4 plānā: „A4 Nr. 50, B3 vēlāk Nr. 51”).
-  Priekšnoteikums — Nr. 50 ir palaists. Ierobežojumā visi iemesli: `answer, author_bonus, purchase, merge, admin, streak, refund, sign_check`.
-  Atcelšana atjauno veikala sarakstu (ar `streak`, `refund`). `ORDER.txt`, `status.sql` (ģenerēts no jauna), `MIGRATIONS.md`, `run-sql.sh` atjaunoti.
-- **Testi:** `sign-checks-test.sql` + K4: pēc Nr. 51 `streak_checkin()` dod bonusu un `streak` ierakstu, `refund` ieraksts tiek pieņemts.
-  SQL testi: 1602 / 0.
-- **Secība:** PR #4 jāapvieno PĒC PR #21 (A4, Nr. 50). Nr. 51 nav palaists ne testa projektā, ne produkcijā.
-
-## K3 no audita 09.12 — B3: viltus anonīmie konti nevar paslēpt zīmes (zars `signs-b3`, PR #4, 10.12.2026)
-
-- **Problēma:** 3 jauni anonīmi konti ar viltotu GPS varēja paslēpt jebkuru zīmi (arī pāreju, pārbrauktuvi, luksoforu) un
-  dabūt monētas; 5 — „✓ kopienas apstiprināta” ātruma zīmei.
-- **Serveris (`signs-1-checks.sql`, Nr. 53):** atbildēt drīkst tikai konts ar apstiprinātu e-pastu (`wallet_can_spend`), kas
-  izveidots ≥ 7 dienas atpakaļ (`sign_check_min_account_days()`); citādi `need_account` / `account_too_new` un nekas netiek
-  ierakstīts. Jauns `p_safety`: drošības zīmei `sign_check_sum.safety` (reiz — uz visiem laikiem); tāda nekad nekļūst `hidden`.
-- **Lietotne (`sign-check.js`):** anonīmiem nejautā (Garāžas `can_spend`); `scSafety` — pārejas, pārbrauktuves, luksofori,
-  prioritāte (Stop / Dodiet ceļu), bīstamības `warning--*`, bērni / skola, ātrumvaļņi — kartē nepaslēpj pat ar `hidden`.
-  Pēc `need_account` / `account_too_new` šajā sesijā vairs nejautā (viens paziņojums).
-- **Ātruma zīmes ✓ (`app-osm-gl.js`):** no kopienas — tikai, ja arī OSM ātrums tajā vietā ir tieši tāds pats (avots).
-- **Testi:** sign-checks-test.sql 31 (anonīms / neapstiprināts / 2 d. vecs konts; drošības zīme pēc 3 „nav” — `ok`; atzīme
-  paliek), run.js „10.12 K3”, map-smoke B3 (anonīmam nejautā, pāreja kartē paliek). SQL 1608 / 0, JS 349 / 0.
-- Nr. 51 nav palaists nekur.
-
-## B3 → Nr. 52 (10.12.2026, īpašnieka lēmums pie A6)
-
-- A6 (monētu krāpšana, `reports-4-coin-guard.sql`) ir Nr. 51, lai drošības labojums var iet produkcijā, negaidot B3. B3
-  (`signs-1-checks.sql`) tagad **Nr. 52**, priekšnoteikums — Nr. 51; zars `signs-b3` pārbāzēts uz `coin-guard` (PR #25).
-  Apvienošanas secība: #21 (A4) → #25 (A6) → #4 (B3).
-
-## B3 → Nr. 53 (10.12.2026, pēc V6)
-
-- V6 (kļūdu žurnāla aizsardzība, `client-errors-2-guard.sql`) ir Nr. 52 — drošības labojums pirms B3 (tāpat kā A6). B3 tagad
-  **Nr. 53**, priekšnoteikums Nr. 52; zars `signs-b3` pārbāzēts uz `client-errors-guard` (PR #26). Secība: #21 → #25 → #26 → #4.
-
-## Ainavā spidometrs kartes apakšējā kreisajā stūrī (16.12.2026, īpašnieka atradums iPhone Safari)
-
-- Problēma: ainavā (V4) spidometrs ar ātruma zīmi stāvēja kartes vidū — portreta noteikumi (`top: 140px`, navigācijā
-  `bottom: 120px`) bija specifiskāki par ainavas noteikumu un to pārrakstīja.
-- style-gl.css: ainavā spidometrs vienmēr kreisajā pusē (drošā zona — `--side-l` ietver iPhone izgriezumu, abos pagriezienos).
-  Miera stāvoklī — pašā apakšējā kreisajā stūrī (zem kolonnas kartītēm); navigācijā, kad apakšā josla ar „Beigt”, — blakus
-  joslai; pāreja plūstoša 300 ms (`left`, `bottom`), ar „samazināt kustību” — bez pārejas (īpašnieka norāde 16.12).
-- tests/landscape-smoke.js: jauns izmērs 750×340 (iPhone Safari ar rīkjoslu); pārbauda, ka spidometrs (ar zīmi) ir kartes
-  apakšējā pusē, nepārklājas ar meklēšanu, navigācijas kartīti, apakšējo joslu, maršruta kartīti, pogām, brīdinājumiem
-  un ir ≥ 40 px no bultas; miera stāvoklī — kolonnas apakšā (≤ 24 px no malas), navigācijā — pa labi no kolonnas;
-  pāreja `left` 0,3 s; „samazināt kustību” — 0 s. Ar veco CSS tests atrod 6 kļūdas.
 
 ## Privātuma politika un lietošanas noteikumi pārrakstīti — versija 2026-12-17 (zars `legal-2026-12-17`, bāze PR #56, 17.12.2026)
 
@@ -1648,3 +1783,27 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
   (admin 166), i18n-en / i18n-ru 2.
 - Testi run.js — teksti pārbauda to pašu saturu jaunajā formulējumā (V7, V8, V10, A06, A11, A15, B07, B08, B12, B14, K5,
   piekrišana). 352/352.
+## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
+
+- Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).
+- style-gl.css: zemiem ekrāniem (≤ 440 px plats un ≤ 720 px augsts) kompaktāks virsraksts, saraksts, saites un izvēļu rindas;
+  izlabota kļūda — `.set-txt b` 16 px pārrakstīja izvēļu nosaukumu mazo izmēru.
+- Bultiņa „Ritināt uz leju — vēl izvēles” virs pogām, ja zemāk vēl kas ir (auth.js `cue()`); pieskāriens ritina.
+- Teksti nav mainīti — tikai izkārtojums.
+- tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
+  visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
+
+
+## Nestabils tests: kartes dūmu tests — „brīdinājuma ikona netika uzzīmēta” (15.12.2026)
+
+- Kurš: CI darbs „Kartes dūmu tests (MapLibre)”, solis `node tests/map-smoke.js`; pārbaude tests/map-smoke.js ~541. rinda
+  (`res.app.alertImg` jāsatur `alert:police`).
+- Kad: PR #40 (consent-compact, commit 6557d80), 15.12.2026; darbs 152697308192
+  (https://github.com/RicardsL7/cela-zimes/actions/runs/49586745707/job/152697308192). Atkārtoti palaižot to pašu commit — izdevās.
+- Kurā solī: lietotnes pārbaudē `alert` → `alerts.add(... type: 'police' ...)` + `refreshAlerts()`, tad līdz 8 s gaida `alert:police`
+  attēlu (40 × 200 ms ar `triggerRepaint`), tad `alertImg`.
+- Kāda kļūda: `alertImg` = „alert:crossing,alert:traffic-light,alert:rail,alert:roadworks” — `alert:police` nav ielādēts arī pēc 8 s.
+  Tajā pašā palaišanā `alertSrc` = „0” (avotā `alerts` nav redzamu punktu), `popup` = true, `markers` = 1, `alertImgAfter` = 2.
+- Iepriekš jau vienreiz „labots” ar gaidīšanu līdz 8 s (5d2eb9c) — tātad atkārtojas.
+- Vēl NAV noskaidrots: testa problēma (lēna CI mašīna / laiks / skata vieta) vai īsta kļūda lietotnē (policijas ikona dažreiz netiek
+  ielādēta). Pagaidām neko nemainām; noskaidrot, kad būs brīdis.

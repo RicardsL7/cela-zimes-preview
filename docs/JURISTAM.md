@@ -46,6 +46,7 @@ Juridiskos tekstus (`privacy*.html`, `terms*.html`) bez īpašnieka atļaujas ne
 1. Vai sekundāri avoti (autoklubi, prese) ir pietiekami „atļauts” statusam LT, NL, ES, GB, US, CA (policija) un radariem?
 2. Vai lietotnes noteikumos jāpiemin, ka brīdinājumi atkarīgi no valsts un lietotājs pats atbild par vietējo likumu ievērošanu?
 3. ASV / Kanādā / Austrālijā noteikumi atšķiras pa štatiem / provincēm — vai valsts līmeņa statuss ir pietiekams?
+
 ## V7 — atrašanās vieta ārējiem pakalpojumiem (11.12.2026)
 
 Īpašnieks LV tekstu apstiprināja 11.12.2026; EN / RU — tulkojums. Ielikts privātuma politikas versijā **2026-12-05**

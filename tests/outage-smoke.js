@@ -7,6 +7,7 @@
 // tests krīt — labojuma PR tad izņem to no KNOWN (lai labojums vēlāk nevar nemanot salūzt).
 // Mapillary „karājas” — tests/mly-smoke.js (A3). Lietošana: node tests/outage-smoke.js <repo mape> [izvades prefikss] [scenārijs…]
 const { chromium } = require('playwright');
+const { guardedLaunch } = require('./prod-guard.js');   // 17.12: produkcijas datubāze bloķēta
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.argv[2] || '.'), OUT = process.argv[3] || '/tmp/outage-smoke', ONLY = process.argv.slice(4);
 const READY_MS = 15000, PARALLEL = 2;
@@ -26,11 +27,7 @@ const SERVICES = {
 };
 // Zināmās kļūmes main zarā → audita atradums / PR, kas to labo
 const KNOWN = {
-  'fonts hang': 'A1 (PR #14): Google Fonts <link> bloķē skriptus',
-  'style err': 'A2 (PR #15): GPS apstrāde krīt bez ceļu indeksa',
-  'style hang': 'A2 (PR #15): stilam nav termiņa',
-  'all err': 'A2 (PR #15)',
-  'all hang': 'A1 + A2 (PR #14, #15)',
+  // A1 (PR #14) un A2 (PR #15) — izlaboti; jaunas zināmās kļūmes — tikai ar PR atsauci
 };
 const SCEN = [];
 for (const m of ['err', 'hang']) {
@@ -81,7 +78,7 @@ async function run(browser, sc, v) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   const v = { terms: (authSrc.match(/CZ_TERMS_VERSION\s*=\s*['"]([^'"]+)/) || [])[1], privacy: (authSrc.match(/CZ_PRIVACY_VERSION\s*=\s*['"]([^'"]+)/) || [])[1] };
   const list = ONLY.length ? SCEN.filter(s => ONLY.includes(s.name)) : SCEN;

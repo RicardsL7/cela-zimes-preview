@@ -105,14 +105,34 @@ STEPS=(
   # pēc tā — monētu joslas un tiesību scenāriji vēlreiz
   s:shop-1-daily.sql s:shop-1-daily.sql
   t:shop-test.sql p:shop-buy-parallel.sh t:global-coin-tz-test.sql t:grants-test.sql
-  # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
-  t:b1-quota-test.sql
+  # Z9: anonīmo kontu dzēšanas pārbaude (tools/anon-cleanup-check.sql) atbilst tam, ko dzēš cz_anon_cleanup()
+  t:anon-cleanup-check-test.sql
   # A4 (Nr. 50; palaižama atkārtoti): jautājums par ziņojumu tikai pēc brauciena — garāmbraukšanas atzīme, atbilde stāvot ≤ 60 min
   s:reports-3-ask-after-drive.sql s:reports-3-ask-after-drive.sql
   t:ask-after-drive-test.sql t:grants-test.sql
+  # A6: monētu krāpšanas aizsardzība (Nr. 51; palaižama atkārtoti): jauni konti, kontu pāri, īsi GPS lēcieni
+  s:reports-4-coin-guard.sql s:reports-4-coin-guard.sql
+  t:coin-guard-test.sql t:grants-test.sql
+  # V6: kļūdu žurnāla aizsardzība (Nr. 52; palaižama atkārtoti): Origin, retāko aizvieto, pārpilde redzama
+  s:client-errors-2-guard.sql s:client-errors-2-guard.sql
+  t:client-errors-guard-test.sql t:grants-test.sql
   # B3: kopienas zīmju pārbaude (tikai stāvot) — Nr. 53; palaižama atkārtoti; pēc tā — veikala sērija un atmaksa (K4)
   s:signs-1-checks.sql s:signs-1-checks.sql
   t:sign-checks-test.sql t:global-coin-tz-test.sql t:grants-test.sql
+  # V3: ziņojumi par policiju tikai atļautās valstīs (Nr. 54; palaižama atkārtoti); pēc tā — A6 un tiesību scenāriji
+  s:reports-5-police-legal.sql s:reports-5-police-legal.sql
+  t:police-legal-test.sql t:coin-guard-test.sql t:grants-test.sql
+  # V10: veikala josla tikai no vietas (Nr. 55; palaižama atkārtoti)
+  s:shop-2-tz-location.sql s:shop-2-tz-location.sql
+  t:shop-tz-test.sql t:grants-test.sql
+  # Z10 (Nr. 56, palaižama atkārtoti): sastrēgumu karte publiski tikai ar ≥ 3 mērījumiem
+  s:traffic-3-min-samples.sql s:traffic-3-min-samples.sql
+  t:traffic-k-test.sql
+  # Nr. 57 (K5): ziņojumi par citu dalībnieku — 1 gads pēc izskatīšanas
+  s:user-reports-2-retention.sql s:user-reports-2-retention.sql
+  t:user-reports-retention-test.sql t:grants-test.sql
+  # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
+  t:b1-quota-test.sql
 )
 
 fail=0; pass=0
@@ -208,6 +228,9 @@ for t in rides-guard-test.sql rides-accept-test.sql rides-trip-test.sql rides-ch
 DB="$ODB" run_parallel rides-accept-parallel.sh
 out=$(status_check ok) && ok_ "status.sql pēc scenārijiem: VISS KĀRTĪBĀ" || bad_ "status.sql pēc scenārijiem" "$out"
 # B18 (audits 2): maksājumu pārbaudes vaicājumi — darbojas uz gala shēmas un TIKAI LASA (tikai lasīšanas transakcijā)
+if out=$(PGOPTIONS='-c default_transaction_read_only=on' psql -X -q -At -v ON_ERROR_STOP=1 -f tools/anon-cleanup-check.sql 2>&1) \
+   && [ "$(grep -c '|' <<<"$out")" -eq 11 ]; then ok_ "Z9: tools/anon-cleanup-check.sql — 11 rindas, tikai lasa"
+else bad_ "Z9: tools/anon-cleanup-check.sql" "$out"; fi
 for f in tools/pay-check.sql tools/pay-recent.sql; do
   if out=$(PGOPTIONS='-c default_transaction_read_only=on' psql -X -q -At -v ON_ERROR_STOP=1 -f "$f" 2>&1); then
     if [ "$f" = tools/pay-check.sql ] && [ "$(grep -c '|' <<<"$out")" -ne 8 ]; then bad_ "B18: $f — nav 8 pārbaudes rindu" "$out"
