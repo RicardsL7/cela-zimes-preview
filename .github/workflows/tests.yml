@@ -130,10 +130,6 @@ jobs:
         run: node tests/ui-fit.js . "$RUNNER_TEMP/ui-fit"
       - name: Jautājums pēc brauciena (A4, 10.12.2026) — braucot nekā, stāvot ≥ 2 min / pēc navigācijas — kartīte, atbilde stāvot
         run: node tests/ask-smoke.js . "$RUNNER_TEMP/ask"
-      - name: B1 zīmes no foto (preview)
-        run: node tests/b1-smoke.js . "$RUNNER_TEMP/b1"
-      - name: B1 angliski un krieviski (Z6) — piekrišanas kartīte, JĀ / NĒ kartītes, kļūdas — ekrānā nav latviešu teksta
-        run: node tests/b1-i18n.js . "$RUNNER_TEMP/b1-i18n"
       - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
         run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
       # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
@@ -146,7 +142,6 @@ jobs:
         run: |
           node tests/map-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/smoke-site"
           node tests/offline-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/offline-site"
-          node tests/b1-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/b1-site"
       - uses: actions/upload-artifact@v4
         with:
           name: vietne

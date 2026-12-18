@@ -1518,6 +1518,128 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - **Testi:** `client-errors-guard-test.sql` 9, run.js „10.12 V6”. Nr. 52 nav palaists nekur.
 - **Testa projektā palaists 11.12.2026 ~00:05 (ar īpašnieka atļauju):** Nr. 51 (A6) un Nr. 52 (V6), pēc tam `status.sql` —
   VISS KĀRTĪBĀ. Pārbaude: `client_error` no svešas lapas (supabase.com) → `false`, no preview lapas → `true`.
+## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
+
+- Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
+  lēmumi: redzētais paziņojums — tikai ierīcē; citu braucēju redzēšana — līgums (b), kā līdz šim; B3 atbildes — **3 mēneši**
+  (arī pēc atsaukšanas ne ilgāk); B1 — „Beta: palīgs, nevis juridiska garantija”.
+- `auth.js`: `consent: true / false` katrai izmaiņai; logs tikai jaunam lietotājam un pēc `consent: true`; citādi josla. B23 14 dienu
+  noteikums noņemts. `consents.js` + iestatījumi „Privātums” (ātruma dalīšana, „Rādīt mani citu kartē”; vēlāk B3, B1).
+- Privātuma politika un noteikumi 2026-12-05 (paziņojums, bez jaunas piekrišanas) LV / EN / RU: juridiskie pamati, brīvprātīgās
+  funkcijas, B3 un B1 apraksts, jauna izmaiņu kārtība. **Teksti jāapstiprina juristam pirms merge** (saraksts vecais → jaunais).
+- **Vienkāršotā UX (05.12.2026 vakarā, īpašnieka uzdevums):** pirmais ekrāns ar „Pēc izvēles” slēdžiem (izslēgti) un vienu pogu
+  „Piekrītu un turpināt”; ikdienā bez logiem (ātruma dalīšanas uznirstošais jautājums noņemts); brīvprātīgās funkcijas — kopā ar
+  darbību („Piekrītu un …”, `czFeatureUse`), bez „Ne tagad / 30 dienas”; josla tikai būtiskām izmaiņām (`material: true`) un vienu
+  reizi; nebūtiskās — tikai dokumentā un „Privātums” → „Kas mainījies”. Politikas §6 un §10, noteikumu §8 un §9 pielāgoti (LV / EN / RU).
+  **Merge — tikai pēc jurista apstiprinājuma un īpašnieka preview testa.**
+- SQL nav. Testi: run.js 337/337, SQL 1492/1492, karte (pirmais ekrāns ietilpst ekrānā, josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
+
+## PR #7 — jurista labojumi (09.12.2026)
+Jurists apstiprināja ar labojumiem: (1) precizējumi — paziņojums bez piekrišanas; jauns nolūks / saņēmējs — informēt pirms,
+piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekrišana vai pārtraukt lietošanu (ekrāns paliek kodā);
+(2) B1 / B3 politikā „vēl nedarbojas”; pirms palaišanas — B3 pamats un B1 žurnālu pārbaude (B1 PR laikā); (3) noteikumu
+7. punkts par monētām un tēliem; (4) josla — līdz aizvēršanai (tests); (5) redakcionāli labojumi. Pārbaudot tekstu pret kodu,
+precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
+konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
+Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
+
+
+
+## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
+
+- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
+  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
+  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
+  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
+- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
+- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
+
+## V7 no audita — atrašanās vieta ārējiem pakalpojumiem (zars `coarse-location`, bāze PR #7, 11.12.2026)
+
+- **Īpašnieka lēmumi (11.12.2026):** noapaļot kodā + precizēt tekstu; ~100 m; teksts — PR #7 versijā 2026-12-05;
+  LV teksts apstiprināts (EN / RU tulkoti, `docs/JURISTAM.md`); paziņojums bez jaunas piekrišanas.
+- **Kods:** `services.js` `czCoarse` (0,001° režģis) + `CZ_COARSE_PAD_M` = 80 m. „Atrast tuvumā”: Photon un Overpass
+  saņem režģa punktu, rādiuss + 80 m; attālumi / kārtošana ierīcē no precīzās vietas. „Vai drīkstu šeit stāvēt?”: Overpass —
+  režģa punkts, rādiusi 35 → 115 m un 70 → 150 m, stāvlaukumi `is_in(režģis)` ∪ mala ≤ 80 m; ierīce (`parkOsmPick`)
+  atlasa tieši to, ko agrāk deva precīzais vaicājums (lielā riņķa attālums kā Overpass; multipolygon gredzeni).
+  Mapillary virzieni — kaste ap režģa punktu (+ 80 m), zīmes tikai no precīzās kastes. Latvijā ielu dati — no lietotnes pašas.
+- **Politika (LV / EN / RU, 2. un 10. punkts):** „Atrast tuvumā”, „Vai drīkstu šeit stāvēt?” — ~100 m; kartes apgabals, kad
+  karte seko — ap tevi; navigācija — maršruta līnija (pirmie / pēdējie 3 km vai līdz 12 km) barjerām.
+- **Testi:** run.js „11.12 V7” — neviena koordināta Photon / Overpass vaicājumos nav precīzāka par 3 zīmēm (7 pilsētas,
+  arī antimeridiāns); stāvēšana — 360 punkti Rīgā ar īstiem OSM datiem: tie paši elementi kā precīzajam vaicājumam
+  (simulators rēķina attālumus neatkarīgi); multipolygon ar caurumu; politikas teksti = kods.
+
+## V8 no audita — publiska privātuma politika un Cloudflare politikā (zars `public-legal`, bāze PR #32, 11.12.2026)
+
+- **Īpašnieka lēmumi (11.12.2026):** Cloudflare Access „Bypass” tikai juridiskajām lapām tajā pašā adresē; Cloudflare
+  soļus dara īpašnieks un TIKAI pēc PR #7 apvienošanas; LV teksts apstiprināts (EN / RU tulkoti); versija 2026-12-05;
+  3. UptimeRobot uzraugu izveido īpašnieks pēc Cloudflare soļiem.
+- `data/public-paths.json` (8 faili) = Cloudflare Bypass saraksts; `docs/PUBLISKAS-LAPAS.md` — soļi un 3. uzraugs.
+- Politika LV / EN / RU 7. punkts (Cloudflare tīkls, Access: e-pasts, vienreizējs kods, IP, laiks, sīkdatne; apstrādātājs;
+  leģitīmās intereses) + 10. punkta 2026-12-05 ieraksts. `docs/JURISTAM.md` — V8 (Cloudflare DPA, Access paziņojums, sīkdatne).
+- Tests run.js „V8”: juridiskās lapas ielādē tikai sarakstā esošos failus, saites tikai uz lietotni / juridiskajām lapām / e-pastu,
+  `legal.css` bez ārējiem failiem, saraksts = Cloudflare soļi, teksti LV / EN / RU.
+- Cloudflare nav aiztikts.
+
+## V10 — politikas teksts (zars `shop-tz-text`, bāze PR #33, 14.12.2026)
+
+- Īpašnieks LV tekstu apstiprināja 14.12.2026; EN / RU tulkoti. Versija 2026-12-05: 5. punkts (laika josla — pēc aptuvenās
+  vietas ~1 km, maiņa reizi 7 dienās, bez konta vieta netiek saglabāta) + 10. punkta ieraksts. `docs/JURISTAM.md` — V10.
+- Kods — PR #35 (Nr. 55). Nr. 55 palaists testa projektā 14.12.2026 (status.sql „VISS KĀRTĪBĀ”); produkcijā — nav.
+## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
+
+- Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).
+- style-gl.css: zemiem ekrāniem (≤ 440 px plats un ≤ 720 px augsts) kompaktāks virsraksts, saraksts, saites un izvēļu rindas;
+  izlabota kļūda — `.set-txt b` 16 px pārrakstīja izvēļu nosaukumu mazo izmēru.
+- Bultiņa „Ritināt uz leju — vēl izvēles” virs pogām, ja zemāk vēl kas ir (auth.js `cue()`); pieskāriens ritina.
+- Teksti nav mainīti — tikai izkārtojums.
+- tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
+  visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
+
+
+## Nestabils tests: kartes dūmu tests — „brīdinājuma ikona netika uzzīmēta” (15.12.2026)
+
+- Kurš: CI darbs „Kartes dūmu tests (MapLibre)”, solis `node tests/map-smoke.js`; pārbaude tests/map-smoke.js ~541. rinda
+  (`res.app.alertImg` jāsatur `alert:police`).
+- Kad: PR #40 (consent-compact, commit 6557d80), 15.12.2026; darbs 152697308192
+  (https://github.com/RicardsL7/cela-zimes/actions/runs/49586745707/job/152697308192). Atkārtoti palaižot to pašu commit — izdevās.
+- Kurā solī: lietotnes pārbaudē `alert` → `alerts.add(... type: 'police' ...)` + `refreshAlerts()`, tad līdz 8 s gaida `alert:police`
+  attēlu (40 × 200 ms ar `triggerRepaint`), tad `alertImg`.
+- Kāda kļūda: `alertImg` = „alert:crossing,alert:traffic-light,alert:rail,alert:roadworks” — `alert:police` nav ielādēts arī pēc 8 s.
+  Tajā pašā palaišanā `alertSrc` = „0” (avotā `alerts` nav redzamu punktu), `popup` = true, `markers` = 1, `alertImgAfter` = 2.
+- Iepriekš jau vienreiz „labots” ar gaidīšanu līdz 8 s (5d2eb9c) — tātad atkārtojas.
+- Vēl NAV noskaidrots: testa problēma (lēna CI mašīna / laiks / skata vieta) vai īsta kļūda lietotnē (policijas ikona dažreiz netiek
+  ielādēta). Pagaidām neko nemainām; noskaidrot, kad būs brīdis.
+
+## Privātuma politika un lietošanas noteikumi pārrakstīti — versija 2026-12-17 (zars `legal-2026-12-17`, bāze PR #56, 17.12.2026)
+
+- **Īpašnieka lēmumi:** juristu neizmanto; funkcijas nemainās (V3 kā tagad); lēmumi 1–20 un 2. posma atbildes — `docs/PRIVATUMS.md`.
+  LV melnrakstus īpašnieks apstiprināja 17.12.2026 ar labojumiem (drukas kļūdas, atsauces, Supabase pieteikšanās žurnāls
+  „īslaicīgi, saskaņā ar Supabase noteikumiem”, vārda vietā „[tiks norādīts]”). EN / RU tulkoti.
+- **Pirms publicēšanas jāaizpilda:** pārzinis / sniedzējs („[tiks norādīts]”) un korespondences adrese („[tiks norādīta]”)
+  visās 6 lapās — īpašnieks izlems: savs vārds vai SIA. Tests A06 pārbauda, ka vietas ir.
+- **Politika (12 punkti):** kopsavilkums, datu saraksts pa funkcijām, Android lietotne, ārējie pakalpojumi (ko katrs saņem),
+  glabāšanas termiņu tabula, tiesības (arī konta dzēšana bez lietotnes), izmaiņu vēsture. Neapstiprinātā versija 2026-12-05
+  apvienota ar 2026-12-17 (tās vēstures ieraksts noņemts — produkcijā tā nekad nav bijusi).
+- **Noteikumi (12 punkti):** vecums (13+, kopbraucieni un maksājumi 18+), telefons braucot, brīdinājumi atkarīgi no valsts,
+  monētas un tēli bez naudas vērtības (8. punkts), satura moderēšana, licencēti pārvadātāji.
+- **Piekrišana:** noteikumi 2026-12-17 — `consent: true` (esošajiem vienreiz „Piekrītu”); politika 2026-12-17 — paziņojums
+  joslā (`material: true`). `CZ_POLICY_CHANGES` 2026-12-05 ieraksti aizstāti ar 2026-12-17; EN / RU tulkojumi.
+- Precizēts kodā: vieta citu kartē citiem redzama 2 min, dzēsta ne vēlāk kā pēc 10 min (`presence_nearby` 2 min,
+  `cz_cleanup` ik 5 min ierakstiem > 5 min) — teksts atbilst kodam, kods nav mainīts.
+- `legal.css` — tabulas (`.legal-table`, horizontāla ritināšana šauros ekrānos). Versijas: legal.css 94, auth.js 168
+  (admin 166), i18n-en / i18n-ru 2.
+- Testi run.js — teksti pārbauda to pašu saturu jaunajā formulējumā (V7, V8, V10, A06, A11, A15, B07, B08, B12, B14, K5,
+  piekrišana). 352/352.
+
+## B3 — brīvprātīga funkcija ar savu piekrišanu (PR #58 + #4, 17.12.2026)
+
+- Īpašnieka lēmums (variants A): B3 pirmajā piekrišanas ekrānā slēdža **nav** (`gate: false`); iestatījumos „Privātums” — ir;
+  pirmo reizi atbildot — `czFeatureUse` „Piekrītu un nosūtīt” (kā B1). „Atcelt” — nekas netiek saglabāts, šajā sesijā vairs nejautā.
+- `consents.js` (#58): `gate: false`, `czFeatureUse(… cancel)`. `sign-check.js` (#4): atbilde tikai ar piekrišanu; bez consents.js — nejautā.
+- Politika LV / EN / RU 8. punkts, termiņu tabula un 2026-12-17 izmaiņu ieraksts — B3 „ar savu piekrišanu” (teksts apstiprināts 17.12.2026);
+  B1 — joprojām „vēl nedarbojas”. Versija paliek 2026-12-17 (produkcijā vēl nav bijusi).
+- Apvienot vienā dienā: #58 → Nr. 53 → #4.
 ## K4 no audita 09.12 — B3 migrācija pārlikta uz Nr. 51 (zars `signs-b3`, PR #4, 10.12.2026)
 
 - **Problēma:** B3 (`signs-1-checks.sql`) bija Nr. 49 — tas pats numurs, kas veikalam (`shop-1-daily.sql`, produkcijā kopš 04.12).
@@ -1607,226 +1729,27 @@ barjera, vidējā ātruma posmi (OSM), K5; (3) GPS rinda — tikai preview. Robe
 - Testi: `tests/user-reports-retention-test.sql` (7 scenāriji), atcelšana — `supabase/rollback/user-reports-2-retention-rollback.sql`,
   `tools/restore-cron.sql`, `supabase/status.sql` atjaunināti. Produkcijā palaiž īpašnieks (pēc Nr. 50–56).
 
-## B1 pilottests — AI zīmju nolasīšana, tikai testa vide (01.12.2026, zars `b1-pilot`, NAV apvienots)
 
-- **Īpašnieka lēmumi:** sākam tikai ar Google Cloud — Gemini 3.1 Flash-Lite un Claude Haiku 5.5, abi Vertex AI ES galapunktā
-  `eu` (`aiplatform.eu.rep.googleapis.com`); Mistral izlaižam, pievienosim tikai, ja abi neatbildīs prasībām. Testa funkcija
-  un skripts — tikai testa vidē; produkcijā nekas netiek izvietots un SQL nav.
-- **Testa vide:** atsevišķs bezmaksas Supabase projekts `cela-zimes-test` (izveido īpašnieks; preview izmanto produkcijas
-  projektu, abi GitHub repozitoriji ir publiski — tur testa rezultātiem un īpašnieka foto nav vietas).
-- **Kas izdarīts:** `supabase/functions/b1-pilot/` (Edge Function: tikai `service_role`, ≤ 8 foto izsaukumā, EXIF noņemts,
-  `{"dry": true}` bez AI, rezultāti privātā krātuvē; `prompt.json` — viena instrukcija un JSON shēma abiem modeļiem;
-  Claude — `tool_use` ar to pašu shēmu, Gemini — `responseSchema`); `tools/b1-pilot-lib.mjs` + `tools/b1-score.mjs` (lēmums
-  ar `parking.js` — tas pats kods, kas lietotnē — un mērījumi); `tools/b1-prepare.js` (foto izgriešana pārlūkā);
-  `b1-pilot/` — 31 Wikimedia Commons foto ar licencēm (`SOURCES.md`), pareizās atbildes un 3 laiki (`truth.json`), README.
-- **Panoramax:** Rīgā ~1000 publisku bilžu, bet pie 157 pārbaudītajām OSM stāvvietu zīmēm (≤ 25 m) — neviena; pilotā 0.
-- **Izmaksas:** pilottests ≈ 0,10–0,15 USD (Google), Supabase testa projekts — 0.
-- **Nākamie soļi:** īpašnieks — testa projekts, Google atslēga (Secrets `B1_GOOGLE_SA_JSON`), ~10 foto čatā; Claude — krātuve,
-  funkcijas izvietošana testa projektā, foto augšupielāde, palaišana, vērtējums (`b1-pilot/README.md`).
-- Testi: `run.js` +5 (B1: foto un licences, lēmums, vērtējums, funkcija, izgriešana). `i18n-extract` izlaiž `b1-pilot`
-  (lietotāji tās tekstus neredz).
-- **01.12.2026, testa projekts `cela-zimes-test` (imhewfxwxkxfdxxenugz; īpašnieks izveidoja):** krātuve `b1-pilot` (privāta),
-  funkcija `b1-pilot` izvietota (Verify JWT izslēgts — piekļuvi pārbauda kods ar servera atslēgu; bez atslēgas → 403, pārbaudīts),
-  31 Commons foto augšupielādēti `in/` (caur pagaidu `b1-img` — paneļa CSP neļauj upload.wikimedia.org; pēc tam izdzēsta).
-  Pārbaudes režīms: 31 foto, atslēga ir. **Haiku nav** (Google izmēģinājuma konts neatļauj Marketplace modeļus) — tests tikai ar Gemini.
-  **Gemini `eu` galapunktā izmēģinājuma kontā lielākoties atbild 403 „Access requires an eligible paid billing account”** (arī ar
-  pauzēm un atkārtojumiem); 5 foto izdevās (c00, c04, c05, c07, c10 — visi pareizi). Palaišana apturēta; lēmums par pilnu kontu —
-  īpašniekam.
-- **01.12.2026, pilottests ar Gemini 3.1 Flash-Lite (`eu`, pilns Google konts, 31 Commons foto):** r1 (instrukcija p1) — 0 nepareizu
-  „JĀ”, zīmes 96,6 %, papildzīmes 100 %, „nevar noteikt” 6,5 %, **2 foto ar kļūdainām zīmēm** (c60: tāla „braukt aizliegts” nolasīta
-  kā „stāvēt aizliegts”; c81: P ar maksu nosaukta „paid_zone”) → neatbilst. Instrukcija p2 (balts aplis ≠ aizliegums; P ar maksu =
-  parking; zīmes aizmugure nav papildzīme) → r2: **0 nepareizu „JĀ”, zīmes 100 %, papildzīmes 100 %, „nevar noteikt” 3,2 % (c11),
-  izdomātas 0, p90 1,4 s → atbilst prasībām.** Izmaksas: abas palaišanas ≈ 0,065 USD (149 tūkst. ievades + 15 tūkst. izvades tokenu);
-  ~1,1 USD uz 1000 foto. Rezultāti: `b1-pilot/results/r1-gemini.json`, `r2-gemini.json`. **Piesardzība:** p2 uzlabota pēc tiem pašiem
-  foto — jāpārbauda ar neredzētiem foto (īpašnieka ~10; Commons maz laika papildzīmju).
+## Braucieni, 1. daļa: „Pa ceļam” / „Taksis” serverī (SQL Nr. 58, 18.12.2026)
 
-## B1 funkcija — zīmes no foto (01.12.2026, zars `b1-feature`, NAV apvienots; tikai PREVIEW + testa projekts)
+- Īpašnieka lēmumi 18.12.2026 (plāns „Braucieni”): divi veidi, kas nesajaucas; „Taksis” tikai valstīs ar licencētu pārvadātāju
+  pārbaudi (pašlaik LV, `data/countries.js` `legal.taxiLicence`); licencēts šoferis „Pa ceļam” režīmā = kopbraucējs (griesti).
+- `supabase/rides-22-kind.sql` (Nr. 58): `ride_requests.kind` (`share`/`taxi`, nemaināms), `cz_taxi_rings` / `cz_taxi_ok`
+  (dati — `node tools/build-taxi-regions.mjs`), cenas noteikums pēc pieprasījuma veida, `ride_requests_open(…, p_kind)`.
+  Vecā lietotne strādā tāpat (bez `p_kind` — visi, jauni pieprasījumi — `share`).
+- Testi: `tests/rides-kind-test.sql` (18), `run.js` datu atbilstība; atcelšana — `supabase/rollback/rides-22-kind-rollback.sql`;
+  `supabase/status.sql` atjaunināts. Produkcijā — NAV palaists (tikai kopā ar lietotnes PR, pēc īpašnieka preview testa, ar Nr. 51–57 noteikumiem).
+- Testa projektā (cela-zimes-test) 18.12.2026 ar īpašnieka atļauju: status (main) — tikai trūkstošais Nr. 57 → Nr. 57 → status — VISS KĀRTĪBĀ
+  → Nr. 58 → status (rides-kind) — VISS KĀRTĪBĀ; max seq 58, `cz_taxi_ok` Rīga true / Berlīne false, visi pieprasījumi `share`.
 
-- **Kas:** stāvēšanas kartītē poga „Nofotografēt zīmes” → telefona kamera → foto pagriež pēc EXIF orientācijas, samazina līdz
-  ≤ 1280 px, pārkodē JPEG (EXIF, arī GPS, nepaliek) → `b1-read` (testa projektā) → Gemini 3.1 Flash-Lite (`eu`, instrukcija p2)
-  nolasa zīmes → lēmumu pieņem `b1-core.js` ar `parking.js parkVerdict` (foto zīmes = ctx.signs; „tikai ar atļauju / invalīdiem /
-  elektroauto” stāvvieta mums = stāvēt aizliegts tajā laikā; maksa un ilgums kā OSM; vietas noteikumi — pārejas, krustojumi — paliek).
-  Kartīte: „JĀ līdz … / JĀ, par maksu / NĒ — apstāties aizliegts / NĒ — stāvēt nedrīkst / NEVAR DROŠI NOTEIKT”; nolasītās zīmes
-  sarakstā („tavs foto · AI nolasīja”); atgādinājums 15 min pirms, kalendārs un „Te noliku mašīnu” — esošie (park-gl.js); laika
-  gaitā atbilde pārrēķinās no tā paša foto nolasījuma. Foto netiek saglabāts ne telefonā, ne serverī.
-- **Tikai preview:** poga redzama tikai, ja `window.CZ_PREVIEW` un `window.CZ_B1_URL` (tools/build-preview.mjs; arī CSP
-  connect-src testa projektam tikai preview lapās). Produkcijas lietotnē un CSP nekas nemainās; testa projekta adrese nav lietotnes kodā.
-- **Pirmajā reizē** — īss paziņojums (Google Gemini ES, foto netiek saglabāts) ar atzīmi „Melnraksts — galīgo tekstu apstiprinās
-  jurists”. Juridiskie teksti nav mainīti.
-- **Serveris:** `supabase/functions/b1-read` (+ `_shared/b1-gemini.ts`; izvietošanai `deploy.ts` — `node tools/b1-bundle.mjs`):
-  tikai Origin `ricardsl7.github.io` (un localhost), JPEG ≤ 1,2 MB bez EXIF; kvotas un aizsardzība — skat. „A7” zemāk
-  (`b1-pilot/sql/b1-read-quota.sql`, tikai testa projektam; tests `tests/b1-quota-test.sql`).
-- **Testi:** run.js +3 (lēmums = pilottesta lēmums visiem 31 foto × 3 laiki un r2 atbildēm; tikai preview; serveris), SQL +6
-  (kvotas), jauns pārlūka tests `tests/b1-smoke.js` (avots un būvētā vietne; CI): kamera → uz serveri aiziet JPEG 1280×960 bez EXIF/GPS,
-  kartītes, atgādinājums, „Te noliku mašīnu”, limits, nav CSP pārkāpumu; produkcijā pogas nav.
-- **Tulkojumi:** 48 jauni teksti (EN, RU). Piezīme: B3 zara (`signs-b3`) tulkojumi nav šajā zarā — apvienojot jābūvē no abiem.
-- **02.12.2026, pogas dizains (variants B, tikai preview):** pilna platuma spilgti dzeltena poga (#ffc61a, teksts #2a1f00 — kontrasts
-  ≈ 12:1, 20 px, treknraksts, ≥ 64 px augsta) stāvēšanas loga augšā kā pirmais elements; „Nofotografē zīmi” / pēc foto „Nofotografē
-  vēlreiz”; „Jauns” stūrī līdz pirmajai izmantošanai (`cz.b1.used`). LV/EN/RU; šauriem ekrāniem (≤ 360 px) 18 px. b1-smoke pārbauda
-  krāsas, izmēru, vietu un „Jauns” pazušanu.
+## Braucieni, 2. daļa: lietotne (18.12.2026)
 
-## A7 no audita 09.12 — B1 aizsardzība servera pusē (zars `b1-feature`, 10.12.2026)
-
-- **Problēma:** `b1-read` sargāja tikai Origin (viltojams — svešinieks varēja iztērēt dienas 300) un kvota pie IP
-  (`x-forwarded-for[0]`, SHA-256(datums+IP) — IPv4 atgūstama ar pārlasi); privātuma politika (PR #7) saka „pie konta, 1 diena”.
-- **Serveris (`b1-read/index.ts`, `deploy.ts`):** 1) tikai pieteicies konts — lietotāja JWT pārbauda Supabase Auth (`/auth/v1/user`),
-  citādi 401 `need_account` (anonīms konts der — tā veidošanai ir CAPTCHA); 2) piekrišana serverī — pēdējais `user_consents`
-  `parking_photo` ar `accepted = true`, citādi 403 `no_consent`; 3) kvota pie konta: HMAC-SHA256(slepena sāls, Rīgas datums + konta id),
-  sāls — `B1_QUOTA_SALT` vai atvasināta no servera atslēgas (jauna atslēga nav vajadzīga); glabā tikai šodienu (vakardienu dzēš).
-  IP vairs netiek lietota. Origin paliek kā papildu pārbaude. Pārbaudes — pirms foto lasīšanas / pirms Gemini.
-- **SQL (`b1-pilot/sql/b1-read-quota.sql`, tikai testa projektam):** `user_consents` veids `parking_photo`; `b1_consent_ok`;
-  `b1_take(p_user, p_key, …)` → `ok` / `no_consent` / `daily_limit`; vecā `b1_take(text, int, int)` dzēsta.
-- **Lietotne (`sign-read.js`):** pirms sūtīšanas konta atslēga (vajadzības gadījumā — anonīms konts) un piekrišanas ieraksts serverī
-  (`parking_photo`, versija 1 — tas pats id kā consents.js PR #7); `no_consent` → atkal piekrišanas teksts.
-- **Politika un kods tagad sakrīt** („pie konta 1 dienu”) — juridiskie teksti NAV mainīti.
-- **Vertex AI „zero data retention”** — kodā to nevar ieslēgt: Google Cloud projektā jāpārbauda/jāizslēdz datu kešošana un jāpieprasa
-  izņēmums no ļaunprātības uzraudzības žurnāliem; jurista sarakstā (pirms B1 produkcijā).
-- **Testa projektā izvietots 10.12.2026 21:2x (ar īpašnieka atļauju):** `b1-read-quota.sql` palaists (jaunā `b1_take` ir, vecā dzēsta,
-  `parking_photo` piekrišanas veids ir, `authenticated` nevar izsaukt); jaunais `b1-read` izvietots. Pārbaude no preview lapas:
-  bez konta atslēgas → 401 `need_account`, ar viltotu atslēgu → 401 `need_account`.
-- **Testi:** b1-quota-test.sql 8 (bez piekrišanas, atsaukta, kvota pie konta, nav konta id, tikai šodiena), run.js B1 serveris
-  (JWT, Rīgas diena, HMAC ar sāli, nav IP, secība), b1-smoke (JWT + apikey, piekrišana `parking_photo`, `no_consent` → piekrišana).
-  Zars pārbāzēts uz main; i18n lieki atslēgas un B17 skaits salaboti.
-
-## Z6 (2. daļa) — B1 un piekrišanas kartītes teksti EN / RU (15.12.2026)
-
-- Jauns tests tests/b1-i18n.js (CI): B1 „Nofotografē zīmi” angliski un krieviski — poga, piekrišanas kartīte (b1-notice),
-  12 kartītes (JĀ / NĒ / NEVAR DROŠI NOTEIKT, „tikai …”, „izņemot …”, maks. laiks, maksa, evakuācija, nepāra datumi) un 11 kļūdas;
-  pārbauda, ka ekrānā nav latviešu teksta (zīmju uzraksti no foto pēdiņās — drīkst).
-- Pirms labojuma tests atrada 16 vietas, piem. „Pārliecība: zema — mašīnas virziens nav zināms, …”, „except invalīdiem, iedzīvotājiem”,
-  „zīme 5 m aiz tevis”, „Apstāties aizliegts visu diennakti”, „nepāra datumos — tagad ir spēkā”, „· your photo · AI nolasīja”.
-  Parastās stāvēšanas kartītes daļa (i18n.js tulkotājs, parking.js) — atsevišķi no main: PR #42 (Z6 1. daļa); šis zars uz tā.
-- b1-core.js: JĀ / NĒ virsraksts pēc `v.stop` / `v.paid`, nevis pēc latviešu virsraksta teksta (`/apstāties/`, `/maks/`).
-- sign-read.js: servera kļūdām `unavailable`, `ai_failed`, `ai_bad` savs teksts (agrāk „pārbaudi internetu”).
-- Latviešu teksti ekrānā nav mainīti (izņemot 2 jaunos kļūdu tekstus). Piekrišanas kartītes (b1-notice) teksts nav mainīts.
-## Z13 no audita 09.12 — b1-img (Wikimedia starpnieks) testa projektā (15.12.2026)
-
-- Pārbaudīts testa projektā (cela-zimes-test → Edge Functions, tikai skatīts): izvietotas 2 funkcijas — `b1-pilot` (pirms 14 d.)
-  un `b1-read` (pirms 5 d.). **`b1-img` nav** — nekas nav jādzēš. Produkcijā nekas nav skatīts / mainīts.
-- Kods `supabase/functions/b1-img` paliek (tikai pilottesta sagatavošanas atkārtošanai); b1-pilot/README.md — pārbaudes norāde.
-- `b1-pilot` (pilottesta funkcija) testa projektā **izdzēsta 16.12.2026 (īpašnieks)**. Testa projektā paliek tikai `b1-read`.
-  Kods `supabase/functions/b1-pilot` paliek repozitorijā (vajadzības gadījumā izvieto no jauna).
-- PR #47 (tikai dokumenti) apvieno kopā ar B1 zaru — pēc #24, ne agrāk (īpašnieka lēmums 16.12).
-
-## Jaunais piekrišanas modelis (zars `consent-model`, 05.12.2026) — PR, produkcijā vēl nav
-
-- Jurists apstiprināja dokumentu „jaunais piekrišanas modelis” kopumā (bez atsevišķām atbildēm uz 10 jautājumiem); īpašnieka
-  lēmumi: redzētais paziņojums — tikai ierīcē; citu braucēju redzēšana — līgums (b), kā līdz šim; B3 atbildes — **3 mēneši**
-  (arī pēc atsaukšanas ne ilgāk); B1 — „Beta: palīgs, nevis juridiska garantija”.
-- `auth.js`: `consent: true / false` katrai izmaiņai; logs tikai jaunam lietotājam un pēc `consent: true`; citādi josla. B23 14 dienu
-  noteikums noņemts. `consents.js` + iestatījumi „Privātums” (ātruma dalīšana, „Rādīt mani citu kartē”; vēlāk B3, B1).
-- Privātuma politika un noteikumi 2026-12-05 (paziņojums, bez jaunas piekrišanas) LV / EN / RU: juridiskie pamati, brīvprātīgās
-  funkcijas, B3 un B1 apraksts, jauna izmaiņu kārtība. **Teksti jāapstiprina juristam pirms merge** (saraksts vecais → jaunais).
-- **Vienkāršotā UX (05.12.2026 vakarā, īpašnieka uzdevums):** pirmais ekrāns ar „Pēc izvēles” slēdžiem (izslēgti) un vienu pogu
-  „Piekrītu un turpināt”; ikdienā bez logiem (ātruma dalīšanas uznirstošais jautājums noņemts); brīvprātīgās funkcijas — kopā ar
-  darbību („Piekrītu un …”, `czFeatureUse`), bez „Ne tagad / 30 dienas”; josla tikai būtiskām izmaiņām (`material: true`) un vienu
-  reizi; nebūtiskās — tikai dokumentā un „Privātums” → „Kas mainījies”. Politikas §6 un §10, noteikumu §8 un §9 pielāgoti (LV / EN / RU).
-  **Merge — tikai pēc jurista apstiprinājuma un īpašnieka preview testa.**
-- SQL nav. Testi: run.js 337/337, SQL 1492/1492, karte (pirmais ekrāns ietilpst ekrānā, josla), bezsaiste, E2E 31/31, koda pārbaude 0 kļūdas.
-
-## PR #7 — jurista labojumi (09.12.2026)
-Jurists apstiprināja ar labojumiem: (1) precizējumi — paziņojums bez piekrišanas; jauns nolūks / saņēmējs — informēt pirms,
-piekrišana, ja funkcija uz tās balstās; noteikumu pasliktinājums — piekrišana vai pārtraukt lietošanu (ekrāns paliek kodā);
-(2) B1 / B3 politikā „vēl nedarbojas”; pirms palaišanas — B3 pamats un B1 žurnālu pārbaude (B1 PR laikā); (3) noteikumu
-7. punkts par monētām un tēliem; (4) josla — līdz aizvēršanai (tests); (5) redakcionāli labojumi. Pārbaudot tekstu pret kodu,
-precizēts: meklēšanā Photon / Nominatim saņem aptuvenu vietu (~1 km), kļūdu ziņojumos — maršruta servera kavējums un tīkla veids,
-konts arī ieslēdzot „Rādīt mani citu kartē”, monētām — laika josla un dienu sērija; noteikumu 3. punkts par konta izveidi.
-Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (tagad — josla). **Merge — pēc īpašnieka testa.**
-
-
-
-## K5 no audita 09.12 — sūdzības par lietotājiem privātuma politikā (PR #7, 10.12.2026)
-
-- Privātuma politikas 3. punktā (LV / EN / RU) jauns apakšpunkts „Ziņojumi par problēmu ar citu dalībnieku” (`user_reports`):
-  kas tiek glabāts (ziņotājs, par ko, brauciens, 5 iemesli, teksts ≤ 500 zīmes, laiks, statuss), kas redz (ziņotājs un
-  nodrošinātājs; tas, par kuru ziņots, neredz), ≤ 10 dienā, pamats — leģitīmās intereses. 8. punktā termiņš: līdz ziņotāja
-  konta dzēšanai; dzēšot ziņoto kontu — paliek bez saites. Versija 2026-12-05 (vēl nav publicēta) — ieraksts papildināts.
-- Teksts nav jurista apstiprināts — jāiesniedz juristam. Atsevišķs glabāšanas termiņš kodā nav (ieteikums auditā).
-- Zars pārbāzēts uz main (A8). Tests run.js „10.12 K5”.
-
-## V7 no audita — atrašanās vieta ārējiem pakalpojumiem (zars `coarse-location`, bāze PR #7, 11.12.2026)
-
-- **Īpašnieka lēmumi (11.12.2026):** noapaļot kodā + precizēt tekstu; ~100 m; teksts — PR #7 versijā 2026-12-05;
-  LV teksts apstiprināts (EN / RU tulkoti, `docs/JURISTAM.md`); paziņojums bez jaunas piekrišanas.
-- **Kods:** `services.js` `czCoarse` (0,001° režģis) + `CZ_COARSE_PAD_M` = 80 m. „Atrast tuvumā”: Photon un Overpass
-  saņem režģa punktu, rādiuss + 80 m; attālumi / kārtošana ierīcē no precīzās vietas. „Vai drīkstu šeit stāvēt?”: Overpass —
-  režģa punkts, rādiusi 35 → 115 m un 70 → 150 m, stāvlaukumi `is_in(režģis)` ∪ mala ≤ 80 m; ierīce (`parkOsmPick`)
-  atlasa tieši to, ko agrāk deva precīzais vaicājums (lielā riņķa attālums kā Overpass; multipolygon gredzeni).
-  Mapillary virzieni — kaste ap režģa punktu (+ 80 m), zīmes tikai no precīzās kastes. Latvijā ielu dati — no lietotnes pašas.
-- **Politika (LV / EN / RU, 2. un 10. punkts):** „Atrast tuvumā”, „Vai drīkstu šeit stāvēt?” — ~100 m; kartes apgabals, kad
-  karte seko — ap tevi; navigācija — maršruta līnija (pirmie / pēdējie 3 km vai līdz 12 km) barjerām.
-- **Testi:** run.js „11.12 V7” — neviena koordināta Photon / Overpass vaicājumos nav precīzāka par 3 zīmēm (7 pilsētas,
-  arī antimeridiāns); stāvēšana — 360 punkti Rīgā ar īstiem OSM datiem: tie paši elementi kā precīzajam vaicājumam
-  (simulators rēķina attālumus neatkarīgi); multipolygon ar caurumu; politikas teksti = kods.
-
-## V8 no audita — publiska privātuma politika un Cloudflare politikā (zars `public-legal`, bāze PR #32, 11.12.2026)
-
-- **Īpašnieka lēmumi (11.12.2026):** Cloudflare Access „Bypass” tikai juridiskajām lapām tajā pašā adresē; Cloudflare
-  soļus dara īpašnieks un TIKAI pēc PR #7 apvienošanas; LV teksts apstiprināts (EN / RU tulkoti); versija 2026-12-05;
-  3. UptimeRobot uzraugu izveido īpašnieks pēc Cloudflare soļiem.
-- `data/public-paths.json` (8 faili) = Cloudflare Bypass saraksts; `docs/PUBLISKAS-LAPAS.md` — soļi un 3. uzraugs.
-- Politika LV / EN / RU 7. punkts (Cloudflare tīkls, Access: e-pasts, vienreizējs kods, IP, laiks, sīkdatne; apstrādātājs;
-  leģitīmās intereses) + 10. punkta 2026-12-05 ieraksts. `docs/JURISTAM.md` — V8 (Cloudflare DPA, Access paziņojums, sīkdatne).
-- Tests run.js „V8”: juridiskās lapas ielādē tikai sarakstā esošos failus, saites tikai uz lietotni / juridiskajām lapām / e-pastu,
-  `legal.css` bez ārējiem failiem, saraksts = Cloudflare soļi, teksti LV / EN / RU.
-- Cloudflare nav aiztikts.
-
-## V10 — politikas teksts (zars `shop-tz-text`, bāze PR #33, 14.12.2026)
-
-- Īpašnieks LV tekstu apstiprināja 14.12.2026; EN / RU tulkoti. Versija 2026-12-05: 5. punkts (laika josla — pēc aptuvenās
-  vietas ~1 km, maiņa reizi 7 dienās, bez konta vieta netiek saglabāta) + 10. punkta ieraksts. `docs/JURISTAM.md` — V10.
-- Kods — PR #35 (Nr. 55). Nr. 55 palaists testa projektā 14.12.2026 (status.sql „VISS KĀRTĪBĀ”); produkcijā — nav.
-
-## Privātuma politika un lietošanas noteikumi pārrakstīti — versija 2026-12-17 (zars `legal-2026-12-17`, bāze PR #56, 17.12.2026)
-
-- **Īpašnieka lēmumi:** juristu neizmanto; funkcijas nemainās (V3 kā tagad); lēmumi 1–20 un 2. posma atbildes — `docs/PRIVATUMS.md`.
-  LV melnrakstus īpašnieks apstiprināja 17.12.2026 ar labojumiem (drukas kļūdas, atsauces, Supabase pieteikšanās žurnāls
-  „īslaicīgi, saskaņā ar Supabase noteikumiem”, vārda vietā „[tiks norādīts]”). EN / RU tulkoti.
-- **Pirms publicēšanas jāaizpilda:** pārzinis / sniedzējs („[tiks norādīts]”) un korespondences adrese („[tiks norādīta]”)
-  visās 6 lapās — īpašnieks izlems: savs vārds vai SIA. Tests A06 pārbauda, ka vietas ir.
-- **Politika (12 punkti):** kopsavilkums, datu saraksts pa funkcijām, Android lietotne, ārējie pakalpojumi (ko katrs saņem),
-  glabāšanas termiņu tabula, tiesības (arī konta dzēšana bez lietotnes), izmaiņu vēsture. Neapstiprinātā versija 2026-12-05
-  apvienota ar 2026-12-17 (tās vēstures ieraksts noņemts — produkcijā tā nekad nav bijusi).
-- **Noteikumi (12 punkti):** vecums (13+, kopbraucieni un maksājumi 18+), telefons braucot, brīdinājumi atkarīgi no valsts,
-  monētas un tēli bez naudas vērtības (8. punkts), satura moderēšana, licencēti pārvadātāji.
-- **Piekrišana:** noteikumi 2026-12-17 — `consent: true` (esošajiem vienreiz „Piekrītu”); politika 2026-12-17 — paziņojums
-  joslā (`material: true`). `CZ_POLICY_CHANGES` 2026-12-05 ieraksti aizstāti ar 2026-12-17; EN / RU tulkojumi.
-- Precizēts kodā: vieta citu kartē citiem redzama 2 min, dzēsta ne vēlāk kā pēc 10 min (`presence_nearby` 2 min,
-  `cz_cleanup` ik 5 min ierakstiem > 5 min) — teksts atbilst kodam, kods nav mainīts.
-- `legal.css` — tabulas (`.legal-table`, horizontāla ritināšana šauros ekrānos). Versijas: legal.css 94, auth.js 168
-  (admin 166), i18n-en / i18n-ru 2.
-- Testi run.js — teksti pārbauda to pašu saturu jaunajā formulējumā (V7, V8, V10, A06, A11, A15, B07, B08, B12, B14, K5,
-  piekrišana). 352/352.
-
-## B3 — brīvprātīga funkcija ar savu piekrišanu (PR #58 + #4, 17.12.2026)
-
-- Īpašnieka lēmums (variants A): B3 pirmajā piekrišanas ekrānā slēdža **nav** (`gate: false`); iestatījumos „Privātums” — ir;
-  pirmo reizi atbildot — `czFeatureUse` „Piekrītu un nosūtīt” (kā B1). „Atcelt” — nekas netiek saglabāts, šajā sesijā vairs nejautā.
-- `consents.js` (#58): `gate: false`, `czFeatureUse(… cancel)`. `sign-check.js` (#4): atbilde tikai ar piekrišanu; bez consents.js — nejautā.
-- Politika LV / EN / RU 8. punkts, termiņu tabula un 2026-12-17 izmaiņu ieraksts — B3 „ar savu piekrišanu” (teksts apstiprināts 17.12.2026);
-  B1 — joprojām „vēl nedarbojas”. Versija paliek 2026-12-17 (produkcijā vēl nav bijusi).
-- Apvienot vienā dienā: #58 → Nr. 53 → #4.
-## Z4 no audita 09.12 — piekrišanas logs mazā ekrānā (PR #7, 15.12.2026)
-
-- Problēma: 375×667 „Pēc izvēles” slēdži nebija redzami bez ritināšanas (krieviski 1 no 3).
-- style-gl.css: zemiem ekrāniem (≤ 440 px plats un ≤ 720 px augsts) kompaktāks virsraksts, saraksts, saites un izvēļu rindas;
-  izlabota kļūda — `.set-txt b` 16 px pārrakstīja izvēļu nosaukumu mazo izmēru.
-- Bultiņa „Ritināt uz leju — vēl izvēles” virs pogām, ja zemāk vēl kas ir (auth.js `cue()`); pieskāriens ritina.
-- Teksti nav mainīti — tikai izkārtojums.
-- tests/gate-fit.js (CI): LV / EN / RU × 360×640, 375×667, 390×844 ar 3 izvēlēm. Ar lietotnes fontiem (Barlow + Fira, #14 / #39)
-  visas izvēles un pogas redzamas bez ritināšanas visos izmēros; bez tiem (šis zars) krieviski 360 / 375 — redzama bultiņa.
-
-
-## Nestabils tests: kartes dūmu tests — „brīdinājuma ikona netika uzzīmēta” (15.12.2026)
-
-- Kurš: CI darbs „Kartes dūmu tests (MapLibre)”, solis `node tests/map-smoke.js`; pārbaude tests/map-smoke.js ~541. rinda
-  (`res.app.alertImg` jāsatur `alert:police`).
-- Kad: PR #40 (consent-compact, commit 6557d80), 15.12.2026; darbs 152697308192
-  (https://github.com/RicardsL7/cela-zimes/actions/runs/49586745707/job/152697308192). Atkārtoti palaižot to pašu commit — izdevās.
-- Kurā solī: lietotnes pārbaudē `alert` → `alerts.add(... type: 'police' ...)` + `refreshAlerts()`, tad līdz 8 s gaida `alert:police`
-  attēlu (40 × 200 ms ar `triggerRepaint`), tad `alertImg`.
-- Kāda kļūda: `alertImg` = „alert:crossing,alert:traffic-light,alert:rail,alert:roadworks” — `alert:police` nav ielādēts arī pēc 8 s.
-  Tajā pašā palaišanā `alertSrc` = „0” (avotā `alerts` nav redzamu punktu), `popup` = true, `markers` = 1, `alertImgAfter` = 2.
-- Iepriekš jau vienreiz „labots” ar gaidīšanu līdz 8 s (5d2eb9c) — tātad atkārtojas.
-- Vēl NAV noskaidrots: testa problēma (lēna CI mašīna / laiks / skata vieta) vai īsta kļūda lietotnē (policijas ikona dažreiz netiek
-  ielādēta). Pagaidām neko nemainām; noskaidrot, kad būs brīdis.
+- Poga „Kopā” → „Braucieni” (auto ikona; EN „Rides”, RU „Поездки”), logs un sānu izvēlne — „Braucieni”.
+- Katrā cilnē veids: pasažierim „Pa ceļam” / „Taksis”, šoferim „Braucu pa ceļam” / „Strādāju kā taksists”; atceras ierīcē
+  (`cz.rides.mode`). „Taksis” — tikai valstīs ar licenču pārbaudi (citur „Nav pieejams šajā valstī”); ikona — dzeltena „TAXI” cepurīte.
+- Pieprasījums „Taksis” sūta `kind: 'taxi'`; šofera saraksts — `ride_requests_open(…, p_kind)` (vecam serverim — bez tā, filtrē lietotne).
+  Taksista režīms bez apstiprinātas licences — saraksta nav, tikai licences forma. „Pa ceļam” — griesti arī licencētam.
+- Kļūdas `taxi_not_available` / `taxi_needs_licence` — saprotami teksti. Pasažiera formā veida maiņa formu nenotīra.
+- Labojumi: RU „1 cilvēks” (sēdvietas — pilni teksti), e-pasta paraugs `name@example.com`, admin „Kopā” EN/RU — „Total” / „Итого”.
+- Testi: `run.js` (veidi, krātuves, kļūdas, ikona, tulkojumi), E2E — „Taksis” izvēlēts lietotnē; „Pa ceļam” šoferis to neredz.
+- Juridiskie teksti un piekrišanas loga „Kopā” — atsevišķi (3. daļa).
