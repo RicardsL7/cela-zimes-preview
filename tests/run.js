@@ -1987,6 +1987,38 @@ test('14.12 V10: veikala josla no vietas — lietotne sūta aptuvenu GPS vietu (
   ok(sql.includes('z := cz_tz_at(p_lat, p_lng);') && sql.includes("tz := coalesce(z, 'UTC');") && sql.includes('drop function if exists public.shop_tz_init(uuid, text);'), 'serveris: josla no vietas, ierīces joslai netic');
 });
 
+test('21.12 audits Nr. 2: veikals sūta vietu tikai ar kontu un tikai atverot veikalu (politika — „Bez konta šī vieta netiek sūtīta”)', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8').replace(/if \(typeof module[\s\S]*$/m, '');
+  const run = async (session, fn) => {
+    const calls = [], store = {};
+    const ctx = {
+      calls, console: { warn() {} }, Date, Math, JSON, Promise, isFinite, Intl, setTimeout() { return 0; }, clearTimeout() {}, setInterval() { return 0; }, clearInterval() {},
+      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      state: { me: { lat: 56.95123, lng: 24.11456 } },
+      czAuthGet: () => ({ hasSession: () => session, userId: session ? 'u1' : null }),
+      reportsApi: { shopGet: async (tz, loc) => { calls.push(loc || null); return { day: '2026-12-21', now: new Date().toISOString(), next_at: new Date(Date.now() + 3600e3).toISOString(), items: [] }; } },
+      document: { getElementById: () => null, addEventListener() {} }, $: () => null,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    await vm.runInContext('(' + fn + ')()', ctx);
+    return calls;
+  };
+  // Bez konta — nekad vietas (arī atverot veikalu)
+  eq(JSON.stringify(await run(false, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,null]', 'bez konta: shop_get bez vietas');
+  // Ar kontu: startā / pusnaktī / atgriežoties — bez vietas; atverot veikalu — aptuvena vieta (~1 km)
+  eq(JSON.stringify(await run(true, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: vieta tikai atverot veikalu');
+  // Ar kontu: fonā ielāde bez vietas vēl notiek, lietotājs atver veikalu — pēc tam vēlreiz ar vietu
+  eq(JSON.stringify(await run(true, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: atvēršana fona ielādes laikā — vēlreiz ar vietu');
+  // Bez konta tas pats gadījums — otrs pieprasījums netiek sūtīts
+  eq(JSON.stringify(await run(false, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null]', 'bez konta: atvēršana fona ielādes laikā — bez otra pieprasījuma');
+  // Automātiskās ielādes (starts, pusnakts, visibilitychange, konta maiņa) — bez { open }
+  const sh = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8');
+  ok(sh.includes('const start = () => { shopLoad().then(() => shopStreak()); };') && sh.includes("shop.dayTimer = setTimeout(() => { shopLoad().then(") && sh.includes("if (Date.parse(shop.data.next_at) <= shopNow()) shopLoad().then("), 'starts, pusnakts, atgriešanās — bez vietas');
+  ok(sh.includes("shopLoad({ open: true }).then(() => { if (!$('garageSheet').hidden) shopApplyView(); });"), 'Garāžas atvēršana — ar vietu (ja ir konts)');
+});
+
 test('V. Sastrēgumi: anonīmi mērījumi, privātuma zonas, līmeņi, maršruta kavējums', () => {
   const T = require('../traffic.js');
   const lat0 = 56.95, lng0 = 24.10, cos = Math.cos(lat0 * Math.PI / 180);

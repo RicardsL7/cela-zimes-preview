@@ -1895,3 +1895,12 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   aizvēršanai (LV/EN/RU; precizējums, versija nemainās).
 - Testi: `run.js` (+1, regresijas faila +3 gadījumi ar atļaujām), `b1-smoke` (atgādinājumi, „Kāpēc tā?”, atļauja, foto izdzēsts),
   `b1-i18n` (atļaujas forma EN/RU).
+
+## Audits 21.12 Nr. 2 — veikals vietu sūta tikai ar kontu un atverot veikalu (zars `shop-loc-account`, 21.12.2026)
+
+- Atradums (2. kārta, R2-01): `shop_get` sūtīja aptuveno vietu (~1 km) arī bez konta un katrā startā, lai gan politikā rakstīts
+  „Veikala laika josla (ja ir konts). Atverot veikalu … Bez konta šī vieta netiek sūtīta”. Labots kodā, politika nav mainīta.
+- `shop.js`: `shopLoc(open)` — vieta tikai, ja ir konts (`hasSession`) UN `shopLoad({ open: true })` (Garāžas atvēršana, veikala
+  taimeris / atkārtojums, kamēr Garāža atvērta). Starts, pusnakts, `visibilitychange`, konta maiņa — bez vietas (serveris: konta
+  saglabātā josla, bez konta — UTC). Ja fonā ielāde bez vietas vēl notiek un lietotājs atver veikalu — pēc tam vēlreiz ar vietu.
+- Serveris un SQL nav mainīti. Tests: run.js „21.12 audits Nr. 2” (4 gadījumi; ar veco kodu krīt).
