@@ -1904,3 +1904,41 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   taimeris / atkārtojums, kamēr Garāža atvērta). Starts, pusnakts, `visibilitychange`, konta maiņa — bez vietas (serveris: konta
   saglabātā josla, bez konta — UTC). Ja fonā ielāde bez vietas vēl notiek un lietotājs atver veikalu — pēc tam vēlreiz ar vietu.
 - Serveris un SQL nav mainīti. Tests: run.js „21.12 audits Nr. 2” (4 gadījumi; ar veco kodu krīt).
+
+## Audits 21.12 Nr. 8 — garāmbraukšanas atzīmes ≤ 2 h (SQL Nr. 59, zars `passes-cleanup`, 22.12.2026)
+
+- Atradums (abas kārtas, R2-07): `report_passes` dzēsa tikai nākamais `report_pass` izsaukums vai kaskāde ar ziņojumu
+  (derīgums + 2 d.) — mazā lietotāju skaitā atzīme palika līdz ~5 d.; politika (7., 10. punkts) sola 2 stundas.
+- `supabase/reports-6-passes-cleanup.sql` (Nr. 59): `cz_cleanup()` (pg_cron ik 5 min) dzēš atzīmes > 2 h; pārējās tīrīšanas
+  vārdu pa vārdam kā Nr. 29; palaižot uzreiz notīra vecās. Atcelšana — `rollback/reports-6-passes-cleanup-rollback.sql`.
+- Testi: `tests/passes-cleanup-test.sql` (4), `status.sql` pārģenerēts, atcelšanas ķēde. Lietotne nav mainīta.
+- Testa projektā — palaists (sk. PR); produkcijā — tikai pēc īpašnieka testa.
+
+## Audits 21.12 Nr. 1 — mūsu serverim apgabals režģī, ne precīzs GPS punkts (zars `coarse-bbox`, 22.12.2026)
+
+- Atradums (2. kārta, R2-02): karte seko braucējam, tāpēc `report_list`, `traffic_now` un `radar_list_area` apgabala centrs bija
+  tieši GPS punkts (4 zīmes, ~10 m) — arī bez konta. Labots kodā (politika nav mainīta).
+- `geo.js` `czGridBox` — malas režģī UZ ĀRU (0,01° ≈ 1 km; apgabals tikai paplašinās, neviens rezultāts nepazūd).
+  `reports.js` `reportBBox` (≤ 2,97° × 7,97° + režģis < 3° × 8°), `traffic-gl.js` kartes un maršruta apgabals (≤ 0,57° / 0,56° +
+  režģis < 0,6°), `app-gl.js` `radarListAround` — centrs 0,1° (~10 km) režģī. Serveris un SQL nav mainīti.
+- Testi: run.js „21.12 audits Nr. 1” (ar veco kodu krīt); pārlūka zonde: `report_list {56.94, 24.09, 56.96, 24.12}`,
+  `radar_list_area` centrs 57,0 / 24,1.
+
+## Audits 21.12 Nr. 9 — Nominatim saņem tikai reģionu (0,1°), ne vietu (zars `nominatim-coarse`, 22.12.2026)
+
+- Atradums (2. kārta, R2-04): `searchNominatim` viewbox centrs bija GPS / kartes centrs ar 0,01° (~1 km) precizitāti; politika
+  saka, ka Nominatim saņem tikai ierakstīto tekstu. Labots kodā (politika nav mainīta): centrs 0,1° (~10 km) režģī, viewbox
+  ±0,4° × ±0,25°, `bounded=0` — tikai priekšroka tuvākajām vietām, rezultāti nemainās.
+- Tests: run.js „21.12 audits Nr. 9” (ar veco kodu krīt).
+
+## Audits 21.12 Nr. 5 — radari nerādās, kamēr valsts nav zināma (zars `radar-failclosed`, 22.12.2026)
+
+- Atradums (2. kārta, R2-06): `czEnforcementAllowed('camera')` — kamēr robežas (`data/borders.json`, zema prioritāte) nav
+  ielādētas vai ielāde neizdevās, valsts nezināma → radari rādījās arī DE, FR, CH u.c.
+- `country.js`: pirms robežām radari nerādās; izņēmums — pēdējā zināmā valsts (ierīcē `cz.country.last`: kods + vieta veselos
+  grādos, ieraksta `czCountryOnFix`), ja punkts ≤ 2° no tās — tās noteikumi (Latvijā atverot — radari uzreiz). Robežas
+  ielādētas, punkts jūrā — kā līdz šim. Policija — kā līdz šim (fail-closed).
+- `app-reports-gl.js`: robežas ielādētas → pogas / ikonas pārrēķina; ziņošanas logā, kamēr valsts nav noteikta —
+  „Valsts vēl nav noteikta — … pēc mirkļa” (nevis „to nosaka vietējais likums”); EN / RU.
+- Tests: run.js „21.12 audits Nr. 5” (ar veco kodu krīt). Politika nav jāmaina: ierīces atmiņa (2. punkts, „uz serveri netiek
+  sūtīta”) to jau aptver.

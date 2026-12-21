@@ -136,6 +136,9 @@ STEPS=(
   t:rides-kind-test.sql t:grants-test.sql
   # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
   t:b1-quota-test.sql
+  # Nr. 59 (audits 21.12 Nr. 8): garāmbraukšanas atzīmes ≤ 2 h (cz_cleanup); palaižama atkārtoti
+  s:reports-6-passes-cleanup.sql s:reports-6-passes-cleanup.sql
+  t:passes-cleanup-test.sql t:grants-test.sql
 )
 
 fail=0; pass=0
