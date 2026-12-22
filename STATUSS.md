@@ -1957,6 +1957,14 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
 - „Ziņot” braucot — nemainīts, kā V5 lēmumā (pieskārieni strādā).
 - Tests: b1-smoke h) drivingNoCamera (kamera neatveras, nekas netiek sūtīts; pasažieris — atveras). Ar veco kodu krīt.
 
+## Audits 21.12 Nr. 11 — B1 kvota ar anonīmiem kontiem (lēmums A, 22.12.2026; zars `b1-quota-anon`, bāze `b1-drive-lock`)
+
+- Problēma: daudzi tikko izveidoti anonīmi konti (katrs ≤ 30) varēja iztērēt kopējo dienas kvotu (300) visiem.
+- `b1-pilot/sql/b1-read-quota.sql` `b1_take`: anonīmi konti, jaunāki par 7 dienām, — kopīgs apakšlimits (rinda 'new', trešdaļa no
+  kopējā: 300 → 100) → 'new_limit'; konti ar e-pastu / Google vai vecāki — neskaitās. b1-read 429 'new_limit'; lietotnē teksts (LV/EN/RU).
+  Politika nemainās. Testa projektā — SQL palaists, b1-read atjaunots.
+- Testi: b1-quota-test.sql (+5; ar veco kodu krīt), run.js „21.12 audits Nr. 11”.
+
 ## Audits 21.12 Nr. 8 — garāmbraukšanas atzīmes ≤ 2 h (SQL Nr. 59, zars `passes-cleanup`, 22.12.2026)
 
 - Atradums (abas kārtas, R2-07): `report_passes` dzēsa tikai nākamais `report_pass` izsaukums vai kaskāde ar ziņojumu
@@ -2008,11 +2016,30 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   (Tromsē ≈ 0,4 km). `cz_coarse_lng`: solis = 0,01° platuma (~1,1 km) metros pie noapaļotā platuma → visur ~1,1 × 1,1 km.
   `ride_requests_open/coarse`, `ride_profile_erase`. Jau saglabātie ieraksti nemainās. Politikas teksts (~1 km) der bez izmaiņām.
 - Tests: `tests/coarse-metres-test.sql` (8; ar Nr. 63 krīt).
-## Audits 21.12 Nr. 21 — MIGRATIONS.md Nr. 57 un 58 kolonna „Atkārtot” (zars `migrations-doc-2`, 22.12.2026)
 
-- Atradums (2. kārta, R2-11): tabulas rindām 57 un 58 bija 3 šūnas, nevis 4 (trūka „Atkārtot”). Tagad „jā” (abi faili palaižami
-  atkārtoti). Tests run.js A09: katrai rindai 4 kolonnas un tik rindu, cik ORDER.txt (ar veco tabulu krīt). Tā pati kļūda bija arī
-  jaunajās rindās 59–61 (PR #66, #76, #79) — izlabota tajos zaros.
+## Audits 21.12 Nr. 7 — automātiskā atmaksa (lēmums A, 22.12.2026; SQL Nr. 65, zars `refund-rule`, bāze `rides-round`)
+
+- Agrāk: ride_expire pēc 2 h atcēla braucienu, kurā šoferis nenospieda „Pasažieris iekāpa” → pilna automātiska atmaksa; pasažieris
+  pēc brauciena varēja pats atcelt → atmaksa.
+- `supabase/rides-24-refund-rule.sql` (Nr. 65): `cancelled_at` / `cancelled_by` (tikai trigeris `ride_cancel_stamp`), ride_expire —
+  „system”, `ride_auto_refund_ok` (šoferis jebkurā laikā pirms iekāpšanas vai pasažieris pirms izbraukšanas laika); kandidāti un
+  konta dzēšanas `refund_due` pēc tā. ride-pay `autoRefundOk` (service_role; nav funkcijas → neatmaksā automātiski). Secība: SQL, tad ride-pay.
+- Lietotne: pasažierim atceļot pēc izbraukšanas laika — brīdinājums; 403 → „automātiskas atmaksas nav” (EN/RU).
+- Noteikumu 6. punkts — īpašnieka apstiprinātais teksts (LV), EN/RU tulkojumi; versija 2026-12-22, „Izmaiņas”; paziņojums joslā bez
+  jaunas piekrišanas (maksājumi testa režīmā).
+- Testi: `tests/refund-rule-test.sql` (20), run.js „21.12 audits Nr. 7”; account-delete-test der arī pēc Nr. 64 (garums metros).
+- Neatkarīgā pārbaude (22.12) — izlabots: šoferim „Atmaksāt” arī „Mani braucieni” atceltam, samaksātam braucienam (agrāk poga bija
+  tikai aktīvajā sarakstā, kur atcelta brauciena vairs nav); noteikums — pirmā atcelšana pirms izbraukšanas laika (jebkurš, arī konta
+  dzēšana panelī) vai šoferis; atceltie pirms Nr. 65 — pēc agrākajiem noteikumiem; laiks clock_timestamp (secība); rides-4-expire /
+  rides-15-trip pēc Nr. 65 atkārtoti atsakās (citādi atceltu noteikumu); ride-pay — nevar pārbaudīt → 502 (mēģinās vēlreiz).
+
+## Audits 21.12 Nr. 27 — account_closures ne ilgāk par 90 dienām (lēmums A, 22.12.2026; SQL Nr. 66, zars `closures-retention`, bāze `refund-rule`)
+
+- `account_closures` (šofera Stripe konta ID, ja dzēšot kontu to neizdevās aizvērt) glabājās bez termiņa. `supabase/account-3-closures-retention.sql`
+  (Nr. 66): `cz_cleanup` (no presence-3-viewers.sql) dzēš ierakstus, kas vecāki par 90 dienām.
+- Privātuma politikas 10. punkts — apstiprinātā rinda (LV), EN/RU; „Izmaiņas” 2026-12-22 (precizējums, bez jaunas piekrišanas; versija
+  nemainās); docs/PRIVATUMS.md, AUTH-IESTATIJUMI.md.
+- Testi: `tests/closures-retention-test.sql` (5; ar Nr. 65 krīt), run.js „21.12 audits Nr. 27”.
 ## Audits 21.12 Nr. 20 — atcelšanas skripti datus nedzēš (zars `rollback-keep-data`, 22.12.2026)
 
 - Atradums (2. kārta, R2-10): `rollback/rides-22-kind-rollback.sql` izmeta `ride_requests.kind` (pazūd, kuri ir „Taksis”; atvērtus
@@ -2023,6 +2050,11 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   client_errors pārpildes marķieri) — lietotāju dati tur nav.
 - Tests: `tests/rollback-keep-data-test.sql` (3: dati paliek, atvērtais „Taksis” atcelts, atkārtoti palaižot dati nemainās) —
   ar vecajiem skriptiem krīt.
+## Audits 21.12 Nr. 21 — MIGRATIONS.md Nr. 57 un 58 kolonna „Atkārtot” (zars `migrations-doc-2`, 22.12.2026)
+
+- Atradums (2. kārta, R2-11): tabulas rindām 57 un 58 bija 3 šūnas, nevis 4 (trūka „Atkārtot”). Tagad „jā” (abi faili palaižami
+  atkārtoti). Tests run.js A09: katrai rindai 4 kolonnas un tik rindu, cik ORDER.txt (ar veco tabulu krīt). Tā pati kļūda bija arī
+  jaunajās rindās 59–61 (PR #66, #76, #79) — izlabota tajos zaros.
 
 ## Audits 21.12 Nr. 25 — CI infrastruktūra (zars `ci-infra`, bāze `main`, 22.12.2026)
 

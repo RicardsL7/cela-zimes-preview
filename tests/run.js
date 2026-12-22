@@ -960,8 +960,8 @@ test('18.12 Braucieni: politikā, noteikumos un piekrišanas logā „Kopā” �
   const H = rd('index.html');
   ok(H.includes('<li>Konts (anonīms, bez e-pasta) — „Braucieni”, ziņošanai') && H.includes('ja izmanto „Braucieni” (kopbraucienus vai taksi),') && !/consent[\s\S]{0,4000}„Kopā”/.test(H.slice(H.indexOf('id="consentGate"'), H.indexOf('id="consentGate"') + 8000)), 'piekrišanas logs — „Braucieni”');
   const A = require(path.join(__dirname, '..', 'auth.js'));
-  const c = A.CZ_POLICY_CHANGES[0];
-  ok(c.doc === 'terms' && c.v === '2026-12-18' && c.consent === false && c.material === true && A.CZ_TERMS_VERSION === '2026-12-18' && A.CZ_PRIVACY_VERSION === '2026-12-17', 'noteikumi — paziņojums joslā bez jaunas piekrišanas; politika — precizējums (versija nemainās)');
+  const c = A.CZ_POLICY_CHANGES.find(x => x.doc === 'terms' && x.v === '2026-12-18');   // 22.12: jaunāks ieraksts (Nr. 7) virs tā
+  ok(c && c.consent === false && c.material === true && A.CZ_TERMS_VERSION >= '2026-12-18' && A.CZ_PRIVACY_VERSION >= '2026-12-17', 'noteikumi — paziņojums joslā bez jaunas piekrišanas; politika — precizējums (versija nemainās)');
 });
 test('18.12 Braucieni lietotnē: „Pa ceļam” / „Taksis” nesajaucas — veids pieprasījumam, sarakstam, cenai; kļūdas; TAXI ikona', async () => {
   const km = G('rideKindMatches');
@@ -2008,6 +2008,19 @@ test('21.12 audits Nr. 23: b1-read — izmēra robeža arī bez content-length (
   ok(ts.includes('raw = await readLimited(req, B1_MAX_BYTES * 1.4 + 1000)') && !ts.includes('await req.json()'), 'b1-read lieto readLimited, ne req.json()');
 });
 
+test('21.12 audits Nr. 11 (lēmums A): B1 — jauniem anonīmiem kontiem kopīgs apakšlimits (trešdaļa no kopējā)', () => {
+  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const q = rd('b1-pilot/sql/b1-read-quota.sql');
+  ok(q.includes("v_new_max int := greatest(1, p_total_max / 3)") && q.includes("coalesce(u.is_anonymous, false) and u.created_at > now() - interval '7 days'") && q.includes("return 'new_limit';"), 'b1_take: anonīms un < 7 d. → kopīgā rinda „new”, trešdaļa no kopējā');
+  ok(q.indexOf("return 'daily_limit'") < q.indexOf("return 'new_limit'") && q.indexOf("return 'new_limit'") < q.indexOf("insert into b1_read_quota (day, key, n) values (v_day, p_key, 1)"), 'secība: konta/kopējais limits, tad apakšlimits, tikai tad skaita');
+  const f = rd('supabase/functions/b1-read/index.ts');
+  ok(f.includes("if (t === 'new_limit') return json(o, { error: 'new_limit' }, 429);"), 'b1-read: 429 new_limit');
+  ok(rd('supabase/functions/b1-read/deploy.ts').includes("error: 'new_limit'"), 'deploy.ts pārģenerēts');
+  const sr = rd('sign-read.js');
+  ok(sr.includes("new_limit: 'Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts — mēģini rīt vai saglabā kontu ar e-pastu vai Google.'"), 'lietotne: skaidrs teksts (saglabāt kontu — apakšlimitā neskaitās)');
+  for (const l of ['en', 'ru']) ok(rd('i18n-' + l + '.js').includes('"Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts'), l.toUpperCase() + ' tulkojums');
+});
+
 test('21.12 audits Nr. 29: kļūdu žurnāla tīrītājs aizvieto UUID (lietotnē un serverī — vienādi)', () => {
   const E = require('../errlog.js');
   eq(E.czErrScrub('ride 5b620000-0000-4000-8000-0000000000a1 nav; offer 5B62ABCD-1234-4ABC-9DEF-ABCDEF012345 atcelts', 300), 'ride … nav; offer … atcelts', 'UUID mazie/lielie burti');
@@ -2015,6 +2028,57 @@ test('21.12 audits Nr. 29: kļūdu žurnāla tīrītājs aizvieto UUID (lietotn�
   eq(E.czErrScrub('a@b.lv 56.95123 rinda 42', 300), '… … rinda 42', 'pārējais kā līdz šim');
   const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'client-errors-3-uuid.sql'), 'utf8');
   ok(sql.includes("'[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}', '…', 'g')") && fs.readFileSync(path.join(__dirname, '..', 'errlog.js'), 'utf8').includes('/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/g'), 'tā pati izteiksme serverī (Nr. 63) un lietotnē');
+});
+
+test('21.12 audits Nr. 7 (lēmums A): automātiskā atmaksa — tikai pirms izbraukšanas laika vai šoferis; noteikumu 6. punkts LV/EN/RU', () => {
+  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const fn = rd('supabase/functions/ride-pay/index.ts');
+  const i = fn.indexOf("if (!cancelledBefore) throw new Fail('Automātiski atmaksā tikai braucienu, kas atcelts pirms iekāpšanas.', 403);");
+  const j = fn.indexOf('const okAuto = await autoRefundOk(oid);', i);
+  ok(i > 0 && j > i && j < fn.indexOf("reason = 'cancelled_before_pickup';", i + 10)
+    && fn.includes("if (okAuto === null) throw new Fail('Neizdevās pārbaudīt atmaksu — mēģini vēlreiz.', 502);") && fn.includes('if (!okAuto) throw new Fail(\'Brauciens atcelts pēc norunātā izbraukšanas laika'), 'ride-pay auto: pēc atcelšanas pārbaudes — ride_auto_refund_ok; nevar pārbaudīt → 502 (mēģinās vēlreiz), nepienākas → 403');
+  const ar = fn.slice(fn.indexOf('async function autoRefundOk('), fn.indexOf('// Statusa pieraksts (rpc/ride_payment_mark'));
+  ok(ar.includes("sdb('rpc/ride_auto_refund_ok'") && ar.includes('=== true') && ar.includes('return null;'), 'servera funkcija (service_role); kļūda vai nav funkcijas → neatmaksā automātiski');
+  const ui = rd('rides-ui.js');
+  ok(ui.includes("if (e.status === 403) return ridesToast(String(e.message || '').includes('izbraukšanas laika') ? RIDES_NO_AUTO_REFUND : 'Šim braucienam automātiskas atmaksas nav.', true);"), 'lietotne: 403 → paziņojums „automātiskas atmaksas nav” (nevis „mēģinās vēlreiz”); 502 → mēģinās vēlreiz');
+  const lf = ui.slice(ui.indexOf('function ridesLateCancelNoRefund('), ui.indexOf('const RIDES_NO_AUTO_REFUND'));
+  const late = new Function('rides', lf + '\nreturn ridesLateCancelNoRefund;')({ pay: { o1: { paid: true }, o2: { paid: true, refunded: true } } });
+  const dep = '2026-12-22T10:00:00Z', T = Date.parse(dep);
+  ok(late({ depart_at: dep }, { id: 'o1', price_cents: 500 }, T + 60e3), 'pēc izbraukšanas laika, samaksāts → brīdinājums');
+  ok(!late({ depart_at: dep }, { id: 'o1', price_cents: 500 }, T - 60e3), 'pirms izbraukšanas → nav');
+  ok(!late({ depart_at: dep }, { id: 'o3', price_cents: 500 }, T + 60e3) && !late({ depart_at: dep }, { id: 'o2', price_cents: 500 }, T + 60e3) && !late({ depart_at: dep }, null, T + 60e3), 'nesamaksāts / atmaksāts / nav šofera → nav');
+  // Noteikumi: apstiprinātais teksts vārdu pa vārdam (LV), tulkojumi, vecais teikums nekur
+  // Šoferim „Mani braucieni” — „Atmaksāt” atceltam, samaksātam, neatmaksātam (agrāk poga bija tikai aktīvajā sarakstā)
+  const R = require(path.join(root, 'rides.js')), now = Date.parse('2026-12-22T12:00:00Z');
+  const h = { role: 'driver', status: 'cancelled', offer_id: 'o1', price_cents: 800, trip: 'arrived', depart_at: '2026-12-22T10:00:00Z', pay_status: 'paid' };
+  ok(R.rideCanDriverRefund(h, null, now), 'šoferis, atcelts, samaksāts → „Atmaksāt”');
+  ok(!R.rideCanDriverRefund({ ...h, role: 'passenger' }, null, now) && !R.rideCanDriverRefund({ ...h, status: 'done' }, null, now) && !R.rideCanDriverRefund({ ...h, pay_status: 'refunded' }, null, now)
+    && !R.rideCanDriverRefund({ ...h, pay_status: null }, null, now) && !R.rideCanDriverRefund({ ...h, trip: 'onboard' }, null, now)
+    && !R.rideCanDriverRefund({ ...h, depart_at: '2026-10-01T10:00:00Z' }, null, now) && !R.rideCanDriverRefund(h, { paid: true, refunded: true, refund_state: 'full' }, now), 'pasažieris / pabeigts / atmaksāts / nesamaksāts / iekāpis / > 60 d. → nav');
+  ok(ui.includes('if (inHistory && ridesPayOn() && rideCanDriverRefund(h, live)) {') && ui.includes('ridesRefundBtn({ id, price_cents: h.price_cents }, live || { paid: true, amount: h.price_cents, refund_cents: h.refund_cents || 0 })'), 'kopsavilkumā vēsturē — tā pati poga ridesRefundBtn');
+  // Veci faili, kuru funkcijas pārraksta Nr. 65, atkārtoti pēc tā atsakās (citādi atceltu noteikumu)
+  for (const f of ['rides-4-expire.sql', 'rides-15-trip.sql']) ok(rd('supabase/' + f).includes('cz_migrations where seq > 64)'), f + ': atsakās pēc Nr. 65');
+  const LV = 'Ja ar karti samaksāts brauciens tiek atcelts pirms norunātā izbraukšanas laika vai to atceļ šoferis, nauda pasažierim tiek atmaksāta automātiski pilnā apmērā. Ja brauciens atcelts pēc norunātā izbraukšanas laika vai šoferis lietotnē neapstiprināja iekāpšanu, automātiskas atmaksas nav: atmaksu var veikt šoferis (poga „Atmaksāt”) vai lietotnes sniedzējs pēc pasažiera ziņojuma, izvērtējot abu pušu sniegto informāciju.';
+  const t6 = h => h.slice(h.indexOf('<h2>6.'), h.indexOf('<h2>7.'));
+  ok(t6(rd('terms.html')).includes(LV) && !rd('terms.html').includes('(to atceļ jebkura puse vai lietotne)'), 'terms.html 6. punkts — apstiprinātais teksts');
+  ok(t6(rd('terms-en.html')).includes('cancelled before the agreed departure time, or is cancelled by the driver') && t6(rd('terms-en.html')).includes('there is no automatic refund') && !rd('terms-en.html').includes('(by either party or by the app)'), 'terms-en.html 6. punkts');
+  ok(t6(rd('terms-ru.html')).includes('до согласованного времени отправления или её отменяет водитель') && t6(rd('terms-ru.html')).includes('автоматического возврата нет') && !rd('terms-ru.html').includes('(её отменяет любая сторона или приложение)'), 'terms-ru.html 6. punkts');
+  const A = require(path.join(root, 'auth.js'));
+  const c = A.CZ_POLICY_CHANGES.find(x => x.doc === 'terms' && x.v === '2026-12-22');
+  ok(c && c.consent === false && c.material === true && A.CZ_TERMS_VERSION >= '2026-12-22', 'versija 2026-12-22 — paziņojums joslā (maksājumi testa režīmā)');
+  for (const f of ['terms.html', 'terms-en.html', 'terms-ru.html']) ok(rd(f).includes('<p>2026-12-22 ('), f + ': ieraksts „Izmaiņas”');
+});
+
+test('21.12 audits Nr. 27 (lēmums A): account_closures — ne ilgāk par 90 dienām; politikas 10. punkts LV/EN/RU', () => {
+  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const sql = rd('supabase/account-3-closures-retention.sql');
+  ok(sql.includes("delete from account_closures where requested_at < now() - interval '90 days'") && rd('supabase/ORDER.txt').includes('66 account-3-closures-retention.sql'), 'cz_cleanup (Nr. 66) dzēš vecākus par 90 dienām');
+  const t10 = h => h.slice(h.indexOf('<h2>10.'), h.indexOf('<h2>11.'));
+  ok(t10(rd('privacy.html')).includes('<tr><td>Šofera kartes maksājumu (Stripe) konta ID, ja dzēšot kontu to neizdevās aizvērt automātiski</td><td>Līdz lietotnes sniedzējs kontu aizver Stripe sistēmā, ne ilgāk kā 90 dienas</td></tr>'), 'privacy.html — apstiprinātā rinda vārdu pa vārdam');
+  ok(t10(rd('privacy-en.html')).includes('if it could not be closed automatically when the account was deleted</td><td>Until the app provider closes the account in Stripe, no longer than 90 days'), 'privacy-en.html');
+  ok(t10(rd('privacy-ru.html')).includes('если при удалении аккаунта его не удалось закрыть автоматически</td><td>Пока поставщик приложения не закроет аккаунт в Stripe, но не дольше 90 дней'), 'privacy-ru.html');
+  for (const f of ['privacy.html', 'privacy-en.html', 'privacy-ru.html']) ok(rd(f).includes('<p>2026-12-22 ('), f + ': „Izmaiņas” — precizējums');
+  ok(rd('docs/PRIVATUMS.md').includes('`account_closures` | Konta aizvēršana Stripe | Līdz aizvēršanai, ne ilgāk kā 90 dienas'), 'docs/PRIVATUMS.md');
 });
 
 test('21.12 audits Nr. 25: CI — Chromium bez trešo pušu apt avotiem; darbības uz Node 24', () => {
@@ -4543,6 +4607,7 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
   test('A09: veco failu aizsardzība — tieši tiem, kuru atkārtošana maina datubāzi', () => {
     const guarded = ['rides-2-chat-trip.sql', 'rides-3-pay.sql', 'rides-7-account.sql', 'radars.sql', 'traffic.sql', 'traffic-2-helpers.sql',
       'reports.sql', 'rides-8-refund.sql', 'rides-9-ratings.sql', 'stats-f16.sql', 'coins-1.sql'];
+    const SUPERSEDED = { 'rides-4-expire.sql': 64, 'rides-15-trip.sql': 64 };   // ride_expire / ride_refund_candidates — Nr. 65
     for (const { n, f } of order) {
       const s = fs.readFileSync(path.join(SUP, f), 'utf8');
       const g = s.match(/if exists \(select 1 from public\.cz_migrations where seq > (\d+)\)/);
@@ -4552,6 +4617,10 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
         const firstStmt = s.split('\n').findIndex(l => l.trim() && !l.startsWith('--'));
         ok(s.split('\n')[firstStmt] === 'do $$ begin', f + ': aizsardzība ir pirmā darbība failā');
         ok(s.includes(`raise exception '${f} (Nr. ${n}) ir vecs migrācijas fails`), f + ': skaidrs teksts');
+      } else if (SUPERSEDED[f]) {                                   // 22.12 (Nr. 65): funkcijas pārraksta jaunāks fails
+        ok(g && +g[1] === SUPERSEDED[f], f + ': aizsardzība pēc Nr. ' + (SUPERSEDED[f] + 1));
+        const firstStmt = s.split('\n').findIndex(l => l.trim() && !l.startsWith('--'));
+        ok(s.split('\n')[firstStmt] === 'do $$ begin' && s.includes(`raise exception '${f} (Nr. ${n}) ir vecs migrācijas fails`), f + ': pirmā darbība, skaidrs teksts');
       } else ok(!g, f + ': bez veco failu aizsardzības (to drīkst palaist atkārtoti)');
     }
     const m = fs.readFileSync(path.join(SUP, 'rides-17-migrations.sql'), 'utf8');
@@ -6799,13 +6868,13 @@ exit 0
     ok(!A23.czConsentOk(st('2026-11-08b', '2026-11-10c')), 'vecāka par piekrišanu prasošo — logs');
     ok(!A23.czConsentOk(st('2099-01-01', '2099-01-01')) && !A23.czConsentOk(st('x', 'y')), 'svešas / nākotnes vērtības — logs');
     const s1 = st('2026-12-17', '2026-11-29');
-    eq(A23.czPolicyNoticeItems(s1).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-18,privacy 2026-12-17', 'josla — tikai paziņojumi kopš piekrišanas (noteikumi 2026-12-18 — „Braucieni”, paziņojums)');
+    eq(A23.czPolicyNoticeItems(s1).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-22,terms 2026-12-18,privacy 2026-12-17', 'josla — tikai paziņojumi kopš piekrišanas (noteikumi 2026-12-22 — atmaksa, 2026-12-18 — „Braucieni”, paziņojumi)');
     A23.czPolicySeenSave(s1);
     eq(A23.czPolicyNoticeItems(s1).length, 0, 'pēc „Sapratu” / × — josla vairs nerādās');
     eq(A23.czPolicyNoticeItems(st(A23.CZ_TERMS_VERSION, A23.CZ_PRIVACY_VERSION)).length, 0, 'piekrita jaunākajai — joslas nav');
     eq(A23.czPolicyNoticeItems(st('2026-11-08b', '2026-11-10c')).length, 0, 'kamēr vajag logu — joslas nav (logs parāda visu)');
     const since = A23.czPolicyChangesSince;
-    eq(since({ terms: '2026-11-08', privacy: '2026-11-10' }).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-18,terms 2026-12-17,privacy 2026-12-17,terms 2026-11-29,privacy 2026-11-29,privacy 2026-11-10c,privacy 2026-11-10b,terms 2026-11-08b', 'logā — viss kopš 08 / 10');
+    eq(since({ terms: '2026-11-08', privacy: '2026-11-10' }).map(c => c.doc + ' ' + c.v).join(), 'terms 2026-12-22,terms 2026-12-18,terms 2026-12-17,privacy 2026-12-17,terms 2026-11-29,privacy 2026-11-29,privacy 2026-11-10c,privacy 2026-11-10b,terms 2026-11-08b', 'logā — viss kopš 08 / 10');
     eq(since(null).length, 0, 'jauns lietotājs — saraksta nav');
     eq(since({}).length + since({ terms: 'x', privacy: 'y' }).length + since('2026-11-08').length, 0, 'bojāts ieraksts — kā jauns');
     ok(A23.czConsentPrevValid({ terms: '2026-11-08b', privacy: '2026-11-10c' }) && !A23.czConsentPrevValid(null), 'czConsentPrevValid');
