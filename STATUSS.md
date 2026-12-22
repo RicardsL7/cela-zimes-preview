@@ -1896,14 +1896,66 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
 - Testi: `run.js` (+1, regresijas faila +3 gadījumi ar atļaujām), `b1-smoke` (atgādinājumi, „Kāpēc tā?”, atļauja, foto izdzēsts),
   `b1-i18n` (atļaujas forma EN/RU).
 
-## Audits 21.12 Nr. 2 — veikals vietu sūta tikai ar kontu un atverot veikalu (zars `shop-loc-account`, 21.12.2026)
+## Audits 21.12 Nr. 3 — B1 atļauju sakritība bez nepareiza „JĀ” (zars `b1-permit-match`, bāze `b1-fixes`, 22.12.2026)
 
-- Atradums (2. kārta, R2-01): `shop_get` sūtīja aptuveno vietu (~1 km) arī bez konta un katrā startā, lai gan politikā rakstīts
-  „Veikala laika josla (ja ir konts). Atverot veikalu … Bez konta šī vieta netiek sūtīta”. Labots kodā, politika nav mainīta.
-- `shop.js`: `shopLoc(open)` — vieta tikai, ja ir konts (`hasSession`) UN `shopLoad({ open: true })` (Garāžas atvēršana, veikala
-  taimeris / atkārtojums, kamēr Garāža atvērta). Starts, pusnakts, `visibilitychange`, konta maiņa — bez vietas (serveris: konta
-  saglabātā josla, bez konta — UTC). Ja fonā ielāde bez vietas vēl notiek un lietotājs atver veikalu — pēc tam vēlreiz ar vietu.
-- Serveris un SQL nav mainīti. Tests: run.js „21.12 audits Nr. 2” (4 gadījumi; ar veco kodu krīt).
+- Atradums (1. kārta, Augsts): `b1PermitMatch` deva drošu „JĀ — tev ir atļauja”, ja VISI atļaujas vārdi bija zīmē (vienā virzienā),
+  arī vispārīgi vārdi („Rīga”, „nami”), arī zīmēm „other” („Tikai Rīgas domes transportam”), un klienta atļauja derēja jebkuram
+  „tikai klientiem”.
+- Pamatcēlonis — nebija identificējoša vārda, abpusējas sakritības un precīzo daļu (skaitļi, zonas burti) salīdzināšanas.
+  Tagad (`b1-core.js`): izņēmuma plāksnes (ar izņēmuma vārdu vai nosaukumu pēdiņās) VISI nozīmīgie vārdi ir atļaujā UN visi
+  atļaujas vārdi ir zīmē; skaitļi, viena burta zonas, kodi („R1”) — tieši abos virzienos; abās pusēs identificējošs vārds
+  (ne Rīga / centrs / nami / klienti / viesi …); juridiskā forma (DzĪB, SIA) nav obligāta; ≤ 5 burtu vārdi — tieši (bez
+  locījuma); „other” nekad; klientam — tikai ar veikala nosaukumu, kas tieši ir plāksnē par klientiem. Citādi — „varbūt”.
+  `b1PermitSuggest` nepiedāvā atļauju, kas nekad nesakristu. Vecās klienta atļaujas bez veikala — izmestas.
+- `sign-read.js`: atļaujas formā klientam jānorāda veikals („Veikals kā uz zīmes”, „piem. LIDL”); LV / EN / RU.
+- Neatkarīgs pārskats (aģents): atrada 8 papildu gadījumus (mājas / korpusa numuri, zonas A/B, „Klienta”, „Depo”, pēdiņas,
+  ieteikumu poga) — visi izlaboti; 2. pārskats — vēl 5 (divu burtu kodi „RA”, „II”; zona / māja citā plāksnē; tikai kods
+  „R1” → „varbūt”; laiks „19-8” izņēmuma plāksnē; ieteikuma nosaukums) — izlaboti, testos.
+- Testi: run.js B1 21.12 (+27 gadījumi; „Tikai Rīgas iedzīvotājiem” + „Rīgas iedzīvotāja atļauja” un īsais „Rīdzene” tagad
+  „varbūt” — tieši tas, ko audits / pārskats atzina par nedrošu), b1-smoke (klienta forma). Ar veco kodu krīt.
+
+## Audits 21.12 Nr. 4 — B1 piekrišanu dod un atsauc tikai lietotājs (zars `b1-consent`, bāze `b1-permit-match`, 22.12.2026)
+
+- Atradums (2. kārta, R2-03, Augsts): `b1Auth` pirms KATRAS sūtīšanas pats ierakstīja serverī `user_consents parking_photo = true`;
+  B1 nebija iestatījumos „Privātums” — atsaukt nevarēja, un servera piekrišanas pārbaude (09.12 A7) neko nesargāja.
+- `sign-read.js`: pirmajā reizē — `czFeatureUse` kartīte (mērķis, „Piekrītu un fotografēt”, „Atcelt” — nekas netiek saglabāts /
+  sūtīts); `czFeatureRegister({ id: 'parking_photo', gate: false })` — iestatījumos „Privātums” (atsaucot serverī accepted=false);
+  `b1Auth` bez ierīces piekrišanas → `need_consent` (nekas netiek sūtīts); serverim nosūta tikai jau dotu lietotāja izvēli (ja
+  konts izveidots tikai tagad). Serveris atbild `no_consent` → ierīces piekrišana notīrīta, jautā vēlreiz. Vecais paziņojums
+  („Melnraksts”, „Turpināt”, `cz.b1.notice`) — izņemts. Teksts kartītē — pēc apstiprinātā politikas teikuma (b); LV / EN / RU.
+- Testi: b1-smoke (nekas netiek ierakstīts pirms „Piekrītu”; slēdzis „Privātums”; atsaukšana → serverī false, nākamais foto —
+  kartīte, nekas netiek sūtīts; „Atcelt” → nekas; `b1Auth` → need_consent), b1-i18n (kartīte EN/RU), run.js (statiski).
+- Neatkarīgs pārskats (aģents): „var apvienot” + ieteikumi — izlaboti: piekrišana piesaistīta kontam (citam kontam neder — jautā
+  vēlreiz, nevis ieraksta „true”); atsaukums, kas nenonāca serverī (bez tīkla / sesijas), tiek nosūtīts, tiklīdz ir sesija
+  (`b1ConsentReconcile`, arī pie konta maiņas); `need_consent` nedzēš atsaukumu; piekrišanu pārbauda vēlreiz tieši pirms sūtīšanas;
+  versijas salīdzina skaitliski (`consents.js`) un serveris prasa versiju ≥ `b1_consent_min()` (b1-read-quota.sql, testa projektā
+  palaists); kartīte mazos ekrānos ritinās; nelietotie `.b1-notice` stili izņemti. Testi: b1-smoke (cits konts, atsaukuma
+  sinhronizācija), run.js (versijas 9 < 10), b1-quota-test.sql (+2).
+
+## Audits 21.12 Nr. 10 — B1 foto netiek atstāts atmiņā (zars `b1-forget`, bāze `b1-consent`, 22.12.2026)
+
+- Atradums (1. kārta, Vidējs): `parkCheck` aizstāja `parkCur` bez `b1Forget` — iepriekšējā foto `blob:` palika atmiņā līdz lapas
+  aizvēršanai; politika (apstiprinātais teksts (b)): „tiek izdzēsts, aizverot rezultātu”.
+- Pamatcēlonis: `parkCur` mainīja vairākās vietās bez kopīga noteikuma. Tagad (`park-gl.js`) to maina TIKAI `parkSetCur`, kas
+  atsauc iepriekšējā rezultāta foto: jauna pārbaude (citas vietas) un kartītes aizvēršana (`parkCur = null`). Atrasti un
+  izlaboti vēl divi tā paša cēloņa gadījumi: (1) kartīti aizver, kamēr foto vēl tiek nolasīts — agrāk atbilde pēc tam izveidoja
+  foto atmiņā slēgtai kartītei; (2) OSM ielādējas vēlāk (otrs `finish`) — agrāk jauns objekts pazaudēja foto atbildi un tās
+  nolasīšanu; tagad tā pati pārbaude atjauno to pašu objektu.
+- Testi: b1-smoke g) — citas vietas pārbaude atsauc iepriekšējo foto; aizverot nolasīšanas laikā foto netiek izveidots; run.js
+  (statiski: `parkCur =` tikai `parkSetCur`). Ar veco kodu krīt.
+
+## Audits 21.12 Nr. 23 — b1-read izmēra robeža arī bez content-length (zars `b1-body-limit`, bāze `b1-forget`, 22.12.2026)
+
+- Pamatcēlonis: robeža balstījās uz `content-length` galveni; bez tās (chunked) `req.json()` nolasīja visu ķermeni atmiņā, garums
+  pārbaudīts tikai pēc tam. Tagad `readLimited` (`_shared/b1-gemini.ts`) lasa straumi un pārtrauc pie robežas → 413 `too_large`.
+- Tests: run.js „21.12 audits Nr. 23” (6,5 MB straume bez content-length → null, pārtrauc < 20 gabalos; ar veco kodu krīt).
+
+## Audits 21.12 Nr. 26 (ieteikums) — B1 kamera braucot slēgta (zars `b1-drive-lock`, bāze `b1-body-limit`, 22.12.2026)
+
+- `sign-read.js` b1Shoot: pirms katras kameras atvēršanas (arī „Nofotografē vēlreiz” un pēc piekrišanas) `czDriveLockBlock('camera')` —
+  braucot ≥ 10 km/h kartīte „Braucot fotografēt nevar.” ar „Esmu pasažieris” (drive-lock.js — virsraksts pēc darbības). EN/RU.
+- „Ziņot” braucot — nemainīts, kā V5 lēmumā (pieskārieni strādā).
+- Tests: b1-smoke h) drivingNoCamera (kamera neatveras, nekas netiek sūtīts; pasažieris — atveras). Ar veco kodu krīt.
 
 ## Audits 21.12 Nr. 8 — garāmbraukšanas atzīmes ≤ 2 h (SQL Nr. 59, zars `passes-cleanup`, 22.12.2026)
 
@@ -1913,6 +1965,100 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   vārdu pa vārdam kā Nr. 29; palaižot uzreiz notīra vecās. Atcelšana — `rollback/reports-6-passes-cleanup-rollback.sql`.
 - Testi: `tests/passes-cleanup-test.sql` (4), `status.sql` pārģenerēts, atcelšanas ķēde. Lietotne nav mainīta.
 - Testa projektā — palaists (sk. PR); produkcijā — tikai pēc īpašnieka testa.
+
+## Audits 21.12 Nr. 15 — presence_viewers ≤ 10 min (SQL Nr. 60, zars `viewers-cleanup`, bāze `passes-cleanup`, 22.12.2026)
+
+- Atradums (1. kārta, Zems): slieksnis 10 min + plānotājs ik 5 min → rinda līdz ~15 min; politika (10. punkts) — „Līdz apstājies vai
+  10 minūtes”.
+- `supabase/presence-3-viewers.sql` (Nr. 60, pēc Nr. 59, jo abi maina `cz_cleanup`): slieksnis 5 min `cz_cleanup` un
+  `presence_nearby` → ≤ 10 min; funkcija nemainās (rinda > 2 min tāpat sāk no jauna). Atcelšana — rollback fails.
+- Testi: `tests/presence-viewers-test.sql` (2), status.sql pārģenerēts, atcelšanas ķēde 18 faili. Testa projektā — sk. PR.
+
+## Audits 21.12 Nr. 18 — anon izpilde un šofera Stripe konts (SQL Nr. 61, zars `anon-exec`, bāze `viewers-cleanup`, 22.12.2026)
+
+- Atradums (1. un 2. kārta, R2-12): 10 kontiem paredzētām `security definer` funkcijām (RLS palīgi, trigeru funkcijas) bija anon
+  izpilde (Supabase noklusējums, drošas, bet pretēji iecerei); `ride_driver_acct` pasažierim tieši caur REST atdeva šofera
+  `acct_…`, lai gan ride-pay sola, ka konta ID netiek atdots.
+- `supabase/grants-2-anon-exec.sql` (Nr. 61): RLS palīgi — tikai authenticated; trigeru funkcijas — neviens; `ride_driver_acct_srv
+  (oid, p_user_id)` — tikai service_role; `ride_driver_acct` — vairs ne anon, ne authenticated. Publiskās funkcijas — kā līdz šim.
+- `ride-pay` `driverAcctFor`: šofera konts ar servisa atslēgu caur `ride_driver_acct_srv` (lietotājs — pārbaudītais uid); kamēr
+  Nr. 61 nav (404 / PGRST202) — vecajā veidā. Izvietošana: VISPIRMS ride-pay, TAD Nr. 61.
+- Testi: `tests/anon-exec-test.sql` (6), run.js F11 / F17 (SRK skaits ≤ 8: +1 šim), status.sql, atcelšanas ķēde 19 faili.
+- Neatkarīgs pārskats (aģents): „var apvienot pēc 1. punkta” — izlaboti visi: atcelšana atjauno arī anon izpildi `ride_driver_acct`
+  (pārbaudīts: pēc atcelšanas Nr. 60 `status.sql` — VISS KĀRTĪBĀ); aizvērtas VISAS 17 trigeru funkcijas (atcelšana atjauno tieši
+  iepriekšējās 17); Stripe kļūdas tekstā klientam `acct_…` aizstāts (`noAcct`). Tests +1 (trigeru funkcijas), run.js (noAcct).
+
+## Audits 21.12 Nr. 22 — veikals bez konta: UTC, koordinātām netic (SQL Nr. 62, zars `shop-anon-utc`, bāze `anon-exec`, 22.12.2026)
+
+- Atradums (2. kārta, R2-15): `shop_get` bez konta noteica joslu pēc atsūtītām koordinātām — ar Kiribati (+14 h) koordinātām bija
+  redzams rītdienas piedāvājums (pirkt bez konta nevar).
+- `supabase/shop-3-anon-utc.sql` (Nr. 62): koordinātas tikai kontam; bez konta — UTC diena. Saskan ar #65 (bez konta vietu nesūta,
+  īpašnieka lēmums A — maiņas laiks telefona laikā). Kontam — kā Nr. 55.
+- Tests: `tests/shop-anon-utc-test.sql` (2; ar Nr. 55 krīt). `shop-tz-test.sql` (Nr. 55 uzvedība) — tā vietā, pirms Nr. 62.
+
+## Audits 21.12 Nr. 29 (ieteikums) — kļūdu tīrītājs aizvieto UUID (SQL Nr. 63, zars `errlog-uuid`, bāze `shop-anon-utc`, 22.12.2026)
+
+- `cz_scrub` (serverī, Nr. 63) un `errlog.js` (lietotnē): UUID → „…”, pirms pārējiem aizvietojumiem (citādi garā ciparu virkne
+  UUID iekšā tika aizvietota tikai daļēji). Jau saglabātās kļūdas netiek pārrakstītas (30 dienas).
+- Testi: `tests/client-errors-uuid-test.sql` (5), run.js „21.12 audits Nr. 29” (ar veco kodu krīt).
+
+## Audits 21.12 Nr. 30 (ieteikums) — braucienu aptuvenā vieta metros (SQL Nr. 64, zars `rides-round`, bāze `errlog-uuid`, 22.12.2026)
+
+- Garums tika noapaļots grādos: šoferu sarakstā 1/60° (Rīgā ≈ 1,0 km, Tromsē ≈ 0,6 km), dzēsta konta brauciena ierakstā 1/100°
+  (Tromsē ≈ 0,4 km). `cz_coarse_lng`: solis = 0,01° platuma (~1,1 km) metros pie noapaļotā platuma → visur ~1,1 × 1,1 km.
+  `ride_requests_open/coarse`, `ride_profile_erase`. Jau saglabātie ieraksti nemainās. Politikas teksts (~1 km) der bez izmaiņām.
+- Tests: `tests/coarse-metres-test.sql` (8; ar Nr. 63 krīt).
+## Audits 21.12 Nr. 21 — MIGRATIONS.md Nr. 57 un 58 kolonna „Atkārtot” (zars `migrations-doc-2`, 22.12.2026)
+
+- Atradums (2. kārta, R2-11): tabulas rindām 57 un 58 bija 3 šūnas, nevis 4 (trūka „Atkārtot”). Tagad „jā” (abi faili palaižami
+  atkārtoti). Tests run.js A09: katrai rindai 4 kolonnas un tik rindu, cik ORDER.txt (ar veco tabulu krīt). Tā pati kļūda bija arī
+  jaunajās rindās 59–61 (PR #66, #76, #79) — izlabota tajos zaros.
+## Audits 21.12 Nr. 20 — atcelšanas skripti datus nedzēš (zars `rollback-keep-data`, 22.12.2026)
+
+- Atradums (2. kārta, R2-10): `rollback/rides-22-kind-rollback.sql` izmeta `ride_requests.kind` (pazūd, kuri ir „Taksis”; atvērtus
+  „Taksis” varētu pieņemt šoferis bez licences), `rollback/user-reports-2-retention-rollback.sql` — `user_reports.reviewed_at`
+  (atkārtoti palaižot Nr. 57, termiņš sāktos no jauna) — pretēji MIGRATIONS.md („datus nedzēš”).
+- Tagad kolonnas paliek (vecās funkcijas tās neredz); atvērtie „Taksis” pieprasījumi atcelšanā tiek atcelti (statuss, ne dzēšana).
+  Pārējās atcelšanās izmestās tabulas ir tehniskas īslaicīgas (report_passes ≤ 2 h, report_coin_pairs, cz_*_rings, cz_counters,
+  client_errors pārpildes marķieri) — lietotāju dati tur nav.
+- Tests: `tests/rollback-keep-data-test.sql` (3: dati paliek, atvērtais „Taksis” atcelts, atkārtoti palaižot dati nemainās) —
+  ar vecajiem skriptiem krīt.
+
+## Audits 21.12 Nr. 25 — CI infrastruktūra (zars `ci-infra`, bāze `main`, 22.12.2026)
+
+- Pamatcēlonis: `playwright install --with-deps` palaida `apt-get update` visiem runner avotiem; 16.12 trešās puses avota
+  (packages.microsoft.com) paraksts bija nederīgs → krita viss darbs. `tools/ci-browser.sh`: pārlūks no Playwright CDN, trešo pušu apt
+  avoti šim darbam nolikti malā, tikai Chromium atkarības no Ubuntu krātuvēm, 3 mēģinājumi.
+- Node 20 darbības → pirmās Node 24 versijas (checkout/setup-node/setup-java v5, upload-artifact v6, download-artifact v7, cache v5,
+  configure-pages v6, upload-pages-artifact v5 ar `include-hidden-files: true` — `.well-known/assetlinks.json`, deploy-pages v5);
+  osm-data `node-version` 20 → 22. Trešo pušu (android-emulator-runner, action-gh-release) — nemainītas.
+- Tests: run.js „21.12 audits Nr. 25” (darbplūsmas + skripts ar CZ_DRY; ar veco kodu krīt).
+
+## Audits 21.12 Nr. 28 (ieteikums) — CI kartes darbs sadalīts divos (zars `ci-split`, bāze `ci-infra`, 22.12.2026)
+
+- „Kartes dūmu tests” aizņēma ~16 no 20 min. Tagad paralēli: `map` (karte, bezsaiste, meklēšana, „Atrast tuvumā”, būvētā vietne,
+  ~6 min) un `ui` (navigācijas aizkave, serveru kļūmes, Mapillary, braucot slēgts, ainava, teksti/piekrišana mazos ekrānos,
+  jautājums pēc brauciena, ~8 min). Testi un gaidīšanas laiki nemainīti; `deploy` gaida arī `ui`.
+- Tests: run.js „21.12 audits Nr. 28” (katrs pārlūka tests ir CI, sadalījums, deploy gaida visus darbus).
+## Audits 21.12 Nr. 12 — GitHub Pages izvietošana ar atkārtotu mēģinājumu (zars `ci-pages`, 22.12.2026)
+
+- Atradums (1. kārta): `deploy-pages` 16., 17., 18.12 krita „No artifacts named "github-pages"” — vietne netika atjaunināta.
+- Pamatcēlonis (žurnāls 18.12): artefakts augšupielādēts veiksmīgi, bet `deploy-pages` uzreiz pēc tam vaicā artefaktu sarakstu, un
+  GitHub API vēl rāda tikai 2 (vecos) — saraksts atjaunojas ar nokavēšanos. Labojums tikai `.github/workflows/tests.yml`: pirmais
+  mēģinājums `continue-on-error`, ja neizdodas — 30 s gaidīšana un otrs mēģinājums ar to pašu artefaktu (otrs neizdodas →
+  darbs sarkans); vides URL no tā, kurš izdevās. GitHub iestatījumi nav mainīti.
+- Tests: run.js B11 (ar veco darbplūsmu krīt).
+
+## Audits 21.12 Nr. 2 — veikals vietu sūta tikai ar kontu un atverot veikalu (zars `shop-loc-account`, 21.12.2026)
+
+- Atradums (2. kārta, R2-01): `shop_get` sūtīja aptuveno vietu (~1 km) arī bez konta un katrā startā, lai gan politikā rakstīts
+  „Veikala laika josla (ja ir konts). Atverot veikalu … Bez konta šī vieta netiek sūtīta”. Labots kodā, politika nav mainīta.
+- `shop.js`: `shopLoc(open)` — vieta tikai, ja ir konts (`hasSession`) UN `shopLoad({ open: true })` (Garāžas atvēršana, veikala
+  taimeris / atkārtojums, kamēr Garāža atvērta). Starts, pusnakts, `visibilitychange`, konta maiņa — bez vietas (serveris: konta
+  saglabātā josla, bez konta — UTC). Ja fonā ielāde bez vietas vēl notiek un lietotājs atver veikalu — pēc tam vēlreiz ar vietu.
+- Serveris un SQL nav mainīti. Tests: run.js „21.12 audits Nr. 2” (4 gadījumi; ar veco kodu krīt).
+- Īpašnieka lēmums A (22.12.2026): bez konta piedāvājums mainās servera dienā (UTC) — taimeris rāda maiņas brīdi telefona laikā,
+  „Jauns piedāvājums 02:00 (pēc 1:23:45)” (`shopLocalTime`); telefona pusnaktī — kā agrāk. Serverim netiek sūtīta ne vieta, ne josla.
 
 ## Audits 21.12 Nr. 1 — mūsu serverim apgabals režģī, ne precīzs GPS punkts (zars `coarse-bbox`, 22.12.2026)
 
@@ -1942,8 +2088,6 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   „Valsts vēl nav noteikta — … pēc mirkļa” (nevis „to nosaka vietējais likums”); EN / RU.
 - Tests: run.js „21.12 audits Nr. 5” (ar veco kodu krīt). Politika nav jāmaina: ierīces atmiņa (2. punkts, „uz serveri netiek
   sūtīta”) to jau aptver.
-- Īpašnieka lēmums A (22.12.2026): bez konta piedāvājums mainās servera dienā (UTC) — taimeris rāda maiņas brīdi telefona laikā,
-  „Jauns piedāvājums 02:00 (pēc 1:23:45)” (`shopLocalTime`); telefona pusnaktī — kā agrāk. Serverim netiek sūtīta ne vieta, ne josla.
 
 ## Audits 21.12 Nr. 6 — Igaunija valstu datos (zars `countries-legal`, 22.12.2026)
 
@@ -1952,3 +2096,67 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   kamerām), `policeAlerts: 'unknown'` (V3 policijas saraksts nemainās; serveris un Nr. 54 dati nav jāmaina). TR, RU, BY — nav datos.
 - Uzvedība nemainās (EE radari jau rādījās kā nepārbaudītā valstī); tagad ar avotiem. `docs/JURISTAM.md` V3 — rinda par EE.
 - Tests: run.js V3 — EE ar avotiem, Tallina radari jā / policija nē; TR, RU, BY nav datos.
+
+## Audits 21.12 Nr. 14 — 320 px ekrāni (zars `small-320`, 22.12.2026)
+
+- Atradums (abas kārtas, R2-09): 320 px platumā meklēšanas vietturis nogriezts (LV / EN); piekrišanas logā 320×568 neviens no
+  3 „Pēc izvēles” slēdžiem nebija redzams bez ritināšanas (bija bultiņa). Testi 320 px vispār nepārbaudīja.
+- `layout.js` `czSearchPlaceholder`: ≤ 340 px — īsais vietturis „Kur brauksi?” (EN „Where to?”, RU „Куда едем?”), mainot platumu —
+  atjauno. `style-gl.css` (≤ 340 × ≤ 600 px): valodas vienā rindā, blīvāks teksts un atstarpes; teksts un pieskāriena laukumi
+  (≥ 40–44 px) nemainās. Lielākos ekrānos nekas nemainās.
+- Testi: ui-fit un gate-fit matricā pievienots 320 / 320×568 (LV / EN / RU) — ar veco kodu abi krīt, ar jauno — 3/3 slēdži redzami.
+
+## Audits 21.12 Nr. 16 — antimeridiāns: Braucieni un B3 (zars `antimeridian`, 22.12.2026)
+
+- Atradums (abas kārtas, R2-14): `ride_requests_open` (Braucieni) un `sign_check_list` (B3) saņēma apgabalu ar w > e vai ārpus ±180
+  → Fidži / Čukotkā pieprasījumi un zīmju statusi otrpus 180° pazuda; maršruta apgabals pāri 180° bija „visa pasaule”.
+- `rides.js` `SupabaseRideStore.openRequests` — sadala ar `czBboxSplit`, apvieno bez dublikātiem; `rides-ui.js` `ridesBox` —
+  maršrutam `czLngBounds` (īsākais loks, `geo.js`); `sign-check.js` `scLoadList` — divi `sign_check_list` (katrs ≤ servera robežām).
+  Serveris nav mainīts.
+- Tests: run.js „21.12 audits Nr. 16” (ar veco kodu krīt).
+
+## Audits 21.12 Nr. 17 — atgādinājums lietotāja valodā (zars `notif-i18n`, 22.12.2026)
+
+- Atradums (1. kārta): atgādinājuma paziņojums (Notification) un kalendāra notikums (.ics) bija tikai latviski — EN / RU lietotājam.
+- Pamatcēlonis: i18n.js tulko tikai DOM; paziņojums un kalendārs ir ārpus lapas. `park-gl.js` `parkTr` (= `czT`) — `parkFire`
+  virsraksts un teksts, `parkCalendar` virsraksts un apraksts. Vārdnīcās teksti jau bija. (B1 zarā papildu atgādinājumu teksti
+  iet caur to pašu `parkFire` — apvienojot B1 ar main, tie arī būs tulkoti.)
+- Tests: run.js „21.12 audits Nr. 17” (ar veco kodu krīt).
+
+## Audits 21.12 Nr. 19 — ride-pay atgriešanās adreses pārbaude (zars `pay-return`, 22.12.2026)
+
+- Atradums (2. kārta, R2-13): `APP_URLS.some(a => ret.startsWith(a))` atļāva `http://localhost:@svešs.lv/` (URL host = svešs.lv) —
+  Stripe pēc maksājuma / konta pieslēgšanas aizvestu uz svešu lapu.
+- `supabase/functions/ride-pay/index.ts` `returnUrlOk`: URL parsēšana; bez lietotājvārda / paroles; https — tieši tā izcelsme un ceļa
+  sākums; http — tikai localhost / 127.0.0.1 (izstrāde). Izvietošana — jāizvieto ride-pay (īpašnieks).
+- Tests: run.js „21.12 audits Nr. 19” (5 atļautas, 10 aizliegtas adreses).
+
+## Audits 21.12 Nr. 24 — Braucieni: 18+ apstiprinājums (zars `rides-18`, bāze `main`, 22.12.2026)
+
+- Pamatcēlonis: noteikumi (3. p.) prasa 18+ kopbraucieniem un maksājumiem, bet lietotne, pirmo reizi atverot „Braucieni”, uzreiz
+  izveidoja (anonīmu) kontu un ielādēja datus — vecums netika apstiprināts nekur.
+- `rides-ui.js`: `ridesAdultOk/ridesAdultSave/ridesAdultView` — rūtiņa „Man ir vismaz 18 gadu”, „Turpināt” aktīvs tikai ar atzīmi;
+  pirms tam `ridesOpen` neveido kontu un neielādē datus, `ridesEnsureAccount` atsakās, `ridesRender` rāda tikai rūtiņu. Atceras ierīcē
+  (`cz.rides.adult`); privātajā režīmā — šai sesijai. EN/RU tulkojumi; 320 px pārbaudīts. Noteikumu teksts nav mainīts.
+- Testi: run.js „21.12 audits Nr. 24” (ar veco kodu krīt); e2e `rides-flow.js` — abi cilvēki iziet 18+ soli, konts netiek izveidots pirms tā.
+
+## Audits 21.12 Nr. 32 — bezsaistē tumša karte, paziņojums „rāda saglabāto karti” (zars `offline-map`, bāze `main`, 22.12.2026)
+
+- Pamatcēlonis (atrasts kodā, iPhone nav pārbaudīts): tēma mainās pēc saules (theme.js). Dienā skatīta gaišā karte → sw.js saglabā
+  `styles/positron` un flīzes; vakarā bezsaistē lietotne prasa `styles/dark`, tā nav → klasiskā OSM karte, kuras flīzes arī nav
+  saglabātas → tumšs ekrāns ar vienu punktu. Paziņojums (pwa.js) to nepārbaudīja.
+- `basemap-gl.js`: izvēlētās tēmas stila nav → otras tēmas stils no ierīces (Cache API `cz-tiles-v1`, bez tīkla gaidīšanas) → tikai
+  tad klasiskā. `basemapWarm`: ar internetu (un sw.js) ~15 s pēc kartes vienreiz fonā ielādē otras tēmas stilu, ikonas un burtus
+  (tās pašas adreses, ko MapLibre). Flīzes abām tēmām kopīgas. `czMapTilesWatch`: bez interneta un bez nevienas pamatkartes flīzes →
+  „Nav interneta — karte šai vietai nav saglabāta. Redzama tikai tava atrašanās vieta.” (EN/RU).
+- Testi: offline-smoke 6) — īsta MVT flīze; bez tīkla flīzes tikai no sw.js keša (HTTP kešs izslēgts) un karte uzzīmēta; abi stili
+  saglabāti; izvēlētā stila nav → otrs vektoru stils; flīžu nav → godīgs paziņojums (ar veco kodu 3 krīt). run.js „21.12 audits Nr. 32”.
+- iPhone: pārbaudīt preview — dienā (gaišā) atvērt ar internetu, pagaidīt ~20 s, tad lidmašīnas režīmā vakarā / iestatījumos tumšā.
+
+## Audits 21.12 Nr. 31 (ieteikums) — Android: CSP script-src nekad neatslābināt (zars `csp-guard`, bāze `main`, 22.12.2026)
+
+- Android lietotne ielādē dzīvo growlab.cc ar Capacitor tiltu — XSS iegūtu fona GPS. `mobile/README.md` sadaļa „Drošība”, piezīme
+  index.html / admin.html CSP komentārā.
+- Tests run.js „21.12 audits Nr. 31”: katra vietnes HTML lapa ir A10 CSP pārbaudē; script-src katrā lapā tikai 'self' (+ Turnstile),
+  bez unsafe-*/strict-dynamic/*/https:/data:/blob:, bez script-src-elem/attr; Android bezsaistes lapa bez skriptiem; Capacitor —
+  https, bez cleartext, allowNavigation tikai Cloudflare Access; patch-android.js bez cleartext/jaukta satura/atkļūdošanas.

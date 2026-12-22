@@ -67,6 +67,7 @@ function jpegInfo(b) {
         const h = sbh;
         if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: h });
         calls++; lastBody = JSON.parse(route.request().postData() || '{}'); lastHeaders = route.request().headers();
+        if (reply.delay) await new Promise(r => setTimeout(r, reply.delay));
         return route.fulfill({ status: reply.status || 200, body: JSON.stringify(reply.body), headers: h });
       }
       return route.fulfill({ status: 503, body: '', headers: { 'access-control-allow-origin': '*' } });
@@ -117,10 +118,12 @@ function jpegInfo(b) {
     const fc = page.waitForEvent('filechooser', { timeout: 10000 }).catch(() => null);
     await page.click('#parkBody .pk-photo');
     let chooser;
-    if (await page.$('#parkBody .b1-notice')) {
-      res.steps.notice = true;
+    if (await page.$('#fcUse [data-act="accept"]')) {
+      // Audits 21.12 Nr. 4: piekrišanas kartīte (czFeatureUse) — līdz „Piekrītu un fotografēt” serverī nekas netiek ierakstīts
+      res.steps.notice = (await page.$eval('#fcUse [data-act="accept"]', e => e.textContent)) === 'Piekrītu un fotografēt';
+      res.steps.noConsentBeforeAccept = !consents.some(c => c.kind === 'parking_photo') && calls === 0;
       const fc2 = page.waitForEvent('filechooser', { timeout: 10000 });
-      await page.click('#parkBody .b1-go');
+      await page.click('#fcUse [data-act="accept"]');
       chooser = await fc2;
     } else chooser = await fc;
     if (!chooser) throw new Error('kamera neatvērās: ' + JSON.stringify(await page.evaluate(() => [document.querySelector('#parkBody').innerText.slice(0, 300), typeof b1Start, typeof b1Pick])));
@@ -142,7 +145,7 @@ function jpegInfo(b) {
   reply = { body: { ok: true, prompt: 'p2', read: { unreadable: false, signs: [S({ kind: 'no_stopping' }), S({ kind: 'other', name: 'speed limit 30' })] } } };
   await shoot({ crop: [0.25, 0.25, 0.75, 0.75] });
   await page.waitForFunction(() => /NĒ — apstāties aizliegts/.test(document.querySelector('#parkBody .pk-head').textContent), null, { timeout: 15000 })
-    .catch(async e => { console.error('DEBUG', calls, res.errors, await page.evaluate(() => [document.querySelector('#parkBody .pk-head').textContent, (document.getElementById('parkToast') || {}).textContent, window.__csp, !!document.querySelector('.b1-notice'), !!document.querySelector('.b1-wait')]), await page.evaluate(async () => { const a = czAuthGet(); try { return [!!a, typeof RIDES_CONFIG !== 'undefined' && RIDES_CONFIG.url, !!(a && a.captcha), await a.token({ create: true })]; } catch (x) { return ['ERR', x.code, x.message, x.status]; } })); throw e; });
+    .catch(async e => { console.error('DEBUG', calls, res.errors, await page.evaluate(() => [document.querySelector('#parkBody .pk-head').textContent, (document.getElementById('parkToast') || {}).textContent, window.__csp, !!document.querySelector('#fcUse'), !!document.querySelector('.b1-wait')]), await page.evaluate(async () => { const a = czAuthGet(); try { return [!!a, typeof RIDES_CONFIG !== 'undefined' && RIDES_CONFIG.url, !!(a && a.captcha), await a.token({ create: true })]; } catch (x) { return ['ERR', x.code, x.message, x.status]; } })); throw e; });
   const sent = Buffer.from(lastBody.image, 'base64'), info = jpegInfo(sent);
   res.steps.sentJpeg = info.jpeg; res.steps.sentNoExif = !info.exif && !sent.includes(Buffer.from('GPS 56.95'));
   res.steps.sentSize = [info.w, info.h]; res.steps.cropSent = info.w === 1200 && info.h === 900; res.steps.sentMax1280 = Math.max(info.w, info.h) <= 1280 && info.w > 0;
@@ -152,7 +155,7 @@ function jpegInfo(b) {
   res.steps.consentSaved = consents.some(c => c.kind === 'parking_photo' && c.accepted === true);
   res.steps.reasonFromPhoto = await page.evaluate(() => [...document.querySelectorAll('#parkBody .pk-rs')].some(e => /tavs foto/.test(e.textContent)));
   res.steps.fineB1 = await page.evaluate(() => /AI nolasīja no tava foto/.test(document.querySelector('#parkBody .pk-fine').textContent));
-  res.steps.noticeOnce = await page.evaluate(() => localStorage.getItem('cz.b1.notice') === '1');
+  res.steps.noticeOnce = await page.evaluate(() => czFeatureConsent('parking_photo') === true && !localStorage.getItem('cz.b1.notice'));
   res.steps.newGone = await page.evaluate(() => !document.querySelector('#parkBody .b1-new') && /Nofotografē vēlreiz/.test(document.querySelector('#parkBody .b1-big').textContent));
   // a2) Tumšs foto → „Par tumšu …”, netiek sūtīts; „Nofotografē vēlreiz” atver kameru atkal → labs foto tiek sūtīts
   {
@@ -209,6 +212,17 @@ function jpegInfo(b) {
   res.steps.permitStored = await page.evaluate(() => localStorage.getItem('cz.b1.permits'));
   res.steps.permitNotSent = calls === callsBefore;
   res.steps.permitsRow = await page.evaluate(() => !document.getElementById('permitsRow').hidden);
+  // Audits 21.12 Nr. 3: klienta atļaujai jānorāda veikals (bez tā nesaglabā)
+  res.steps.shopForm = await page.evaluate(() => {
+    let saved = 0; const f = b1PermitForm(null, () => { saved++; }, null); document.body.appendChild(f);
+    const sel = f.querySelector('.b1-pf-kind'); sel.value = 'customers'; sel.dispatchEvent(new Event('change'));
+    f.querySelector('.b1-pf-save').click();
+    const out = { label: f.querySelector('.b1-pf-row:nth-of-type(2) span').textContent, err: f.querySelector('.b1-pf-err').textContent, saved };
+    f.querySelector('.b1-pf-name').value = 'LIDL'; f.querySelector('.b1-pf-save').click(); out.saved2 = saved;
+    out.stored = JSON.parse(localStorage.getItem('cz.b1.permits') || '[]').some(p => p.kind === 'customers' && p.name === 'LIDL');
+    b1PermitsSave(JSON.parse(localStorage.getItem('cz.b1.permits') || '[]').filter(p => p.kind !== 'customers')); f.remove();
+    return out;
+  });
   // c) Nedroša nolasīšana
   reply = { body: { ok: true, prompt: 'p2', read: { unreadable: false, signs: [S({ kind: 'no_parking', confidence: 0.6 })] } } };
   await shoot();
@@ -227,9 +241,87 @@ function jpegInfo(b) {
     await (await fc).setFiles({ name: 'zime.jpg', mimeType: 'image/jpeg', buffer: photo });
     await page.click('.b1-crop .b1-go');
   }
-  await page.waitForSelector('#parkBody .b1-notice', { timeout: 15000 });
-  res.steps.noConsentAsks = await page.evaluate(() => localStorage.getItem('cz.b1.notice') === null);
+  await page.waitForSelector('#fcUse [data-act="accept"]', { timeout: 15000 });
+  res.steps.noConsentAsks = await page.evaluate(() => czFeatureConsent('parking_photo') === null);
+  // f) Audits 21.12 Nr. 4: atsaukšana iestatījumos „Privātums” — serverī accepted=false; nākamais foto — kartīte, nekas netiek sūtīts
+  {
+    await page.click('#fcUse [data-act="accept"]').catch(() => {});        // atkal piekrīt (kamera atveras — aizveram)
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { const c = document.querySelector('.b1-crop'); if (c) c.remove(); });
+    const sw = await page.evaluate(() => { const e = document.getElementById('fc-parking_photo'); return e ? e.checked : 'nav'; });
+    res.steps.settingsToggleOn = sw === true;
+    const before = consents.length, callsBefore = calls;
+    await page.evaluate(() => { const e = document.getElementById('fc-parking_photo'); e.checked = false; e.dispatchEvent(new Event('change')); });
+    await page.waitForTimeout(500);
+    res.steps.revokeSent = consents.slice(before).some(c => c.kind === 'parking_photo' && c.accepted === false);
+    res.steps.revokedLocal = await page.evaluate(() => czFeatureConsent('parking_photo') === false);
+    const fc3 = page.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null);
+    await page.click('#parkBody .pk-photo');
+    res.steps.revokedAsks = !!(await page.waitForSelector('#fcUse [data-act="accept"]', { timeout: 5000 }).catch(() => null)) && !(await fc3);
+    res.steps.revokedNoSend = calls === callsBefore && !consents.slice(before).some(c => c.kind === 'parking_photo' && c.accepted === true);
+    await page.click('#fcUse [data-act="cancel"]');
+    res.steps.cancelNoConsent = await page.evaluate(() => czFeatureConsent('parking_photo') === false);
+    // b1Auth pats piekrišanu neieraksta: bez piekrišanas — need_consent, bez pieprasījumiem
+    res.steps.authNeedsConsent = await page.evaluate(async () => { try { await b1Auth(); return 'ok'; } catch (e) { return e.code; } }) === 'need_consent';
+    // Pārskats (PR #72): piekrišana citam kontam neder — jautā vēlreiz, serverim „true” netiek sūtīts
+    const b2 = consents.length;
+    res.steps.otherAccount = await page.evaluate(async () => {
+      czFeatureConsentSave('parking_photo', true, { version: '1', via: 'test' });
+      localStorage.setItem(CZ_FEATURE_PREFIX + 'parking_photo.user', 'cits-konts');
+      let code = 'ok'; try { await b1Auth(); } catch (e) { code = e.code; }
+      return code === 'need_consent' && czFeatureConsent('parking_photo') === null && !localStorage.getItem(CZ_FEATURE_PREFIX + 'parking_photo.user');
+    }) && !consents.slice(b2).some(c => c.kind === 'parking_photo' && c.accepted === true);
+    // Pārskats: atsaukums, kas nenonāca serverī (bez tīkla / sesijas), tiek nosūtīts, tiklīdz ir sesija (b1ConsentReconcile)
+    const b3 = consents.length;
+    await page.evaluate(() => {
+      localStorage.removeItem('cz.consent.sent.parking_photo');
+      localStorage.setItem(CZ_FEATURE_PREFIX + 'parking_photo', JSON.stringify({ accepted: false, version: '1', at: 'x', via: 'settings' }));
+      b1ConsentReconcile();
+    });
+    await page.waitForTimeout(500);
+    res.steps.revokeReconciled = consents.slice(b3).some(c => c.kind === 'parking_photo' && c.accepted === false);
+  }
   res.steps.calls = calls;
+  // g) Audits 21.12 Nr. 10: foto atmiņā izdzēsts arī, pārbaudot citu vietu (agrāk — tikai aizverot), un netiek izveidots, ja
+  //    kartīte aizvērta, kamēr foto vēl tiek nolasīts
+  await page.evaluate(() => { window.__rev = []; window.__mk = 0; const r = URL.revokeObjectURL.bind(URL), c = URL.createObjectURL.bind(URL);
+    URL.revokeObjectURL = u => { window.__rev.push(u); return r(u); }; URL.createObjectURL = b => { window.__mk++; return c(b); }; });
+  res.steps.otherPlaceForgets = await page.evaluate(() => {
+    const old = parkCur && parkCur.b1Img; if (!old) return 'nav foto';
+    parkCheck(parkCur.lat + 0.002, parkCur.lng + 0.002, { own: false });
+    return window.__rev.includes(old) && !(parkCur && parkCur.b1Img);
+  });
+  await page.waitForFunction(() => parkCur && !parkCur.b1 && document.querySelector('#parkBody .pk-photo'), null, { timeout: 30000 });
+  await page.evaluate(() => czFeatureConsentSave('parking_photo', true, { version: '1', via: 'test' }));
+  reply = { delay: 2500, body: { ok: true, prompt: 'p4', read: { unreadable: false, signs: [S({ kind: 'no_stopping' })] } } };
+  {
+    const callsBefore = calls;
+    await shoot();
+    await page.waitForFunction(() => document.querySelector('.b1-wait'), null, { timeout: 10000 });
+    const mk0 = await page.evaluate(() => { closeParkSheet(); return window.__mk; });
+    await page.waitForTimeout(3500);
+    res.steps.closedInFlight = await page.evaluate(m => window.__mk === m && !parkCur, mk0) && calls === callsBefore + 1;
+  }
+  // h) Audits 21.12 Nr. 26 (V5): braucot (≥ 10 km/h) kamera neatveras — kartīte „Braucot fotografēt nevar.”; „Esmu pasažieris” — atveras
+  {
+    await page.evaluate(() => parkCheck(56.95, 24.11, { own: false }));
+    await page.waitForFunction(() => parkCur && document.querySelector('#parkBody .pk-photo'), null, { timeout: 30000 });
+    await page.evaluate(() => { driveLock.moving = true; driveLock.passenger = false; });
+    const callsBefore = calls;
+    const fc = page.waitForEvent('filechooser', { timeout: 2000 }).then(() => true, () => false);
+    await page.click('#parkBody .pk-photo');
+    const opened = await fc;
+    const card = await page.evaluate(() => { const c = document.getElementById('driveLockCard'); return c && !c.hidden ? document.getElementById('driveLockTitle').textContent : null; });
+    const fc2 = page.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+    await page.click('#driveLockPassenger');
+    await page.click('#parkBody .pk-photo');
+    const ch2 = await fc2;
+    if (ch2) await ch2.setFiles([]);
+    await page.waitForTimeout(300);
+    res.steps.drivingNoCamera = { opened, card, passenger: !!ch2, calls: calls - callsBefore };
+    await page.evaluate(() => { driveLock.moving = false; driveLock.passenger = false; });
+  }
+  reply = { body: { ok: true, prompt: 'p2', read: { unreadable: false, signs: [] } } };
   // 21.12: aizverot kartīti — foto atmiņā izdzēsts
   await page.evaluate(() => closeParkSheet());
   res.steps.photoForgotten = await page.evaluate(() => !parkCur || !parkCur.b1Img);
@@ -245,8 +337,9 @@ function jpegInfo(b) {
     && s.reasonFromPhoto && s.fineB1 && s.noticeOnce && s.yesUntil && s.reminder && s.carSaved && s.liveKeepsB1 && s.unsure && s.limitToast && s.calls === 8
     && s.cropShown && s.cropSent && s.cropLabel === 'Sūtīt iezīmēto' && /Par tumšu/.test(s.darkWarn || '') && s.darkNotSent && s.retakeSent
     && s.twoReminders === 'Atgādināt 07:15 un 23:45' && s.calTwo === 'Kalendārā (2)' && JSON.stringify(s.why) === '[2,1,true]' && JSON.stringify(s.carRems) === '["07:15","23:45"]' && s.noPhotoInCar
-    && s.permitPrefill === 'DzĪB "Anniņmuižas nami"' && s.permitYes && /Anniņmuižas nami/.test(s.permitStored || '') && s.permitNotSent && s.permitsRow && s.photoForgotten
+    && s.noConsentBeforeAccept && s.settingsToggleOn && s.revokeSent && s.revokedLocal && s.revokedAsks && s.revokedNoSend && s.cancelNoConsent && s.authNeedsConsent && s.otherAccount && s.revokeReconciled && s.shopForm && s.shopForm.label === 'Veikals kā uz zīmes' && /veikala nosaukumu/.test(s.shopForm.err) && s.shopForm.saved === 0 && s.shopForm.saved2 === 1 && s.shopForm.stored && s.permitPrefill === 'DzĪB "Anniņmuižas nami"' && s.permitYes && /Anniņmuižas nami/.test(s.permitStored || '') && s.permitNotSent && s.permitsRow && s.photoForgotten && s.otherPlaceForgets === true && s.closedInFlight
     && s.sentJwt && s.consentSaved && s.noConsentAsks
+    && JSON.stringify(s.drivingNoCamera) === JSON.stringify({ opened: false, card: 'Braucot fotografēt nevar.', passenger: true, calls: 0 })
     && !s.previewCsp.length && !res.errors.length;
   console.log(ok ? 'B1 tests: viss kārtībā' : 'B1 tests: KĻŪDA ' + JSON.stringify(res));
   process.exit(ok ? 0 : 1);

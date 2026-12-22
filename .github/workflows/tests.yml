@@ -9,6 +9,8 @@
 #          ārējie serveri nestrādā / „karājas” (tests/outage-smoke.js)
 #          Mapillary neatbild (tests/mly-smoke.js)
 #          teksti mazos ekrānos (tests/ui-fit.js, Z2)
+#   ui   — 21.12 Nr. 28: atdalīts no map — navigācijas aizkave, serveru kļūmes, Mapillary, braucot slēgts, ainava, teksti/piekrišana
+#          mazos ekrānos, jautājums pēc brauciena (paralēli map; katrs ≤ ~8 min no 20)
 #   e2e  — B17: kopbrauciens caur lietotni (2 cilvēki) pret lokālu Supabase Auth + PostgREST + visām migrācijām
 # Neizmanto nekādas slepenās atslēgas un nesaskaras ar Supabase / Stripe produkciju.
 # Linux — fiksēts ubuntu-24.04 (27.11.2026 GitHub noklusētais Linux kļuva 26.04: Playwright 1.56 to neatbalsta, datubāzes kopijas rīks 18 ≠ PostgreSQL 16).
@@ -37,8 +39,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: node tests/run.js
@@ -68,7 +70,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: psql --version
       - run: bash tests/run-sql.sh
 
@@ -77,7 +79,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 100
       - name: Jaunajos commit tikai GitHub noreply adreses
@@ -97,10 +99,12 @@ jobs:
     runs-on: ubuntu-24.04
     # 17.12.2026: darba kopējais budžets 15 → 20 min (13 pārlūka testi pēc kārtas jau ilga 11,5–14 min; + produkcijas
     # sargs ar tīkla žurnālu). Testu gaidīšanas laiki nav mainīti.
+    # Audits 21.12 Nr. 28: darbs sadalīts divos (paralēli) — šeit karte, bezsaiste, meklēšana un būvētā vietne (~6 min);
+    # navigācija un saskarne — darbā „ui” (~8 min). Agrāk viss kopā ~16 no 20 min.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: MapLibre vendor/ sakrīt ar vendor/vendor.lock (A10)
@@ -108,30 +112,14 @@ jobs:
       - name: Playwright + Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.56.0 esbuild@0.25.5
-          npx playwright install --with-deps chromium
+          bash tools/ci-browser.sh          # 21.12 Nr. 25: tikai Chromium atkarības no Ubuntu krātuvēm
       - run: node tests/map-smoke.js . "$RUNNER_TEMP/smoke"
       - name: Bezsaistes režīms (B14)
         run: node tests/offline-smoke.js . "$RUNNER_TEMP/offline"
-      - name: Navigācijas aizkave (02.12.2026) — bulta pret patieso vietu 50 / 90 km/h
-        run: node tests/nav-lag.js . "$RUNNER_TEMP/nav-lag" --max-mean-m=15
       - name: Galamērķa meklēšana (08.12.2026) — ieteikumi rakstot, viens „Meklēt” (arī kompozīcija), pieskāriens → maršruts
         run: node tests/search-smoke.js . "$RUNNER_TEMP/search"
       - name: „Atrast tuvumā” (09.12.2026) — Latvijā nakts dati uzreiz; ārzemēs Photon → 2 s Overpass; neviens neatbild → paziņojums ≤ 6 s
         run: node tests/places-smoke.js . "$RUNNER_TEMP/places"
-      - name: Serveri nestrādā / „karājas” (Z11, 10.12.2026) — karte, izvēlne un GPS strādā katrā scenārijā (zināmās kļūmes — KNOWN)
-        run: node tests/outage-smoke.js . "$RUNNER_TEMP/outage"
-      - name: Mapillary neatbild (A3, 10.12.2026) — zīmju ielāde un stāvēšanas pārbaude neiestrēgst (≤ 8 s)
-        run: node tests/mly-smoke.js . "$RUNNER_TEMP/mly"
-      - name: Braucot slēgts (V5, 10.12.2026) — meklēšana, iestatījumi, „Braukt kopā”; „Esmu pasažieris” līdz apstājas
-        run: node tests/drive-lock-smoke.js . "$RUNNER_TEMP/drive-lock"
-      - name: Ainavas režīms (V4, 10.12.2026) — paneļi kreisajā kolonnā, bulta un karte redzama; portrets kā līdz šim
-        run: node tests/landscape-smoke.js . "$RUNNER_TEMP/landscape"
-      - name: Teksti mazos ekrānos (Z2) — LV / EN / RU, 360 / 375 / 390 px
-        run: node tests/ui-fit.js . "$RUNNER_TEMP/ui-fit"
-      - name: Jautājums pēc brauciena (A4, 10.12.2026) — braucot nekā, stāvot ≥ 2 min / pēc navigācijas — kartīte, atbilde stāvot
-        run: node tests/ask-smoke.js . "$RUNNER_TEMP/ask"
-      - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
-        run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
       - name: B1 zīmes no foto (preview)
         run: node tests/b1-smoke.js . "$RUNNER_TEMP/b1"
       - name: B1 angliski un krieviski (Z6) — piekrišanas kartīte, JĀ / NĒ kartītes, kļūdas — ekrānā nav latviešu teksta
@@ -147,14 +135,14 @@ jobs:
           node tests/map-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/smoke-site"
           node tests/offline-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/offline-site"
           node tests/b1-smoke.js "$RUNNER_TEMP/site" "$RUNNER_TEMP/b1-site"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: vietne
           path: ${{ runner.temp }}/site
           include-hidden-files: true
           retention-days: 3
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: kartes-tests
@@ -171,6 +159,38 @@ jobs:
 
   # B17 (audits 2): kopbrauciena plūsma caur īsto lietotni pret īstiem Supabase servisiem (Auth = GoTrue, PostgREST) un
   # visām migrācijām — bez Docker un bez īstām atslēgām (tests/e2e/stack.js). Programmas — fiksētas versijas ar SHA-256.
+
+  ui:
+    name: Pārlūka testi — navigācija un saskarne
+    runs-on: ubuntu-24.04
+    # Audits 21.12 Nr. 28: atdalīts no „map” (tie paši testi, tie paši gaidīšanas laiki; paralēli)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Playwright + Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.0 esbuild@0.25.5
+          bash tools/ci-browser.sh          # 21.12 Nr. 25: tikai Chromium atkarības no Ubuntu krātuvēm
+      - name: Navigācijas aizkave (02.12.2026) — bulta pret patieso vietu 50 / 90 km/h
+        run: node tests/nav-lag.js . "$RUNNER_TEMP/nav-lag" --max-mean-m=15
+      - name: Serveri nestrādā / „karājas” (Z11, 10.12.2026) — karte, izvēlne un GPS strādā katrā scenārijā (zināmās kļūmes — KNOWN)
+        run: node tests/outage-smoke.js . "$RUNNER_TEMP/outage"
+      - name: Mapillary neatbild (A3, 10.12.2026) — zīmju ielāde un stāvēšanas pārbaude neiestrēgst (≤ 8 s)
+        run: node tests/mly-smoke.js . "$RUNNER_TEMP/mly"
+      - name: Braucot slēgts (V5, 10.12.2026) — meklēšana, iestatījumi, „Braukt kopā”; „Esmu pasažieris” līdz apstājas
+        run: node tests/drive-lock-smoke.js . "$RUNNER_TEMP/drive-lock"
+      - name: Ainavas režīms (V4, 10.12.2026) — paneļi kreisajā kolonnā, bulta un karte redzama; portrets kā līdz šim
+        run: node tests/landscape-smoke.js . "$RUNNER_TEMP/landscape"
+      - name: Teksti mazos ekrānos (Z2) — LV / EN / RU, 360 / 375 / 390 px
+        run: node tests/ui-fit.js . "$RUNNER_TEMP/ui-fit"
+      - name: Jautājums pēc brauciena (A4, 10.12.2026) — braucot nekā, stāvot ≥ 2 min / pēc navigācijas — kartīte, atbilde stāvot
+        run: node tests/ask-smoke.js . "$RUNNER_TEMP/ask"
+      - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
+        run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
+      # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
   e2e:
     name: E2E — kopbrauciens caur lietotni (Auth + PostgREST + PostgreSQL 16)
     runs-on: ubuntu-24.04
@@ -190,8 +210,8 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Supabase Auth un PostgREST (fiksētas versijas, pārbaudīts SHA-256)
@@ -208,12 +228,12 @@ jobs:
       - name: Playwright + Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.56.0
-          npx playwright install --with-deps chromium
+          bash tools/ci-browser.sh          # 21.12 Nr. 25: tikai Chromium atkarības no Ubuntu krātuvēm
       - run: node tests/e2e/rides-flow.js
 
   deploy:
     name: Vietne (GitHub Pages) — tikai pēc zaļiem testiem (B11)
-    needs: [js, sql, authors, map, e2e]
+    needs: [js, sql, authors, map, ui, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -223,22 +243,35 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
     steps:
       # B15: tieši tā vietne, kuru darbs „Kartes dūmu tests” uzbūvēja un pārbaudīja (tools/build.mjs)
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: vietne
           path: ./site
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       # Tas pats Jekyll, ko izmantoja „Deploy from a branch” (_config.yml: include .well-known)
       - uses: actions/jekyll-build-pages@v1
         with:
           source: ./site
           destination: ./_site
-      - uses: actions/upload-pages-artifact@v3
+      # v5: punktfailus (.well-known/assetlinks.json — Android App Links, A14) jāiekļauj tieši; v3 tos iekļāva pēc noklusējuma
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          include-hidden-files: true
+      # Audits 21.12 Nr. 12: deploy-pages uzreiz pēc augšupielādes vaicā artefaktu sarakstu; GitHub API to dažreiz vēl nerāda
+      # („Found 2 artifact(s)” → „No artifacts named "github-pages"”, 16.–18.12 trīs reizes) un vietne netika atjaunināta.
+      # Tāpēc: ja pirmais mēģinājums neizdodas — pēc 30 s vēlreiz ar to pašu artefaktu (otrs neizdodas → darbs sarkans).
       - id: deployment
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Pages artefakts vēl nav redzams — gaida 30 s
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5

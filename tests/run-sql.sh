@@ -136,9 +136,26 @@ STEPS=(
   t:rides-kind-test.sql t:grants-test.sql
   # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
   t:b1-quota-test.sql
+  # Audits 21.12 Nr. 20: atcelšana (58 → 57) datus nedzēš; atkārtoti palaižot — dati paliek
+  t:rollback-keep-data-test.sql t:rides-kind-test.sql t:grants-test.sql
   # Nr. 59 (audits 21.12 Nr. 8): garāmbraukšanas atzīmes ≤ 2 h (cz_cleanup); palaižama atkārtoti
   s:reports-6-passes-cleanup.sql s:reports-6-passes-cleanup.sql
   t:passes-cleanup-test.sql t:grants-test.sql
+  # Nr. 60 (audits 21.12 Nr. 15): presence_viewers ≤ 10 min; palaižama atkārtoti
+  s:presence-3-viewers.sql s:presence-3-viewers.sql
+  t:presence-viewers-test.sql t:passes-cleanup-test.sql t:grants-test.sql
+  # Nr. 61 (audits 21.12 Nr. 18): anon izpilde tikai publiskajām funkcijām; šofera Stripe konts tikai serverim; palaižama atkārtoti
+  s:grants-2-anon-exec.sql s:grants-2-anon-exec.sql
+  t:anon-exec-test.sql t:rides-checkout-test.sql t:grants-test.sql
+  # Nr. 62 (audits 21.12 Nr. 22): veikals bez konta — UTC, koordinātām netic; palaižama atkārtoti
+  s:shop-3-anon-utc.sql s:shop-3-anon-utc.sql
+  t:shop-anon-utc-test.sql t:grants-test.sql
+  # Nr. 63 (audits 21.12 ieteikums Nr. 29): kļūdu tīrītājs — UUID; palaižama atkārtoti
+  s:client-errors-3-uuid.sql s:client-errors-3-uuid.sql
+  t:client-errors-uuid-test.sql t:grants-test.sql
+  # Nr. 64 (audits 21.12 ieteikums Nr. 30): braucienu aptuvenā vieta metros; palaižama atkārtoti
+  s:rides-23-coarse-metres.sql s:rides-23-coarse-metres.sql
+  t:coarse-metres-test.sql t:grants-test.sql
 )
 
 fail=0; pass=0

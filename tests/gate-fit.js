@@ -11,7 +11,7 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
 (async () => {
   const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const bad = [], all = {};
-  for (const lang of ['lv', 'en', 'ru']) for (const [w, h] of [[360, 640], [375, 667], [390, 844]]) {
+  for (const lang of ['lv', 'en', 'ru']) for (const [w, h] of [[320, 568], [360, 640], [375, 667], [390, 844]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: 'Europe/Riga',
       locale: { lv: 'lv-LV', en: 'en-US', ru: 'ru-RU' }[lang], serviceWorkers: 'block' });
     await ctx.addInitScript(l => { try { localStorage.setItem('cz.lang', l); localStorage.removeItem('cz.consent'); } catch (e) {} }, lang);
@@ -71,5 +71,5 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
   fs.writeFileSync(OUT + '.json', JSON.stringify(all, null, 1));
   await browser.close();
   if (bad.length) { console.log('NAV REDZAMS BEZ RITINĀŠANAS:\n  ' + bad.join('\n  ')); process.exit(1); }
-  console.log('Piekrišanas logs: viss redzams bez ritināšanas (LV / EN / RU, 360×640, 375×667, 390×844)' + (Object.values(all).some(r => !r.strict) ? ' — bez lietotnes fontiem daļā: ar bultiņu „vēl izvēles”' : ''));
+  console.log('Piekrišanas logs: viss redzams bez ritināšanas (LV / EN / RU, 320×568, 360×640, 375×667, 390×844)' + (Object.values(all).some(r => !r.strict) ? ' — bez lietotnes fontiem daļā: ar bultiņu „vēl izvēles”' : ''));
 })().catch(e => { console.error(e); process.exit(1); });

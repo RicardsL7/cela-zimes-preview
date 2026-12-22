@@ -60,3 +60,8 @@
 57 user-reports-2-retention.sql
 58 rides-22-kind.sql
 59 reports-6-passes-cleanup.sql
+60 presence-3-viewers.sql
+61 grants-2-anon-exec.sql
+62 shop-3-anon-utc.sql
+63 client-errors-3-uuid.sql
+64 rides-23-coarse-metres.sql
