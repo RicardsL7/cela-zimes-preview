@@ -51,6 +51,7 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
       const shown = rows.map(rw => { const b = rw.getBoundingClientRect(); return vis(rw) && b.bottom <= btns.top + 0.5; });
       return { n: sw.length, shown: shown.filter(Boolean).length, go: vis(document.querySelector('.consent-go')), decline: vis(document.querySelector('.consent-decline')),
         scroll: card.scrollHeight - card.clientHeight, links: vis(document.querySelector('.consent-links')), title: vis(document.getElementById('consentTitle')),
+        free: Math.round(innerHeight - card.getBoundingClientRect().top - card.scrollHeight),   // vieta, kas paliek (≥ 0 — viss ietilpst)
         cue: card.classList.contains('more-below') && vis(document.querySelector('.consent-more-cue')) };
     });
     await page.screenshot({ path: `${OUT}-${lang}-${w}x${h}.png` });
@@ -65,7 +66,7 @@ const mime = f => /\.m?js$/.test(f) ? 'text/javascript' : f.endsWith('.css') ? '
     if (!r.go || !r.decline) p.push('pogas nav redzamas');
     if (!r.title) p.push('virsraksts nav redzams');
     if (!r.links) p.push('saites uz noteikumiem / politiku nav redzamas');
-    if (p.length) bad.push(`${lang} ${w}×${h}: ` + p.join('; '));
+    if (p.length) bad.push(`${lang} ${w}×${h}: ` + p.join('; ') + ' ' + JSON.stringify(r));   // mērījumi CI žurnālā (fonti CI atšķiras)
     await ctx.close();
   }
   fs.writeFileSync(OUT + '.json', JSON.stringify(all, null, 1));

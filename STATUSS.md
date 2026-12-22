@@ -2160,3 +2160,10 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
 - Tests run.js „21.12 audits Nr. 31”: katra vietnes HTML lapa ir A10 CSP pārbaudē; script-src katrā lapā tikai 'self' (+ Turnstile),
   bez unsafe-*/strict-dynamic/*/https:/data:/blob:, bez script-src-elem/attr; Android bezsaistes lapa bez skriptiem; Capacitor —
   https, bez cleartext, allowNavigation tikai Cloudflare Access; patch-android.js bez cleartext/jaukta satura/atkļūdošanas.
+
+## 22.12.2026 — licences forma zaudēja ierakstīto (zars `rides-lic-draft`, bāze `main`)
+
+- Atrasts, kad CI e2e #86 divreiz krita: „Pievieno licenci” formas lauki tika inicializēti no servera vērtības; fona atjaunošana
+  (ridesRender) formu pārzīmēja → ierakstītais pazuda, „Iesniegt” sūtīja tukšu pārvadātāju („Ieraksti pārvadātāja nosaukumu”).
+- `rides-ui.js`: melnraksts `rides.licDraft` (kā profila `rides.draft`), notīrīts pēc iesniegšanas un „Atcelt”.
+- Testi: e2e — pārzīmē formu starp laukiem un pārbauda vērtības; run.js „22.12: licences forma”.
