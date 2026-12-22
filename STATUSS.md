@@ -2050,6 +2050,8 @@ Atklāts jautājums juristam: vai monētu punkts ir būtisks pasliktinājums (ta
   To pašu pārbaudi izmanto `delete_my_account`, ride-pay `close` un anonīmo kontu tīrīšana. Lietotnē — paskaidrojums ar datumu
   vai „ziņojums tiek izskatīts” un „Mani braucieni” → „Atmaksāt” (LV/EN/RU).
 - Testi: `tests/refund-review-test.sql` (30), run.js. Neatkarīgā pārbaude („var apvienot”): iemesli tulkoti katrs atsevišķi; nebloķē, ja pasažieris bija iekāpis vai dzēsis kontu; RU „tu” forma. Testa projektā palaists (status.sql pirms un pēc).
+- Noteikumu 4. punkts un politikas 11. punkts — īpašnieks apstiprināja 23.12; ievietots LV, EN/RU tulkojumi; versijas 2026-12-23 (abi),
+  „Izmaiņas” ieraksti un josla bez jaunas piekrišanas (CZ_POLICY_CHANGES consent: false, material: true).
 - **Noteikumu 4. punkta un politikas 11. punkta teksts — gaida īpašnieka apstiprinājumu** (nav ievietots); PR neapvienot pirms tam.
 ## Audits 21.12 Nr. 20 — atcelšanas skripti datus nedzēš (zars `rollback-keep-data`, 22.12.2026)
 
