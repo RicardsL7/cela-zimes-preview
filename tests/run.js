@@ -2067,6 +2067,10 @@ test('21.12 audits Nr. 7 (lēmums A): automātiskā atmaksa — tikai pirms izbr
   const c = A.CZ_POLICY_CHANGES.find(x => x.doc === 'terms' && x.v === '2026-12-22');
   ok(c && c.consent === false && c.material === true && A.CZ_TERMS_VERSION >= '2026-12-22', 'versija 2026-12-22 — paziņojums joslā (maksājumi testa režīmā)');
   for (const f of ['terms.html', 'terms-en.html', 'terms-ru.html']) ok(rd(f).includes('<p>2026-12-22 ('), f + ': ieraksts „Izmaiņas”');
+  // Īpašnieka lēmums (23.12): atkārtotais teikums par pogu „Atmaksāt” aiz apstiprinātā teksta dzēsts (LV/EN/RU)
+  ok(!t6(rd('terms.html')).includes('Šoferis var atmaksāt arī pats') && (t6(rd('terms.html')).match(/poga „Atmaksāt”/g) || []).length === 1, 'terms.html 6. punkts: poga „Atmaksāt” minēta vienreiz');
+  ok(!t6(rd('terms-en.html')).includes('can also refund it themselves') && (t6(rd('terms-en.html')).match(/“Refund” button/g) || []).length === 1, 'terms-en.html 6. punkts: “Refund” vienreiz');
+  ok(!t6(rd('terms-ru.html')).includes('вернуть деньги и сам') && (t6(rd('terms-ru.html')).match(/кнопка «Вернуть деньги»/g) || []).length === 1, 'terms-ru.html 6. punkts: кнопка vienreiz');
 });
 
 test('21.12 audits Nr. 27 (lēmums A): account_closures — ne ilgāk par 90 dienām; politikas 10. punkts LV/EN/RU', () => {
@@ -2079,6 +2083,49 @@ test('21.12 audits Nr. 27 (lēmums A): account_closures — ne ilgāk par 90 die
   ok(t10(rd('privacy-ru.html')).includes('если при удалении аккаунта его не удалось закрыть автоматически</td><td>Пока поставщик приложения не закроет аккаунт в Stripe, но не дольше 90 дней'), 'privacy-ru.html');
   for (const f of ['privacy.html', 'privacy-en.html', 'privacy-ru.html']) ok(rd(f).includes('<p>2026-12-22 ('), f + ': „Izmaiņas” — precizējums');
   ok(rd('docs/PRIVATUMS.md').includes('`account_closures` | Konta aizvēršana Stripe | Līdz aizvēršanai, ne ilgāk kā 90 dienas'), 'docs/PRIVATUMS.md');
+});
+
+test('21.12 audits Nr. 7 (lēmums 23.12): šoferis nevar dzēst kontu, kamēr atcelts samaksāts brauciens nav atmaksāts / izskatīts (SQL Nr. 67)', () => {
+  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const sql = rd('supabase/account-4-refund-review.sql');
+  ok(rd('supabase/ORDER.txt').includes('67 account-4-refund-review.sql') && fs.existsSync(path.join(root, 'supabase/rollback/account-4-refund-review-rollback.sql')), 'ORDER Nr. 67 + atcelšana');
+  const fn = sql.slice(sql.indexOf('create or replace function public.account_delete_blockers'), sql.indexOf('revoke all on function public.account_delete_blockers'));
+  const rv = fn.slice(fn.indexOf("select 'refund_review'"));
+  ok(rv.includes("m.role = 'driver'") && rv.includes("p.status = 'paid'") && rv.includes('not ride_auto_refund_ok(m.id)'), 'tikai šoferim, samaksāts, bez automātiskas atmaksas');
+  ok(rv.includes('m.onboard_at is null') && rv.includes('m.passenger_id is not null'), 'pirms iekāpšanas; pasažieris nav dzēsis kontu');
+  ok(rv.includes("u.reporter_id = m.passenger_id") && rv.includes("u.status = 'new'") && rv.includes("u.status in ('reviewed', 'closed')"), 'pasažiera ziņojums: gaida / izskatīts');
+  ok(rv.includes("m.cancel_at + interval '30 days'") && rv.includes("m.cancel_at > now() - interval '30 days'"), 'bez ziņojuma — 30 dienas pēc atcelšanas');
+  // Pārējie iemesli — vārdu pa vārdam kā Nr. 65 (atcelšanas skripts tos atjauno)
+  const old = rd('supabase/rides-24-refund-rule.sql');
+  const oldFn = old.slice(old.indexOf('create or replace function public.account_delete_blockers'), old.indexOf('revoke all on function public.account_delete_blockers'));
+  const rb = rd('supabase/rollback/account-4-refund-review-rollback.sql');
+  ok(rb.includes(oldFn) && rb.includes('delete from public.cz_migrations where seq = 67;'), 'atcelšana atjauno Nr. 65 versiju vārdu pa vārdam');
+  for (const k of ['active_ride', 'payment_open', 'refund_due']) {
+    const blk = oldFn.slice(oldFn.indexOf("select '" + k + "'"));
+    const one = blk.slice(0, blk.search(/\n\s+(union all|\))\n/));
+    ok(one.length > 40 && fn.includes(one), 'nemainīts iemesls ' + k);
+  }
+  const steps = rd('tests/run-sql.sh');
+  ok(steps.includes('s:account-4-refund-review.sql s:account-4-refund-review.sql') && steps.includes('t:refund-review-test.sql'), 'run-sql.sh: 2× + scenāriji');
+  // Lietotne: paskaidrojums ar datumu vai „tiek izskatīts”
+  const ui = rd('rides-ui.js');
+  const box = vm.createContext({ rideDateText: iso => 'D(' + iso + ')', Date, String, Set, isNaN });
+  vm.runInContext(ui.slice(ui.indexOf('function rideDeleteBlockText'), ui.indexOf('async function ridesDeleteAccount')), box);
+  const txt = vm.runInContext('rideDeleteBlockText', box);
+  const a = txt([{ kind: 'refund_review', offer_id: 'r', depart_at: 'x', until: 'U' }]);
+  ok(a.includes('atcelts bez automātiskas atmaksas un nav atmaksāts — kontu varēs dzēst pēc D(U)') && a.includes('„Mani braucieni” → „Atmaksāt”') && !a.includes('Ir nepabeigts brauciens'), 'ar datumu: ' + a);
+  const b = txt([{ kind: 'refund_review', offer_id: 'r', depart_at: 'x', until: null }]);
+  ok(b.includes('vēl tiek izskatīts — kontu varēs dzēst pēc izskatīšanas'), 'ziņojums gaida: ' + b);
+  // Vairāki iemesli — katrs tulkots atsevišķi (agrāk salīmētais teksts EN/RU palika latviski)
+  const box2 = vm.createContext({ rideDateText: () => 'D', czT: x => '[' + x + ']', Date, String, Set, isNaN });
+  vm.runInContext(ui.slice(ui.indexOf('function rideDeleteBlockText'), ui.indexOf('async function ridesDeleteAccount')), box2);
+  const m2 = vm.runInContext('rideDeleteBlockText', box2)([{ kind: 'refund_review', offer_id: 'r1', depart_at: 'x', until: 'U' }, { kind: 'active_ride', offer_id: 'r2', depart_at: 'x' }]);
+  const parts = m2.split('] [');
+  ok(parts.length === 3 && parts[0] === '[Kontu vēl nevar dzēst.' && parts[1].startsWith('Brauciens (D) samaksāts ar karti') && parts[2].startsWith('Brauciens (D) vēl nav beidzies') && m2.endsWith(']'), 'katrs iemesls tulkots atsevišķi: ' + m2);
+  for (const l of ['en', 'ru']) {
+    const d = rd('i18n-' + l + '.js');
+    ok(d.includes('"Brauciens{*} samaksāts ar karti, atcelts bez automātiskas atmaksas') && d.includes('"Pasažiera ziņojums par samaksāto atcelto braucienu{*}'), 'i18n-' + l);
+  }
 });
 
 test('21.12 audits Nr. 25: CI — Chromium bez trešo pušu apt avotiem; darbības uz Node 24', () => {
