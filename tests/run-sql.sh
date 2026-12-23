@@ -134,8 +134,6 @@ STEPS=(
   # Nr. 58 („Braucieni”): „Pa ceļam” / „Taksis” nesajaucas; „Taksis” tikai valstīs ar licenču pārbaudi (LV); palaižama atkārtoti
   s:rides-22-kind.sql s:rides-22-kind.sql
   t:rides-kind-test.sql t:grants-test.sql
-  # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
-  t:b1-quota-test.sql
   # Audits 21.12 Nr. 20: atcelšana (58 → 57) datus nedzēš; atkārtoti palaižot — dati paliek
   t:rollback-keep-data-test.sql t:rides-kind-test.sql t:grants-test.sql
   # Nr. 59 (audits 21.12 Nr. 8): garāmbraukšanas atzīmes ≤ 2 h (cz_cleanup); palaižama atkārtoti
@@ -165,6 +163,8 @@ STEPS=(
   # Nr. 67 (audits 21.12 Nr. 7, lēmums 23.12): šoferis nevar dzēst kontu, kamēr atcelts samaksāts brauciens nav atmaksāts / izskatīts; palaižama atkārtoti
   s:account-4-refund-review.sql s:account-4-refund-review.sql
   t:refund-review-test.sql t:refund-rule-test.sql t:account-delete-test.sql t:grants-test.sql
+  # B1: b1-read kvotas (tikai testa projektam; nav ORDER.txt) — transakcijā, rollback
+  t:b1-quota-test.sql
 )
 
 fail=0; pass=0

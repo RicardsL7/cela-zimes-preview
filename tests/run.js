@@ -1991,34 +1991,403 @@ test('14.12 V10: veikala josla no vietas — lietotne sūta aptuvenu GPS vietu (
   ok(sql.includes('z := cz_tz_at(p_lat, p_lng);') && sql.includes("tz := coalesce(z, 'UTC');") && sql.includes('drop function if exists public.shop_tz_init(uuid, text);'), 'serveris: josla no vietas, ierīces joslai netic');
 });
 
-test('21.12 audits Nr. 23: b1-read — izmēra robeža arī bez content-length (straume)', async () => {
-  const sh = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', '_shared', 'b1-gemini.ts'), 'utf8');
-  const strip = require('module').stripTypeScriptTypes, warn = process.emitWarning; process.emitWarning = () => {};
-  let js; try { js = strip(sh.match(/export async function readLimited[\s\S]*?\n\}\n/)[0].replace('export ', '')); } finally { process.emitWarning = warn; }
-  const readLimited = new Function(js + '\nreturn readLimited;')();
-  let pulled = 0;
-  const chunked = (n, size) => new Request('https://x.test/', { method: 'POST', duplex: 'half', body: new ReadableStream({
-    pull(c) { if (pulled >= n) return c.close(); pulled++; c.enqueue(new Uint8Array(size)); } }) });
-  ok(!new Request('https://x.test/', { method: 'POST', duplex: 'half', body: new ReadableStream({ start(c) { c.close(); } }) }).headers.get('content-length'), 'straumei nav content-length');
-  pulled = 0; eq(await readLimited(chunked(100, 64 * 1024), 1_000_000), null, '6,5 MB bez content-length → null (413)');
-  ok(pulled < 20, 'pārtrauc drīz pēc robežas, nevis lasa visu: ' + pulled + ' gabali');
-  pulled = 0; const okb = await readLimited(chunked(4, 1000), 1_000_000);
-  eq(okb && okb.byteLength, 4000, 'mazs ķermenis — nolasīts viss');
-  const ts = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'b1-read', 'index.ts'), 'utf8');
-  ok(ts.includes('raw = await readLimited(req, B1_MAX_BYTES * 1.4 + 1000)') && !ts.includes('await req.json()'), 'b1-read lieto readLimited, ne req.json()');
+test('21.12 audits Nr. 25: CI — Chromium bez trešo pušu apt avotiem; darbības uz Node 24', () => {
+  const root = path.join(__dirname, '..'), wfDir = path.join(root, '.github', 'workflows');
+  const wfs = fs.readdirSync(wfDir).filter(f => f.endsWith('.yml')).map(f => [f, fs.readFileSync(path.join(wfDir, f), 'utf8')]);
+  for (const [f, w] of wfs) ok(!w.includes('--with-deps'), f + ': nav `playwright install --with-deps` (apt update visiem avotiem)');
+  const t = wfs.find(([f]) => f === 'tests.yml')[1];
+  eq(t.split('bash tools/ci-browser.sh').length - 1, t.split('npm install --no-save --no-package-lock playwright@').length - 1, 'tests.yml: katrs pārlūka darbs — tools/ci-browser.sh');
+  ok(t.split('bash tools/ci-browser.sh').length - 1 >= 2, 'vismaz map un e2e');
+  // Pirmās major versijas ar runs.using: node24 (Node 20 darbības GitHub atzīmē kā novecojušas)
+  const MIN = { 'actions/checkout': 5, 'actions/setup-node': 5, 'actions/setup-java': 5, 'actions/upload-artifact': 6, 'actions/download-artifact': 7,
+    'actions/cache/restore': 5, 'actions/cache/save': 5, 'actions/configure-pages': 6, 'actions/deploy-pages': 5, 'actions/upload-pages-artifact': 5 };
+  let n = 0;
+  for (const [f, w] of wfs) for (const m of w.matchAll(/uses: ([\w./-]+)@v(\d+)/g)) {
+    if (m[1] in MIN) { n++; ok(Number(m[2]) >= MIN[m[1]], f + ': ' + m[1] + '@v' + m[2] + ' — Node 20'); }
+  }
+  ok(n >= 25, 'pārbaudītas darbības: ' + n);
+  for (const [f, w] of wfs) for (const m of w.matchAll(/node-version: (\d+)/g)) ok(Number(m[1]) >= 22, f + ': node-version ' + m[1] + ' (Node 20 — EOL)');
+  // Skripts: trešo pušu avoti malā, Ubuntu paliek; tikai Chromium atkarības (bez sudo / apt — CZ_DRY)
+  const os = require('os'), cp = require('child_process');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apt-')), off = path.join(d, 'off'), src = path.join(d, 'src'); fs.mkdirSync(src);
+  for (const x of ['ubuntu.sources', 'microsoft-prod.list', 'azure-cli.sources']) fs.writeFileSync(path.join(src, x), '');
+  const out = cp.execFileSync('bash', [path.join(root, 'tools', 'ci-browser.sh')], { env: { ...process.env, CZ_APT_DIR: src, CZ_APT_OFF: off, CZ_DRY: '1' }, encoding: 'utf8' });
+  eq(fs.readdirSync(src).join(), 'ubuntu.sources', 'Ubuntu avots paliek');
+  eq(fs.readdirSync(off).sort().join(), 'azure-cli.sources,microsoft-prod.list', 'trešo pušu avoti nolikti malā');
+  ok(out.includes('DRY: retry npx playwright install chromium') && out.includes('DRY: retry npx playwright install-deps chromium'), 'pārlūks un tikai Chromium atkarības, ar atkārtojumiem');
+  ok(out.indexOf('microsoft-prod.list') < out.indexOf('install-deps'), 'avoti malā pirms apt');
+  fs.rmSync(d, { recursive: true, force: true });
 });
 
-test('21.12 audits Nr. 11 (lēmums A): B1 — jauniem anonīmiem kontiem kopīgs apakšlimits (trešdaļa no kopējā)', () => {
-  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
-  const q = rd('b1-pilot/sql/b1-read-quota.sql');
-  ok(q.includes("v_new_max int := greatest(1, p_total_max / 3)") && q.includes("coalesce(u.is_anonymous, false) and u.created_at > now() - interval '7 days'") && q.includes("return 'new_limit';"), 'b1_take: anonīms un < 7 d. → kopīgā rinda „new”, trešdaļa no kopējā');
-  ok(q.indexOf("return 'daily_limit'") < q.indexOf("return 'new_limit'") && q.indexOf("return 'new_limit'") < q.indexOf("insert into b1_read_quota (day, key, n) values (v_day, p_key, 1)"), 'secība: konta/kopējais limits, tad apakšlimits, tikai tad skaita');
-  const f = rd('supabase/functions/b1-read/index.ts');
-  ok(f.includes("if (t === 'new_limit') return json(o, { error: 'new_limit' }, 429);"), 'b1-read: 429 new_limit');
-  ok(rd('supabase/functions/b1-read/deploy.ts').includes("error: 'new_limit'"), 'deploy.ts pārģenerēts');
-  const sr = rd('sign-read.js');
-  ok(sr.includes("new_limit: 'Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts — mēģini rīt vai saglabā kontu ar e-pastu vai Google.'"), 'lietotne: skaidrs teksts (saglabāt kontu — apakšlimitā neskaitās)');
-  for (const l of ['en', 'ru']) ok(rd('i18n-' + l + '.js').includes('"Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts'), l.toUpperCase() + ' tulkojums');
+test('21.12 audits Nr. 28: CI — pārlūka testi divos paralēlos darbos; neviens tests nepazūd; deploy gaida visus', () => {
+  const root = path.join(__dirname, '..'), t = fs.readFileSync(path.join(root, '.github', 'workflows', 'tests.yml'), 'utf8');
+  // Darbi: teksts starp „\n  <id>:\n” virsrakstiem
+  const jt = t.slice(t.indexOf('\njobs:\n')), jobs = {}, re = /\n  ([a-z0-9_-]+):\n/g; let m;
+  const idx = []; while ((m = re.exec(jt))) idx.push([m[1], m.index]);
+  idx.forEach(([id, i], k) => { jobs[id] = jt.slice(i, k + 1 < idx.length ? idx[k + 1][1] : jt.length); });
+  ok(jobs.map && jobs.ui, 'darbi map un ui');
+  // Katrs pārlūka tests (guardedLaunch) tiek palaists kādā darbā — sadalot neviens nepazūd
+  const browserTests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js') && f !== 'prod-guard.js' && f !== 'run.js' && fs.readFileSync(path.join(__dirname, f), 'utf8').includes('guardedLaunch(chromium, '));
+  for (const f of browserTests) {
+    if (['first-open.js', 'prod-guard.js'].includes(f)) continue;
+    ok(t.includes('node tests/' + f + ' '), f + ': palaists CI');
+  }
+  // Smagākie testi sadalīti: map — karte/bezsaiste/būvētā vietne; ui — navigācija un saskarne
+  for (const f of ['map-smoke.js', 'offline-smoke.js']) ok(jobs.map.includes('node tests/' + f), 'map: ' + f);
+  for (const f of ['nav-lag.js', 'landscape-smoke.js', 'outage-smoke.js', 'ui-fit.js', 'gate-fit.js', 'drive-lock-smoke.js', 'ask-smoke.js', 'mly-smoke.js']) {
+    ok(jobs.ui.includes('node tests/' + f) && !jobs.map.includes('node tests/' + f), 'ui (ne map): ' + f);
+  }
+  ok(jobs.ui.includes('timeout-minutes: 20') && jobs.ui.includes('bash tools/ci-browser.sh'), 'ui: tas pats budžets un pārlūka uzstādīšana');
+  const needs = (jobs.deploy.match(/needs: \[([^\]]+)\]/) || [])[1].split(',').map(x => x.trim());
+  for (const id of Object.keys(jobs).filter(j => j !== 'deploy')) ok(needs.includes(id), 'deploy gaida ' + id);
+});
+
+test('21.12 audits Nr. 31: Android (Capacitor tilts → fona GPS) — script-src nekad neatslābināt; katra lapa pārbaudīta', () => {
+  const root = path.join(__dirname, '..'), cp = require('child_process');
+  const html = cp.execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+  // Katra vietnes HTML lapa ir A10 CSP pārbaudē (jauna lapa bez CSP nevar parādīties nepamanīti)
+  const a10 = fs.readFileSync(__filename, 'utf8'), list = (a10.match(/const HTML = \[([^\]]+)\]/) || [])[1] || '';
+  for (const f of html.filter(f => !f.startsWith('mobile/'))) ok(list.includes("'" + f + "'"), f + ': A10 CSP pārbaudē');
+  // Android bezsaistes lapa — bez skriptiem vispār
+  const off = fs.readFileSync(path.join(root, 'mobile', 'www', 'index.html'), 'utf8');
+  ok(!off.toLowerCase().includes('<script') && !off.toLowerCase().includes(' onload=') && !off.toLowerCase().includes(' onclick='), 'mobile/www/index.html: bez skriptiem');
+  // script-src katrā lapā: tikai 'self' un (pieteikšanās lapām) Turnstile — bez atslābinājumiem
+  const BAD = ["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "'wasm-unsafe-eval'", "'strict-dynamic'", '*', 'https:', 'http:', 'data:', 'blob:'];
+  for (const f of html.filter(f => !f.startsWith('mobile/'))) {
+    const h = fs.readFileSync(path.join(root, f), 'utf8');
+    const m = h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    ok(m, f + ': CSP'); if (!m) continue;
+    const dir = Object.fromEntries(m[1].split(';').map(x => x.trim().split(/\s+/)).filter(x => x[0]).map(([k, ...v]) => [k, v]));
+    const ss = dir['script-src'] || dir['default-src'] || [];
+    for (const b of BAD) ok(!ss.includes(b), f + ': script-src bez ' + b);
+    ok(ss.every(x => x === "'self'" || x === 'https://challenges.cloudflare.com'), f + ': script-src tikai self (+ Turnstile): ' + ss.join(' '));
+    ok(!dir['script-src-elem'] && !dir['script-src-attr'], f + ': nav script-src-elem/attr apiešanas');
+  }
+  // Capacitor: dzīvā vietne caur https, navigācija — tikai pieteikšanās adrese, bez cleartext
+  const cap = JSON.parse(fs.readFileSync(path.join(root, 'mobile', 'capacitor.config.json'), 'utf8'));
+  eq(cap.server && cap.server.url, 'https://growlab.cc', 'server.url — https://growlab.cc');
+  ok(!cap.server.cleartext && cap.server.androidScheme === 'https', 'bez cleartext, https shēma');
+  eq((cap.server.allowNavigation || []).join(), 'celazimes.cloudflareaccess.com', 'allowNavigation — tikai Cloudflare Access');
+  const patch = fs.readFileSync(path.join(root, 'mobile', 'scripts', 'patch-android.js'), 'utf8');
+  ok(!['usesCleartextTraffic="true"', 'setWebContentsDebuggingEnabled(true)', 'MixedContentMode', 'MIXED_CONTENT_ALWAYS_ALLOW'].some(x => patch.includes(x)), 'patch-android.js: bez cleartext / jaukta satura / atkļūdošanas');
+  const rd = fs.readFileSync(path.join(root, 'mobile', 'README.md'), 'utf8');
+  ok(rd.includes('script-src` nekad neatslābināt') && rd.includes('fona atrašanās vietu'), 'mobile/README.md: kāpēc');
+});
+
+test('21.12 audits Nr. 5: radari nerādās, kamēr valsts nav zināma (robežas nav ielādētas); pēdējā zināmā valsts tuvumā — tās noteikumi', () => {
+  const mk = () => {
+    const store = {};
+    const c = vm.createContext({ Math, JSON, Number, Object, Array, Promise, console,
+      CZ_COUNTRY_DATA: require('../data/countries.js').CZ_COUNTRY_DATA, CZ_COUNTRY_NO_AUTOLOAD: true,
+      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } });
+    c.window = c; c.document = {};
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'country.js'), 'utf8').replace(/\nif \(typeof module[\s\S]*$/, '\n'), c);
+    return { c, store, R: n => vm.runInContext(n, c) };
+  };
+  const borders = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'borders.json'), 'utf8'));
+  const { R, store } = mk(), A = R('czEnforcementAllowed');
+  // Pirms robežām (pirmā atvēršana, nav saglabātas valsts): Berlīnē un Rīgā — radari nerādās (agrāk Berlīnē — true)
+  ok(!A('camera', 52.52, 13.40), 'Berlīne pirms robežām — radari nerādās');
+  ok(!A('camera', 56.95, 24.11), 'Rīga pirms robežām, bez saglabātās valsts — vēl nerādās (dažas sekundes)');
+  ok(!A('police', 56.95, 24.11), 'policija pirms robežām — kā līdz šim nerādās');
+  // Robežas ielādētas → GPS punkts Rīgā nosaka valsti un to atceras ierīcē (tikai kods un vesels grāds)
+  R('czCountryIndex')(borders);
+  R('czCountryOnFix')(56.9512, 24.1133);
+  ok(A('camera', 56.95, 24.11), 'Rīga ar robežām — radari');
+  eq(store['cz.country.last'], JSON.stringify({ c: 'LV', lat: 57, lng: 24 }), 'ierīcē: valsts kods un vieta veselos grādos');
+  // Nākamā atvēršana: robežas vēl nav, bet pēdējā valsts LV un esi tuvumā → radari uzreiz
+  const n = mk(); n.store['cz.country.last'] = store['cz.country.last'];
+  ok(n.R('czEnforcementAllowed')('camera', 56.95, 24.11), 'nākamā atvēršana Rīgā — radari uzreiz (pēdējā valsts LV)');
+  ok(!n.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'atvērts Berlīnē ar saglabātu LV (> 2° tālu) — nerādās, līdz robežas ielādētas');
+  const d = mk(); d.store['cz.country.last'] = JSON.stringify({ c: 'DE', lat: 53, lng: 13 });
+  ok(!d.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'pēdējā valsts DE — nerādās');
+  // Robežas ielādētas, punkts jūrā — kā līdz šim (radari, policija nē)
+  d.R('czCountryIndex')(borders);
+  ok(d.R('czEnforcementAllowed')('camera', 40, -40) && !d.R('czEnforcementAllowed')('police', 40, -40), 'okeāns ar robežām — kā līdz šim');
+  ok(!d.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'Berlīne ar robežām — nerādās');
+});
+
+test('21.12 audits Nr. 9: Nominatim — meklēšanas apgabals 0,1° režģī (~10 km), nevis tava vieta', async () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
+  const fn = app.match(/async function searchNominatim\([\s\S]*?\n}\n/)[0];
+  const urls = [], keys = [];
+  const c = vm.createContext({ Math, encodeURIComponent, state: { me: { lat: 56.95123, lng: 24.11456 } }, map: null, CZ_SERVICES: { nominatim: 'https://n.test' },
+    czLang: () => 'lv', nominatimItem: x => x, fetchJson: async u => { urls.push(u); return []; },
+    cachedJson: async (b, k, t, f) => { keys.push(k); return f(); } });
+  vm.runInContext(fn, c);
+  const S = vm.runInContext('searchNominatim', c);
+  await S('Brīvības iela 1');
+  const vb = new URL(urls[0]).searchParams.get('viewbox').split(',').map(Number);
+  eq(JSON.stringify(vb), JSON.stringify([23.7, 57.25, 24.5, 56.75]), 'viewbox ap 57,0 / 24,1 (0,1° režģis): ' + vb.join(','));
+  ok(new URL(urls[0]).searchParams.get('bounded') === '0', 'bounded=0 — rezultātus neierobežo (tikai priekšroka)');
+  c.state.me = { lat: 56.98, lng: 24.13 }; await S('Brīvības iela 1');
+  eq(urls[1], urls[0], '3 km tālāk — tas pats pieprasījums (vieta nav nolasāma)');
+  c.state.me = null; c.map = { getCenter: () => ({ lat: -33.8678, lng: 151.2073 }) }; await S('George St');
+  eq(new URL(urls[2]).searchParams.get('viewbox'), '150.80,-33.65,151.60,-34.15', 'bez GPS — kartes centrs, arī 0,1° režģī (Sidneja)');
+});
+
+test('21.12 audits Nr. 1: mūsu serverim — apgabals režģī (~1 km / radariem ~10 km), nevis precīzs GPS punkts', async () => {
+  const grid = G('czGridBox'), B = G('reportBBox');
+  const onGrid = (v, st) => Math.abs(v / st - Math.round(v / st)) < 1e-6;
+  // Režģis uz āru: aptver sākotnējo, malas — 0,01° daudzkārtņi
+  const g = grid([56.95123, 24.11456, 56.95623, 24.12156]);
+  ok(g[0] <= 56.95123 && g[1] <= 24.11456 && g[2] >= 56.95623 && g[3] >= 24.12156 && g.every(v => onGrid(v, 0.01)), 'czGridBox — uz āru, 0,01°: ' + g.join(','));
+  eq(JSON.stringify(grid([-33.861, -74.009, -33.85, -73.99])), JSON.stringify([-33.87, -74.01, -33.85, -73.99]), 'negatīvas koordinātas; jau režģī — nemaina');
+  eq(grid([89.999, 0, 90, 1])[2], 90, 'pie pola ≤ 90');
+  // Ziņojumi: karte seko braucējam (centrs = GPS) → serveris saņem tikai režģa malas; tas pats rezultāts ±0,5 km kustībā
+  const me = [56.95123, 24.11456], view = (la, lo) => ({ s: la - 0.004, w: lo - 0.007, n: la + 0.004, e: lo + 0.007 });
+  const [a] = B(view(...me)), [b] = B(view(me[0] + 0.0003, me[1] + 0.0004));
+  ok([a.min_lat, a.min_lng, a.max_lat, a.max_lng].every(v => onGrid(v, 0.01)), 'report_list malas — režģī: ' + JSON.stringify(a));
+  ok(Math.abs((a.min_lat + a.max_lat) / 2 - me[0]) > 0.0005 || Math.abs((a.min_lng + a.max_lng) / 2 - me[1]) > 0.0005, 'centrs nav precīzais GPS punkts');
+  eq(JSON.stringify(a), JSON.stringify(b), '30 m tālāk — tas pats pieprasījums (vieta nav nolasāma)');
+  const [far] = B({ s: 50, w: 10, n: 65, e: 40 });
+  ok(far.max_lat - far.min_lat < 3 && far.max_lng - far.min_lng < 8, 'tālu attālinot — joprojām < 3° × 8° (report_list robeža)');
+  const fj = B({ s: -18, w: 179.8, n: -17.6, e: 180.3 });
+  ok(fj.length === 2 && fj[0].max_lng === 180 && fj[1].min_lng === -180, 'Fidži — joprojām divi apgabali');
+  // Radari: centrs 0,1° režģī
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
+  const fn = app.match(/async function radarListAround\([\s\S]*?\n}\n/)[0];
+  const calls = [], rctx = vm.createContext({ Math, Promise, String, czBboxSplit: G('czBboxSplit'), radarShared: {}, radarRpc: async (n, a) => { calls.push(a); return []; } });
+  vm.runInContext(fn, rctx);
+  await vm.runInContext('radarListAround', rctx)(56.95123, 24.11456);
+  const r = calls[0];
+  ok(Math.abs((r.min_lat + r.max_lat) / 2 - 57.0) < 1e-6 && Math.abs((r.min_lng + r.max_lng) / 2 - 24.1) < 1e-6 && r.max_lat - r.min_lat < 3, 'radar_list_area — centrs 57,0 / 24,1 (0,1°): ' + JSON.stringify(r));
+  // Sastrēgumi: kartes apgabals un maršruta apgabals — režģī, < 0,6° (traffic_now robeža)
+  const tr = fs.readFileSync(path.join(__dirname, '..', 'traffic-gl.js'), 'utf8');
+  ok(tr.includes("if (typeof czGridBox === 'function') fbox = czGridBox(fbox);") && tr.includes('box[0] - pad + 0.57)'), 'sastrēgumu karte — režģī, ≤ 0,57° + režģis');
+  const tf = tr.match(/async function trafficForRoutes\([\s\S]*?\n}\n/)[0], boxes = [];
+  const tctx = vm.createContext({ Math, czGridBox: grid, trafficCfg: {}, trFetch: async bx => { boxes.push(bx); return new Map(); } });
+  vm.runInContext(tf, tctx);
+  await vm.runInContext('trafficForRoutes', tctx)([{ coords: [[24.11456, 56.95123], [24.5123, 57.3456]] }]);
+  ok(boxes[0].every(v => onGrid(v, 0.01)) && boxes[0][0] <= 56.95123 - 0.002 && boxes[0][2] - boxes[0][0] < 0.6, 'maršruta apgabals — režģī (sākums = tava vieta): ' + boxes[0].join(','));
+  await vm.runInContext('trafficForRoutes', tctx)([{ coords: [[24.0, 56.0], [24.0, 56.57]] }]);
+  eq(boxes.length, 1, 'maršruts > 0,56° — nepieprasa (citādi serveris atteiktu)');
+});
+
+test('21.12 audits Nr. 16: antimeridiāns — Braucieni (ride_requests_open) un B3 (sign_check_list) divos apgabalos', async () => {
+  const L = G('czLngBounds');
+  const lb = L([179.9, -179.95, 179.95]);
+  ok(Math.abs(lb[0] - 179.9) < 1e-9 && Math.abs(lb[1] - 180.05) < 1e-9, 'maršruts pāri 180° — īsais loks (ne visa pasaule): ' + lb.join(','));
+  eq(JSON.stringify(L([24.1, 24.5, 23.9])), JSON.stringify([23.9, 24.5]), 'parasts — min / max');
+  ok(Math.abs(L([-179.9, 179.9])[1] - L([-179.9, 179.9])[0] - 0.2) < 1e-9, 'otrā virzienā arī 0,2°');
+  // Braucieni: SupabaseRideStore.openRequests sadala apgabalu un apvieno (bez dublikātiem)
+  const calls = [], fake = { _openRequests: async (box) => { calls.push(box); return box.w < 0 ? [{ id: 'b' }, { id: 'a' }] : [{ id: 'a' }]; } };
+  const open = G('SupabaseRideStore').prototype.openRequests;
+  const rows = await open.call(fake, { s: -18.1, n: -17.9, w: 179.9, e: 180.07 }, 'share');
+  eq(calls.length, 2, 'Fidži — divi pieprasījumi');
+  ok(calls.every(b => b.w <= b.e && b.w >= -180 && b.e <= 180), 'katrs w ≤ e, ±180: ' + JSON.stringify(calls));
+  eq(rows.map(r => r.id).sort().join(), 'a,b', 'rezultāti kopā bez dublikātiem');
+  calls.length = 0; await open.call(fake, { s: 56.9, n: 57, w: 24, e: 24.2 }, 'share');
+  eq(JSON.stringify(calls), JSON.stringify([{ s: 56.9, w: 24, n: 57, e: 24.2 }]), 'Rīga — viens pieprasījums kā agrāk');
+  // B3: scLoadList — kartes apgabals 179,9…180,1 (MapLibre) → divi sign_check_list pieprasījumi
+  const sc = fs.readFileSync(path.join(__dirname, '..', 'sign-check.js'), 'utf8');
+  const fn = sc.match(/async function scLoadList\(\) \{[\s\S]*?\n\}\n/)[0];
+  const got = [];
+  const c = vm.createContext({ Math, JSON, Promise, czBboxSplit: G('czBboxSplit'), scState: { off: false, status: new Map(), listKey: '' }, scApply() {},
+    map: { getZoom: () => 15, getBounds: () => ({ getSouth: () => -18.05, getNorth: () => -17.95, getWest: () => 179.95, getEast: () => 180.05 }) },
+    reportsApi: { signCheckList: async b => { got.push(b); return [{ sign_key: 'k' + got.length, status: 'hidden' }]; } }, czIsPreview: () => false });
+  vm.runInContext(fn, c);
+  await vm.runInContext('scLoadList', c)();
+  eq(got.length, 2, 'B3: divi apgabali');
+  ok(got.every(b => b.min_lng <= b.max_lng && b.max_lng - b.min_lng <= 2 && b.max_lng <= 180 && b.min_lng >= -180), 'B3: katrs derīgs servera robežām: ' + JSON.stringify(got));
+  eq(c.scState.status.size, 2, 'B3: abu apgabalu statusi kopā');
+});
+
+test('21.12 audits Nr. 17: atgādinājuma paziņojums un kalendārs lietotāja valodā (ārpus lapas — czT)', () => {
+  const pg = fs.readFileSync(path.join(__dirname, '..', 'park-gl.js'), 'utf8');
+  const pick = re => pg.match(re)[0];
+  // B1 (21.12): vairāki atgādinājumi — parkReminders / parkCarRems (ja ir), parkIcs ar events
+  const b1 = pg.includes('function parkCarRems(');
+  const src = [pick(/const parkTr = [^\n]*\n/), pick(/function parkReminderText\(car\) \{[\s\S]*?\n\}\n/), pick(/function parkFire\(car\) \{[\s\S]*?\n\}\n/), pick(/function parkCalendar\(p\) \{[\s\S]*?\n\}\n/)]
+    .concat(b1 ? [pick(/function parkReminders\(v\) \{[\s\S]*?\n\}\n/), pick(/function parkCarRems\(car\) \{[\s\S]*?\n\}\n/)] : []).join('');
+  const notes = [], ics = [];
+  const c = vm.createContext({ Date, Math, setTimeout() {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob: function () {},
+    document: { createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } }, navigator: {},
+    window: { Notification: true }, Notification: Object.assign(function (t, o) { notes.push([t, o.body]); }, { permission: 'granted' }),
+    parkStore() {}, parkToast() {}, parkUpdateCarChip() {}, parkShowCar() {}, parkRender() {}, parkArmReminder() {}, pkWhen: () => '07:15', parkIcs: o => { for (const e of o.events || [o]) ics.push([e.title, e.text]); return ''; },
+    czT: s => ({ 'Ceļa Zīmes — mašīna': 'Ceļa Zīmes — car', 'No 07:15 mašīnu te atstāt nedrīkst. Pārliec to!': "From 07:15 the car can't be left here. Move it!",
+      'Pārliec mašīnu': 'Move the car', 'No 07:15 te stāvēt aizliegts.': 'Parking here is prohibited from 07:15.' })[s] || s });
+  vm.runInContext(src, c);
+  vm.runInContext('parkFire', c)(b1 ? { until: Date.now() + 3600e3, remindAt: Date.now() - 1000 } : { until: Date.now() + 3600e3 });
+  eq(JSON.stringify(notes), JSON.stringify([['Ceļa Zīmes — car', "From 07:15 the car can't be left here. Move it!"]]), 'paziņojums angliski');
+  vm.runInContext('parkCalendar', c)({ lat: 56.95, lng: 24.1, verdict: { remindAt: new Date(Date.now() + 3600e3), until: new Date(Date.now() + 7200e3) } });
+  eq(JSON.stringify(ics), JSON.stringify(b1 ? [['Move the car', "From 07:15 the car can't be left here. Move it! · Ceļa Zīmes"]] : [['Move the car', 'Parking here is prohibited from 07:15. Ceļa Zīmes']]), 'kalendārs angliski');
+  // Vārdnīcās ir šie teksti (EN / RU)
+  for (const f of ['i18n-en.js', 'i18n-ru.js']) { const d = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    for (const k of ['"Ceļa Zīmes — mašīna"', '"No {*} mašīnu te atstāt nedrīkst. Pārliec to!"', '"Laiks pārlikt mašīnu."', '"Pārliec mašīnu"'].concat(b1 ? [] : ['"No {*} te stāvēt aizliegts."'])) ok(d.includes(k + ':'), f + ': ' + k); }
+});
+
+testLate('21.12 audits Nr. 32: bezsaistē — otras tēmas stils no ierīces, fona saglabāšana, godīgs paziņojums', async () => {
+  const B = require('../basemap-gl.js'), f0 = global.fetch, c0 = global.caches, e0 = console.error, n0 = Object.getOwnPropertyDescriptor(global, 'navigator');
+  const setNav = v => Object.defineProperty(global, 'navigator', { value: v, configurable: true, writable: true });
+  console.error = () => {};
+  const style = name => ({ version: 8, name, sprite: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm', glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
+    layers: [{ id: 'l1', type: 'symbol', source: 'openmaptiles', layout: { 'text-font': ['Noto Sans Regular'], 'text-field': '{name}' } },
+      { id: 'l2', type: 'symbol', source: 'openmaptiles', layout: { 'text-font': ['Noto Sans Bold', 'Noto Sans Regular'] } }] });
+  const store = new Map();
+  const cacheApi = { open: async n => ({ match: async u => (n === 'cz-tiles-v1' && store.has(u) ? { ok: true, json: async () => store.get(u) } : undefined) }) };
+  try {
+    // 1) Izvēlētā (tumšā) nav pieejama, gaišā ir ierīcē → gaišā vektoru karte, nevis klasiskā (tumšs ekrāns)
+    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    global.caches = cacheApi;
+    store.set(B.BASEMAP_STYLES.light.url, style('positron'));
+    let r = await B.loadBasemapStyle('dark');
+    ok(r.vector === true && r.theme === 'light' && r.alt === true && r.style.name === 'positron', 'tumšās nav → saglabātā gaišā: ' + JSON.stringify([r.theme, r.vector]));
+    // 2) Otras tēmas arī nav → klasiskā (kā līdz šim); bez tīkla gaidīšanas (tikai ierīces kešs)
+    store.clear();
+    r = await B.loadBasemapStyle('dark');
+    ok(r.vector === false && r.style === B.CLASSIC_STYLE, 'nav nevienas → klasiskā');
+    // Tīkls „karājas”: otrā tēma netiek gaidīta no tīkla (tikai Cache API)
+    let calls = 0; global.fetch = (u, o) => { calls++; return new Promise((_, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => rej(new Error('abort'))); }); };
+    const t0 = Date.now(); r = await B.loadBasemapStyle('light', 60);
+    ok(r.vector === false && calls === 1 && Date.now() - t0 < 1000, 'karājas → 1 tīkla pieprasījums, tad uzreiz klasiskā');
+    delete global.caches;
+    r = await B.loadBasemapStyle('light', 60);
+    ok(r.vector === false, 'bez Cache API (Android) → klasiskā, bez kļūdas');
+    // 3) Fona saglabāšana: otras tēmas stils, ikonas (@2x pēc ekrāna), burti — tās pašas adreses, ko pieprasa MapLibre
+    const got = [];
+    global.fetch = async u => { got.push(u); return { ok: true, json: async () => style('positron') }; };
+    setNav({ onLine: true });
+    B.CZ_BASEMAP_WARM.done.clear();
+    const w = await B.basemapWarm('dark');
+    ok(got[0] === B.BASEMAP_STYLES.light.url, 'vispirms gaišais stils');
+    ok(got.includes('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.json') && got.includes('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.png'), 'ikonas');
+    ok(got.includes('https://tiles.openfreemap.org/fonts/Noto Sans Regular/0-255.pbf') && got.includes('https://tiles.openfreemap.org/fonts/Noto Sans Bold,Noto Sans Regular/256-511.pbf'), 'burti (ar komatu, kā MapLibre; ā č ē…)');
+    ok(!got.some(u => u.includes('/planet')), 'flīzes neielādē (kopīgas abām tēmām)');
+    eq(w.length, got.length, 'visas veiksmīgās');
+    got.length = 0; await B.basemapWarm('dark'); eq(got.length, 0, 'vienreiz sesijā');
+    B.CZ_BASEMAP_WARM.done.clear(); setNav({ onLine: false }); await B.basemapWarm('light'); eq(got.length, 0, 'bez interneta — neko');
+    setNav({ onLine: true }); global.fetch = async () => { throw new Error('x'); };
+    B.CZ_BASEMAP_WARM.done.clear(); await B.basemapWarm('light'); ok(!B.CZ_BASEMAP_WARM.done.has('dark'), 'neizdevās → nākamreiz mēģinās vēlreiz');
+    eq((await B.basemapWarm('classic')).length, 0, 'klasiskajai — nav otras tēmas');
+  } finally { global.fetch = f0; if (c0) global.caches = c0; else delete global.caches; console.error = e0; Object.defineProperty(global, 'navigator', n0 || { value: undefined, configurable: true, writable: true }); }
+  // 4) Paziņojums: flīžu nav → godīgi; flīze ielādējās vai internets atpakaļ → kā līdz šim
+  const P = require('../pwa.js');
+  const el = { hidden: true, textContent: '', style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, getBoundingClientRect: () => ({ bottom: 0, height: 0 }) };
+  const w = { navigator: { onLine: false }, document: { createElement: () => el, body: { appendChild() {} }, getElementById: () => null } };
+  P.CZ_PWA.el = null; P.CZ_PWA.mapEmpty = false;
+  P.czPwaBanner(w, 'offline'); ok(el.textContent.includes('saglabāto karti'), 'sākumā — saglabātā karte');
+  P.czPwaMapEmpty(w, true); ok(el.textContent.includes('karte šai vietai nav saglabāta') && !el.hidden, 'nav nevienas flīzes → godīgi');
+  P.czPwaMapEmpty(w, false); ok(el.textContent.includes('saglabāto karti'), 'flīze ielādējās → saglabātā karte');
+  P.czPwaMapEmpty(w, true); w.navigator.onLine = true; P.czPwaBanner(w, 'online'); eq(P.CZ_PWA.mapEmpty, false, 'internets atpakaļ → atiestatīts');
+  ok(el.textContent.includes('Internets atkal ir'), 'internets atkal ir');
+  clearTimeout(P.CZ_PWA.hideTimer);
+  const app = czAppSrc();
+  ok(app.includes('czMapTilesWatch(map);') && app.split('basemapWarmLater(bm);').length === 3, 'app-gl.js: flīžu skaitītājs; fona saglabāšana startā un mainot stilu');
+  // Flīžu skaitītājs (basemap-gl.js) ar viltus karti: notikumi → paziņojums tikai bezsaistē un tikai, ja nav nevienas flīzes
+  const hs = {}, fake = { on: (ev, f) => { (hs[ev] = hs[ev] || []).push(f); }, getStyle: () => ({ sources: { openmaptiles: { type: 'vector' }, signs: { type: 'geojson' } } }), isStyleLoaded: () => false };
+  const calls = []; global.czPwaMapEmpty = (w, e) => calls.push(e); global.window = {}; setNav({ onLine: false });
+  try {
+    B.czMapTilesWatch(fake); hs['style.load'][0]();
+    hs.data[0]({ sourceId: 'signs', tile: { state: 'loaded' } }); hs.idle[0]();
+    eq(calls.join(), 'true', 'tikai mūsu slāņa flīze (ne pamatkarte) → „nav saglabāta”');
+    hs.data[0]({ sourceId: 'openmaptiles', tile: { state: 'errored' } }); hs.data[0]({ sourceId: 'openmaptiles', tile: { state: 'loaded' } }); hs.idle[0]();
+    eq(calls.join(), 'true,false,false', 'pamatkartes flīze ielādējās → saglabātā karte');
+    setNav({ onLine: true }); hs['style.load'][0](); hs.idle[0]();
+    eq(calls.length, 3, 'ar internetu — nekas');
+  } finally { delete global.czPwaMapEmpty; delete global.window; Object.defineProperty(global, 'navigator', n0 || { value: undefined, configurable: true, writable: true }); }
+  const en = fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8'), ru = fs.readFileSync(path.join(__dirname, '..', 'i18n-ru.js'), 'utf8');
+  ok(en.includes('"Nav interneta — karte šai vietai nav saglabāta. Redzama tikai tava atrašanās vieta."') && ru.includes('"Nav interneta — karte šai vietai nav saglabāta. Redzama tikai tava atrašanās vieta."'), 'EN/RU');
+});
+
+test('21.12 audits Nr. 2: veikals sūta vietu tikai ar kontu un tikai atverot veikalu (politika — „Bez konta šī vieta netiek sūtīta”)', async () => {
+  const vm = require('vm');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8').replace(/if \(typeof module[\s\S]*$/m, '');
+  const run = async (session, fn) => {
+    const calls = [], store = {};
+    const ctx = {
+      calls, console: { warn() {} }, Date, Math, JSON, Promise, isFinite, Intl, setTimeout() { return 0; }, clearTimeout() {}, setInterval() { return 0; }, clearInterval() {},
+      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
+      state: { me: { lat: 56.95123, lng: 24.11456 } },
+      czAuthGet: () => ({ hasSession: () => session, userId: session ? 'u1' : null }),
+      reportsApi: { shopGet: async (tz, loc) => { calls.push(loc || null); return { day: '2026-12-21', now: new Date().toISOString(), next_at: new Date(Date.now() + 3600e3).toISOString(), items: [] }; } },
+      document: { getElementById: () => null, addEventListener() {} }, $: () => null,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx);
+    await vm.runInContext('(' + fn + ')()', ctx);
+    return calls;
+  };
+  // Bez konta — nekad vietas (arī atverot veikalu)
+  eq(JSON.stringify(await run(false, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,null]', 'bez konta: shop_get bez vietas');
+  // Ar kontu: startā / pusnaktī / atgriežoties — bez vietas; atverot veikalu — aptuvena vieta (~1 km)
+  eq(JSON.stringify(await run(true, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: vieta tikai atverot veikalu');
+  // Ar kontu: fonā ielāde bez vietas vēl notiek, lietotājs atver veikalu — pēc tam vēlreiz ar vietu
+  eq(JSON.stringify(await run(true, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: atvēršana fona ielādes laikā — vēlreiz ar vietu');
+  // Bez konta tas pats gadījums — otrs pieprasījums netiek sūtīts
+  eq(JSON.stringify(await run(false, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null]', 'bez konta: atvēršana fona ielādes laikā — bez otra pieprasījuma');
+  // Automātiskās ielādes (starts, pusnakts, visibilitychange, konta maiņa) — bez { open }
+  const sh = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8');
+  ok(sh.includes('const start = () => { shopLoad().then(() => shopStreak()); };') && sh.includes("shop.dayTimer = setTimeout(() => { shopLoad().then(") && sh.includes("if (Date.parse(shop.data.next_at) <= shopNow()) shopLoad().then("), 'starts, pusnakts, atgriešanās — bez vietas');
+  ok(sh.includes("shopLoad({ open: true }).then(() => { if (!$('garageSheet').hidden) shopApplyView(); });"), 'Garāžas atvēršana — ar vietu (ja ir konts)');
+  // Īpašnieka lēmums A (22.12): bez konta maiņa pēc UTC — taimeris rāda maiņas brīdi telefona laikā
+  const tz0 = process.env.TZ; process.env.TZ = 'Europe/Riga';
+  try {
+    const L = vm.runInNewContext(sh.replace(/if \(typeof module[\s\S]*$/m, '') + ';shopLocalTime', { Intl, Date, Number, localStorage: { getItem: () => null } });
+    eq(L(Date.parse('2026-12-22T00:00:00Z')), '02:00', 'UTC pusnakts Rīgā ziemā — 02:00');
+    eq(L(Date.parse('2026-12-21T22:00:00Z')), '00:00', 'Rīgas pusnakts — 00:00 (tad teksts kā agrāk)');
+  } finally { if (tz0 === undefined) delete process.env.TZ; else process.env.TZ = tz0; }
+  ok(sh.includes("at && at !== '00:00' ? `Jauns piedāvājums ${at} (pēc ${shopClock(ms)})` : `Jauns piedāvājums pēc ${shopClock(ms)}`"), 'taimeris: „Jauns piedāvājums 02:00 (pēc …)”, telefona pusnaktī — kā agrāk');
+  ok(fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8').includes('"Jauns piedāvājums {*} (pēc {*})": "New offer at {*} (in {*})"'), 'EN tulkojums');
+});
+
+test('21.12 audits Nr. 24: Braucieni — 18+ apstiprinājums pirms konta un datiem', async () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'rides-ui.js'), 'utf8');
+  const fn = name => { const i = ui.indexOf((name.startsWith('async ') ? '' : 'function ') + name + '('); ok(i >= 0, name); return ui.slice(i, ui.indexOf('\n}\n', i) + 2); };
+  const mem = {}, ls = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  let made = 0;
+  const rides = { ready: true, store: { hasAccount: () => made > 0, ensureAccount: async () => { made++; } } };
+  const env = new Function('rides', 'localStorage', 'ridesRender', 'ridesRefresh', 'ridesSignedOut',
+    "const RIDES_ADULT_KEY = 'cz.rides.adult';\n" + fn('ridesAdultOk') + fn('ridesAdultSave') + fn('async function ridesEnsureAccount').replace(/^async function /, 'async function ')
+    + '\nreturn { ridesAdultOk, ridesAdultSave, ridesEnsureAccount };');
+  const E = env(rides, ls, () => {}, async () => {}, () => false);
+  eq(E.ridesAdultOk(), false, 'sākumā — nav apstiprināts');
+  await E.ridesEnsureAccount();
+  eq(made, 0, 'bez 18+ konts netiek veidots');
+  E.ridesAdultSave();
+  eq(mem['cz.rides.adult'], '1', 'apstiprinājums saglabāts ierīcē');
+  await E.ridesEnsureAccount();
+  eq(made, 1, 'pēc 18+ — konts kā parasti');
+  const E2 = env({ store: rides.store }, ls, () => {}, async () => {}, () => false);
+  eq(E2.ridesAdultOk(), true, 'nākamreiz (jauna sesija) vairs nejautā');
+  const broken = { getItem: () => { throw new Error('private'); }, setItem: () => { throw new Error('private'); } }, r3 = { store: rides.store };
+  const E3 = env(r3, broken, () => {}, async () => {}, () => false);
+  eq(E3.ridesAdultOk(), false, 'privātais režīms: nav apstiprināts'); E3.ridesAdultSave(); eq(E3.ridesAdultOk(), true, 'privātais režīms: šai sesijai derīgs');
+  const open = fn('ridesOpen'), render = fn('ridesRender');
+  ok(open.indexOf('if (!ridesAdultOk()) return;') > 0 && open.indexOf('if (!ridesAdultOk()) return;') < open.indexOf('ridesEnsureAccount()'), 'ridesOpen: pirms konta/datiem — 18+');
+  ok(render.indexOf('ridesAdultView()') > 0 && render.indexOf('ridesAdultView()') < render.indexOf('ridesAccountView()') && render.indexOf('ridesAdultView()') < render.indexOf('ridesProfileForm()'), 'ridesRender: rūtiņa pirms konta un profila');
+  const view = fn('ridesAdultView');
+  ok(view.includes("type: 'checkbox'") && view.includes('disabled: true') && view.includes('go.disabled = !box.checked') && view.includes("href: 'terms.html'"), 'rūtiņa; „Turpināt” tikai ar atzīmi; saite uz noteikumiem');
+  const en = fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8'), ru = fs.readFileSync(path.join(__dirname, '..', 'i18n-ru.js'), 'utf8');
+  for (const k of ['Kopbraucieni un maksājumi — no 18 gadiem', 'Man ir vismaz 18 gadu', 'Turpināt']) ok(en.includes('"' + k + '"') && ru.includes('"' + k + '"'), 'EN/RU: ' + k);
+  const e2e = fs.readFileSync(path.join(__dirname, 'e2e', 'rides-flow.js'), 'utf8');
+  ok(e2e.includes("'#rAdult'") && e2e.includes('konts izveidots pirms 18+ apstiprinājuma'), 'e2e: 18+ solis abiem cilvēkiem');
+});
+
+test('22.12: licences forma — ierakstītais saglabājas, kad saraksts pārzīmējas (fona atjaunošana)', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'rides-ui.js'), 'utf8');
+  const i = ui.indexOf('function ridesLicenceCard('), fn = ui.slice(i, ui.indexOf('\n}\n', i));
+  ok(fn.includes('rides.licDraft || (rides.licDraft = {') && fn.includes("i.addEventListener('input', () => { d[key] = i.value; })") && fn.includes("i.value = d[key] || ''"), 'lauki no rides.licDraft, ievade to atjauno');
+  eq(fn.split('rides.licDraft = null').length - 1, 2, 'melnraksts notīrīts pēc iesniegšanas un „Atcelt”');
+  const e2e = fs.readFileSync(path.join(__dirname, 'e2e', 'rides-flow.js'), 'utf8');
+  ok(e2e.includes('pārzīmējot licences forma zaudēja ierakstīto'), 'e2e: pārzīmē formu starp laukiem');
+});
+
+test('21.12 audits Nr. 19: ride-pay atgriešanās adrese — pēc URL daļām (nevis startsWith)', () => {
+  const ts = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'ride-pay', 'index.ts'), 'utf8');
+  const apps = ts.match(/const APP_URLS = [^\n]*/)[0].replace(/;\s*\/\/.*$/, ';');
+  const m = ts.match(/\/\/ <return-url>[^\n]*\n([\s\S]*?)\/\/ <\/return-url>/);
+  const strip = require('module').stripTypeScriptTypes;
+  const warn = process.emitWarning; process.emitWarning = () => {};
+  let js; try { js = strip(apps + '\n' + m[1].replace(/^\/\/[^\n]*\n/gm, '')); } finally { process.emitWarning = warn; }
+  const ok2 = new Function(js + '\nreturn returnUrlOk;')();
+  for (const u of ['https://growlab.cc/?ride=1', 'https://www.growlab.cc/', 'https://ricardsl7.github.io/cela-zimes-preview/index.html#x', 'http://localhost:8080/', 'http://127.0.0.1:5500/a'])
+    ok(ok2(u), 'atļauts: ' + u);
+  for (const u of ['http://localhost:@evil.example/x', 'https://growlab.cc@evil.example/', 'https://growlab.cc.evil.example/', 'https://evil.example/https://growlab.cc/',
+    'https://ricardsl7.github.io/other/', 'http://growlab.cc/', 'javascript:alert(1)', 'https://user:pw@growlab.cc/', '//growlab.cc/', ''])
+    ok(!ok2(u), 'aizliegts: ' + u);
+  ok(ts.includes('const retOk = returnUrlOk(ret);') && !ts.includes('ret.startsWith('), 'ride-pay lieto returnUrlOk');
 });
 
 test('21.12 audits Nr. 29: kļūdu žurnāla tīrītājs aizvieto UUID (lietotnē un serverī — vienādi)', () => {
@@ -2141,403 +2510,34 @@ test('21.12 audits Nr. 7 (lēmums 23.12): šoferis nevar dzēst kontu, kamēr at
   }
 });
 
-test('21.12 audits Nr. 25: CI — Chromium bez trešo pušu apt avotiem; darbības uz Node 24', () => {
-  const root = path.join(__dirname, '..'), wfDir = path.join(root, '.github', 'workflows');
-  const wfs = fs.readdirSync(wfDir).filter(f => f.endsWith('.yml')).map(f => [f, fs.readFileSync(path.join(wfDir, f), 'utf8')]);
-  for (const [f, w] of wfs) ok(!w.includes('--with-deps'), f + ': nav `playwright install --with-deps` (apt update visiem avotiem)');
-  const t = wfs.find(([f]) => f === 'tests.yml')[1];
-  eq(t.split('bash tools/ci-browser.sh').length - 1, t.split('npm install --no-save --no-package-lock playwright@').length - 1, 'tests.yml: katrs pārlūka darbs — tools/ci-browser.sh');
-  ok(t.split('bash tools/ci-browser.sh').length - 1 >= 2, 'vismaz map un e2e');
-  // Pirmās major versijas ar runs.using: node24 (Node 20 darbības GitHub atzīmē kā novecojušas)
-  const MIN = { 'actions/checkout': 5, 'actions/setup-node': 5, 'actions/setup-java': 5, 'actions/upload-artifact': 6, 'actions/download-artifact': 7,
-    'actions/cache/restore': 5, 'actions/cache/save': 5, 'actions/configure-pages': 6, 'actions/deploy-pages': 5, 'actions/upload-pages-artifact': 5 };
-  let n = 0;
-  for (const [f, w] of wfs) for (const m of w.matchAll(/uses: ([\w./-]+)@v(\d+)/g)) {
-    if (m[1] in MIN) { n++; ok(Number(m[2]) >= MIN[m[1]], f + ': ' + m[1] + '@v' + m[2] + ' — Node 20'); }
-  }
-  ok(n >= 25, 'pārbaudītas darbības: ' + n);
-  for (const [f, w] of wfs) for (const m of w.matchAll(/node-version: (\d+)/g)) ok(Number(m[1]) >= 22, f + ': node-version ' + m[1] + ' (Node 20 — EOL)');
-  // Skripts: trešo pušu avoti malā, Ubuntu paliek; tikai Chromium atkarības (bez sudo / apt — CZ_DRY)
-  const os = require('os'), cp = require('child_process');
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apt-')), off = path.join(d, 'off'), src = path.join(d, 'src'); fs.mkdirSync(src);
-  for (const x of ['ubuntu.sources', 'microsoft-prod.list', 'azure-cli.sources']) fs.writeFileSync(path.join(src, x), '');
-  const out = cp.execFileSync('bash', [path.join(root, 'tools', 'ci-browser.sh')], { env: { ...process.env, CZ_APT_DIR: src, CZ_APT_OFF: off, CZ_DRY: '1' }, encoding: 'utf8' });
-  eq(fs.readdirSync(src).join(), 'ubuntu.sources', 'Ubuntu avots paliek');
-  eq(fs.readdirSync(off).sort().join(), 'azure-cli.sources,microsoft-prod.list', 'trešo pušu avoti nolikti malā');
-  ok(out.includes('DRY: retry npx playwright install chromium') && out.includes('DRY: retry npx playwright install-deps chromium'), 'pārlūks un tikai Chromium atkarības, ar atkārtojumiem');
-  ok(out.indexOf('microsoft-prod.list') < out.indexOf('install-deps'), 'avoti malā pirms apt');
-  fs.rmSync(d, { recursive: true, force: true });
+test('21.12 audits Nr. 23: b1-read — izmēra robeža arī bez content-length (straume)', async () => {
+  const sh = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', '_shared', 'b1-gemini.ts'), 'utf8');
+  const strip = require('module').stripTypeScriptTypes, warn = process.emitWarning; process.emitWarning = () => {};
+  let js; try { js = strip(sh.match(/export async function readLimited[\s\S]*?\n\}\n/)[0].replace('export ', '')); } finally { process.emitWarning = warn; }
+  const readLimited = new Function(js + '\nreturn readLimited;')();
+  let pulled = 0;
+  const chunked = (n, size) => new Request('https://x.test/', { method: 'POST', duplex: 'half', body: new ReadableStream({
+    pull(c) { if (pulled >= n) return c.close(); pulled++; c.enqueue(new Uint8Array(size)); } }) });
+  ok(!new Request('https://x.test/', { method: 'POST', duplex: 'half', body: new ReadableStream({ start(c) { c.close(); } }) }).headers.get('content-length'), 'straumei nav content-length');
+  pulled = 0; eq(await readLimited(chunked(100, 64 * 1024), 1_000_000), null, '6,5 MB bez content-length → null (413)');
+  ok(pulled < 20, 'pārtrauc drīz pēc robežas, nevis lasa visu: ' + pulled + ' gabali');
+  pulled = 0; const okb = await readLimited(chunked(4, 1000), 1_000_000);
+  eq(okb && okb.byteLength, 4000, 'mazs ķermenis — nolasīts viss');
+  const ts = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'b1-read', 'index.ts'), 'utf8');
+  ok(ts.includes('raw = await readLimited(req, B1_MAX_BYTES * 1.4 + 1000)') && !ts.includes('await req.json()'), 'b1-read lieto readLimited, ne req.json()');
 });
 
-test('21.12 audits Nr. 28: CI — pārlūka testi divos paralēlos darbos; neviens tests nepazūd; deploy gaida visus', () => {
-  const root = path.join(__dirname, '..'), t = fs.readFileSync(path.join(root, '.github', 'workflows', 'tests.yml'), 'utf8');
-  // Darbi: teksts starp „\n  <id>:\n” virsrakstiem
-  const jt = t.slice(t.indexOf('\njobs:\n')), jobs = {}, re = /\n  ([a-z0-9_-]+):\n/g; let m;
-  const idx = []; while ((m = re.exec(jt))) idx.push([m[1], m.index]);
-  idx.forEach(([id, i], k) => { jobs[id] = jt.slice(i, k + 1 < idx.length ? idx[k + 1][1] : jt.length); });
-  ok(jobs.map && jobs.ui, 'darbi map un ui');
-  // Katrs pārlūka tests (guardedLaunch) tiek palaists kādā darbā — sadalot neviens nepazūd
-  const browserTests = fs.readdirSync(__dirname).filter(f => f.endsWith('.js') && f !== 'prod-guard.js' && f !== 'run.js' && fs.readFileSync(path.join(__dirname, f), 'utf8').includes('guardedLaunch(chromium, '));
-  for (const f of browserTests) {
-    if (['first-open.js', 'prod-guard.js'].includes(f)) continue;
-    ok(t.includes('node tests/' + f + ' '), f + ': palaists CI');
-  }
-  // Smagākie testi sadalīti: map — karte/bezsaiste/būvētā vietne; ui — navigācija un saskarne
-  for (const f of ['map-smoke.js', 'offline-smoke.js']) ok(jobs.map.includes('node tests/' + f), 'map: ' + f);
-  for (const f of ['nav-lag.js', 'landscape-smoke.js', 'outage-smoke.js', 'ui-fit.js', 'gate-fit.js', 'drive-lock-smoke.js', 'ask-smoke.js', 'mly-smoke.js']) {
-    ok(jobs.ui.includes('node tests/' + f) && !jobs.map.includes('node tests/' + f), 'ui (ne map): ' + f);
-  }
-  ok(jobs.ui.includes('timeout-minutes: 20') && jobs.ui.includes('bash tools/ci-browser.sh'), 'ui: tas pats budžets un pārlūka uzstādīšana');
-  const needs = (jobs.deploy.match(/needs: \[([^\]]+)\]/) || [])[1].split(',').map(x => x.trim());
-  for (const id of Object.keys(jobs).filter(j => j !== 'deploy')) ok(needs.includes(id), 'deploy gaida ' + id);
-});
-
-test('21.12 audits Nr. 2: veikals sūta vietu tikai ar kontu un tikai atverot veikalu (politika — „Bez konta šī vieta netiek sūtīta”)', async () => {
-  const vm = require('vm');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8').replace(/if \(typeof module[\s\S]*$/m, '');
-  const run = async (session, fn) => {
-    const calls = [], store = {};
-    const ctx = {
-      calls, console: { warn() {} }, Date, Math, JSON, Promise, isFinite, Intl, setTimeout() { return 0; }, clearTimeout() {}, setInterval() { return 0; }, clearInterval() {},
-      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
-      state: { me: { lat: 56.95123, lng: 24.11456 } },
-      czAuthGet: () => ({ hasSession: () => session, userId: session ? 'u1' : null }),
-      reportsApi: { shopGet: async (tz, loc) => { calls.push(loc || null); return { day: '2026-12-21', now: new Date().toISOString(), next_at: new Date(Date.now() + 3600e3).toISOString(), items: [] }; } },
-      document: { getElementById: () => null, addEventListener() {} }, $: () => null,
-    };
-    vm.createContext(ctx);
-    vm.runInContext(src, ctx);
-    await vm.runInContext('(' + fn + ')()', ctx);
-    return calls;
-  };
-  // Bez konta — nekad vietas (arī atverot veikalu)
-  eq(JSON.stringify(await run(false, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,null]', 'bez konta: shop_get bez vietas');
-  // Ar kontu: startā / pusnaktī / atgriežoties — bez vietas; atverot veikalu — aptuvena vieta (~1 km)
-  eq(JSON.stringify(await run(true, 'async () => { await shopLoad(); await shopLoad({ open: true }); }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: vieta tikai atverot veikalu');
-  // Ar kontu: fonā ielāde bez vietas vēl notiek, lietotājs atver veikalu — pēc tam vēlreiz ar vietu
-  eq(JSON.stringify(await run(true, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null,{"lat":56.95,"lng":24.11}]', 'ar kontu: atvēršana fona ielādes laikā — vēlreiz ar vietu');
-  // Bez konta tas pats gadījums — otrs pieprasījums netiek sūtīts
-  eq(JSON.stringify(await run(false, 'async () => { const a = shopLoad(); const b = shopLoad({ open: true }); await a; await b; }')), '[null]', 'bez konta: atvēršana fona ielādes laikā — bez otra pieprasījuma');
-  // Automātiskās ielādes (starts, pusnakts, visibilitychange, konta maiņa) — bez { open }
-  const sh = fs.readFileSync(path.join(__dirname, '..', 'shop.js'), 'utf8');
-  ok(sh.includes('const start = () => { shopLoad().then(() => shopStreak()); };') && sh.includes("shop.dayTimer = setTimeout(() => { shopLoad().then(") && sh.includes("if (Date.parse(shop.data.next_at) <= shopNow()) shopLoad().then("), 'starts, pusnakts, atgriešanās — bez vietas');
-  ok(sh.includes("shopLoad({ open: true }).then(() => { if (!$('garageSheet').hidden) shopApplyView(); });"), 'Garāžas atvēršana — ar vietu (ja ir konts)');
-  // Īpašnieka lēmums A (22.12): bez konta maiņa pēc UTC — taimeris rāda maiņas brīdi telefona laikā
-  const tz0 = process.env.TZ; process.env.TZ = 'Europe/Riga';
-  try {
-    const L = vm.runInNewContext(sh.replace(/if \(typeof module[\s\S]*$/m, '') + ';shopLocalTime', { Intl, Date, Number, localStorage: { getItem: () => null } });
-    eq(L(Date.parse('2026-12-22T00:00:00Z')), '02:00', 'UTC pusnakts Rīgā ziemā — 02:00');
-    eq(L(Date.parse('2026-12-21T22:00:00Z')), '00:00', 'Rīgas pusnakts — 00:00 (tad teksts kā agrāk)');
-  } finally { if (tz0 === undefined) delete process.env.TZ; else process.env.TZ = tz0; }
-  ok(sh.includes("at && at !== '00:00' ? `Jauns piedāvājums ${at} (pēc ${shopClock(ms)})` : `Jauns piedāvājums pēc ${shopClock(ms)}`"), 'taimeris: „Jauns piedāvājums 02:00 (pēc …)”, telefona pusnaktī — kā agrāk');
-  ok(fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8').includes('"Jauns piedāvājums {*} (pēc {*})": "New offer at {*} (in {*})"'), 'EN tulkojums');
-});
-
-test('21.12 audits Nr. 1: mūsu serverim — apgabals režģī (~1 km / radariem ~10 km), nevis precīzs GPS punkts', async () => {
-  const grid = G('czGridBox'), B = G('reportBBox');
-  const onGrid = (v, st) => Math.abs(v / st - Math.round(v / st)) < 1e-6;
-  // Režģis uz āru: aptver sākotnējo, malas — 0,01° daudzkārtņi
-  const g = grid([56.95123, 24.11456, 56.95623, 24.12156]);
-  ok(g[0] <= 56.95123 && g[1] <= 24.11456 && g[2] >= 56.95623 && g[3] >= 24.12156 && g.every(v => onGrid(v, 0.01)), 'czGridBox — uz āru, 0,01°: ' + g.join(','));
-  eq(JSON.stringify(grid([-33.861, -74.009, -33.85, -73.99])), JSON.stringify([-33.87, -74.01, -33.85, -73.99]), 'negatīvas koordinātas; jau režģī — nemaina');
-  eq(grid([89.999, 0, 90, 1])[2], 90, 'pie pola ≤ 90');
-  // Ziņojumi: karte seko braucējam (centrs = GPS) → serveris saņem tikai režģa malas; tas pats rezultāts ±0,5 km kustībā
-  const me = [56.95123, 24.11456], view = (la, lo) => ({ s: la - 0.004, w: lo - 0.007, n: la + 0.004, e: lo + 0.007 });
-  const [a] = B(view(...me)), [b] = B(view(me[0] + 0.0003, me[1] + 0.0004));
-  ok([a.min_lat, a.min_lng, a.max_lat, a.max_lng].every(v => onGrid(v, 0.01)), 'report_list malas — režģī: ' + JSON.stringify(a));
-  ok(Math.abs((a.min_lat + a.max_lat) / 2 - me[0]) > 0.0005 || Math.abs((a.min_lng + a.max_lng) / 2 - me[1]) > 0.0005, 'centrs nav precīzais GPS punkts');
-  eq(JSON.stringify(a), JSON.stringify(b), '30 m tālāk — tas pats pieprasījums (vieta nav nolasāma)');
-  const [far] = B({ s: 50, w: 10, n: 65, e: 40 });
-  ok(far.max_lat - far.min_lat < 3 && far.max_lng - far.min_lng < 8, 'tālu attālinot — joprojām < 3° × 8° (report_list robeža)');
-  const fj = B({ s: -18, w: 179.8, n: -17.6, e: 180.3 });
-  ok(fj.length === 2 && fj[0].max_lng === 180 && fj[1].min_lng === -180, 'Fidži — joprojām divi apgabali');
-  // Radari: centrs 0,1° režģī
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
-  const fn = app.match(/async function radarListAround\([\s\S]*?\n}\n/)[0];
-  const calls = [], rctx = vm.createContext({ Math, Promise, String, czBboxSplit: G('czBboxSplit'), radarShared: {}, radarRpc: async (n, a) => { calls.push(a); return []; } });
-  vm.runInContext(fn, rctx);
-  await vm.runInContext('radarListAround', rctx)(56.95123, 24.11456);
-  const r = calls[0];
-  ok(Math.abs((r.min_lat + r.max_lat) / 2 - 57.0) < 1e-6 && Math.abs((r.min_lng + r.max_lng) / 2 - 24.1) < 1e-6 && r.max_lat - r.min_lat < 3, 'radar_list_area — centrs 57,0 / 24,1 (0,1°): ' + JSON.stringify(r));
-  // Sastrēgumi: kartes apgabals un maršruta apgabals — režģī, < 0,6° (traffic_now robeža)
-  const tr = fs.readFileSync(path.join(__dirname, '..', 'traffic-gl.js'), 'utf8');
-  ok(tr.includes("if (typeof czGridBox === 'function') fbox = czGridBox(fbox);") && tr.includes('box[0] - pad + 0.57)'), 'sastrēgumu karte — režģī, ≤ 0,57° + režģis');
-  const tf = tr.match(/async function trafficForRoutes\([\s\S]*?\n}\n/)[0], boxes = [];
-  const tctx = vm.createContext({ Math, czGridBox: grid, trafficCfg: {}, trFetch: async bx => { boxes.push(bx); return new Map(); } });
-  vm.runInContext(tf, tctx);
-  await vm.runInContext('trafficForRoutes', tctx)([{ coords: [[24.11456, 56.95123], [24.5123, 57.3456]] }]);
-  ok(boxes[0].every(v => onGrid(v, 0.01)) && boxes[0][0] <= 56.95123 - 0.002 && boxes[0][2] - boxes[0][0] < 0.6, 'maršruta apgabals — režģī (sākums = tava vieta): ' + boxes[0].join(','));
-  await vm.runInContext('trafficForRoutes', tctx)([{ coords: [[24.0, 56.0], [24.0, 56.57]] }]);
-  eq(boxes.length, 1, 'maršruts > 0,56° — nepieprasa (citādi serveris atteiktu)');
-});
-
-test('21.12 audits Nr. 9: Nominatim — meklēšanas apgabals 0,1° režģī (~10 km), nevis tava vieta', async () => {
-  const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
-  const fn = app.match(/async function searchNominatim\([\s\S]*?\n}\n/)[0];
-  const urls = [], keys = [];
-  const c = vm.createContext({ Math, encodeURIComponent, state: { me: { lat: 56.95123, lng: 24.11456 } }, map: null, CZ_SERVICES: { nominatim: 'https://n.test' },
-    czLang: () => 'lv', nominatimItem: x => x, fetchJson: async u => { urls.push(u); return []; },
-    cachedJson: async (b, k, t, f) => { keys.push(k); return f(); } });
-  vm.runInContext(fn, c);
-  const S = vm.runInContext('searchNominatim', c);
-  await S('Brīvības iela 1');
-  const vb = new URL(urls[0]).searchParams.get('viewbox').split(',').map(Number);
-  eq(JSON.stringify(vb), JSON.stringify([23.7, 57.25, 24.5, 56.75]), 'viewbox ap 57,0 / 24,1 (0,1° režģis): ' + vb.join(','));
-  ok(new URL(urls[0]).searchParams.get('bounded') === '0', 'bounded=0 — rezultātus neierobežo (tikai priekšroka)');
-  c.state.me = { lat: 56.98, lng: 24.13 }; await S('Brīvības iela 1');
-  eq(urls[1], urls[0], '3 km tālāk — tas pats pieprasījums (vieta nav nolasāma)');
-  c.state.me = null; c.map = { getCenter: () => ({ lat: -33.8678, lng: 151.2073 }) }; await S('George St');
-  eq(new URL(urls[2]).searchParams.get('viewbox'), '150.80,-33.65,151.60,-34.15', 'bez GPS — kartes centrs, arī 0,1° režģī (Sidneja)');
-});
-
-test('21.12 audits Nr. 5: radari nerādās, kamēr valsts nav zināma (robežas nav ielādētas); pēdējā zināmā valsts tuvumā — tās noteikumi', () => {
-  const mk = () => {
-    const store = {};
-    const c = vm.createContext({ Math, JSON, Number, Object, Array, Promise, console,
-      CZ_COUNTRY_DATA: require('../data/countries.js').CZ_COUNTRY_DATA, CZ_COUNTRY_NO_AUTOLOAD: true,
-      localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } });
-    c.window = c; c.document = {};
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'country.js'), 'utf8').replace(/\nif \(typeof module[\s\S]*$/, '\n'), c);
-    return { c, store, R: n => vm.runInContext(n, c) };
-  };
-  const borders = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'borders.json'), 'utf8'));
-  const { R, store } = mk(), A = R('czEnforcementAllowed');
-  // Pirms robežām (pirmā atvēršana, nav saglabātas valsts): Berlīnē un Rīgā — radari nerādās (agrāk Berlīnē — true)
-  ok(!A('camera', 52.52, 13.40), 'Berlīne pirms robežām — radari nerādās');
-  ok(!A('camera', 56.95, 24.11), 'Rīga pirms robežām, bez saglabātās valsts — vēl nerādās (dažas sekundes)');
-  ok(!A('police', 56.95, 24.11), 'policija pirms robežām — kā līdz šim nerādās');
-  // Robežas ielādētas → GPS punkts Rīgā nosaka valsti un to atceras ierīcē (tikai kods un vesels grāds)
-  R('czCountryIndex')(borders);
-  R('czCountryOnFix')(56.9512, 24.1133);
-  ok(A('camera', 56.95, 24.11), 'Rīga ar robežām — radari');
-  eq(store['cz.country.last'], JSON.stringify({ c: 'LV', lat: 57, lng: 24 }), 'ierīcē: valsts kods un vieta veselos grādos');
-  // Nākamā atvēršana: robežas vēl nav, bet pēdējā valsts LV un esi tuvumā → radari uzreiz
-  const n = mk(); n.store['cz.country.last'] = store['cz.country.last'];
-  ok(n.R('czEnforcementAllowed')('camera', 56.95, 24.11), 'nākamā atvēršana Rīgā — radari uzreiz (pēdējā valsts LV)');
-  ok(!n.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'atvērts Berlīnē ar saglabātu LV (> 2° tālu) — nerādās, līdz robežas ielādētas');
-  const d = mk(); d.store['cz.country.last'] = JSON.stringify({ c: 'DE', lat: 53, lng: 13 });
-  ok(!d.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'pēdējā valsts DE — nerādās');
-  // Robežas ielādētas, punkts jūrā — kā līdz šim (radari, policija nē)
-  d.R('czCountryIndex')(borders);
-  ok(d.R('czEnforcementAllowed')('camera', 40, -40) && !d.R('czEnforcementAllowed')('police', 40, -40), 'okeāns ar robežām — kā līdz šim');
-  ok(!d.R('czEnforcementAllowed')('camera', 52.52, 13.40), 'Berlīne ar robežām — nerādās');
-});
-
-test('21.12 audits Nr. 16: antimeridiāns — Braucieni (ride_requests_open) un B3 (sign_check_list) divos apgabalos', async () => {
-  const L = G('czLngBounds');
-  const lb = L([179.9, -179.95, 179.95]);
-  ok(Math.abs(lb[0] - 179.9) < 1e-9 && Math.abs(lb[1] - 180.05) < 1e-9, 'maršruts pāri 180° — īsais loks (ne visa pasaule): ' + lb.join(','));
-  eq(JSON.stringify(L([24.1, 24.5, 23.9])), JSON.stringify([23.9, 24.5]), 'parasts — min / max');
-  ok(Math.abs(L([-179.9, 179.9])[1] - L([-179.9, 179.9])[0] - 0.2) < 1e-9, 'otrā virzienā arī 0,2°');
-  // Braucieni: SupabaseRideStore.openRequests sadala apgabalu un apvieno (bez dublikātiem)
-  const calls = [], fake = { _openRequests: async (box) => { calls.push(box); return box.w < 0 ? [{ id: 'b' }, { id: 'a' }] : [{ id: 'a' }]; } };
-  const open = G('SupabaseRideStore').prototype.openRequests;
-  const rows = await open.call(fake, { s: -18.1, n: -17.9, w: 179.9, e: 180.07 }, 'share');
-  eq(calls.length, 2, 'Fidži — divi pieprasījumi');
-  ok(calls.every(b => b.w <= b.e && b.w >= -180 && b.e <= 180), 'katrs w ≤ e, ±180: ' + JSON.stringify(calls));
-  eq(rows.map(r => r.id).sort().join(), 'a,b', 'rezultāti kopā bez dublikātiem');
-  calls.length = 0; await open.call(fake, { s: 56.9, n: 57, w: 24, e: 24.2 }, 'share');
-  eq(JSON.stringify(calls), JSON.stringify([{ s: 56.9, w: 24, n: 57, e: 24.2 }]), 'Rīga — viens pieprasījums kā agrāk');
-  // B3: scLoadList — kartes apgabals 179,9…180,1 (MapLibre) → divi sign_check_list pieprasījumi
-  const sc = fs.readFileSync(path.join(__dirname, '..', 'sign-check.js'), 'utf8');
-  const fn = sc.match(/async function scLoadList\(\) \{[\s\S]*?\n\}\n/)[0];
-  const got = [];
-  const c = vm.createContext({ Math, JSON, Promise, czBboxSplit: G('czBboxSplit'), scState: { off: false, status: new Map(), listKey: '' }, scApply() {},
-    map: { getZoom: () => 15, getBounds: () => ({ getSouth: () => -18.05, getNorth: () => -17.95, getWest: () => 179.95, getEast: () => 180.05 }) },
-    reportsApi: { signCheckList: async b => { got.push(b); return [{ sign_key: 'k' + got.length, status: 'hidden' }]; } }, czIsPreview: () => false });
-  vm.runInContext(fn, c);
-  await vm.runInContext('scLoadList', c)();
-  eq(got.length, 2, 'B3: divi apgabali');
-  ok(got.every(b => b.min_lng <= b.max_lng && b.max_lng - b.min_lng <= 2 && b.max_lng <= 180 && b.min_lng >= -180), 'B3: katrs derīgs servera robežām: ' + JSON.stringify(got));
-  eq(c.scState.status.size, 2, 'B3: abu apgabalu statusi kopā');
-});
-
-test('21.12 audits Nr. 17: atgādinājuma paziņojums un kalendārs lietotāja valodā (ārpus lapas — czT)', () => {
-  const pg = fs.readFileSync(path.join(__dirname, '..', 'park-gl.js'), 'utf8');
-  const pick = re => pg.match(re)[0];
-  // B1 (21.12): vairāki atgādinājumi — parkReminders / parkCarRems (ja ir), parkIcs ar events
-  const b1 = pg.includes('function parkCarRems(');
-  const src = [pick(/const parkTr = [^\n]*\n/), pick(/function parkReminderText\(car\) \{[\s\S]*?\n\}\n/), pick(/function parkFire\(car\) \{[\s\S]*?\n\}\n/), pick(/function parkCalendar\(p\) \{[\s\S]*?\n\}\n/)]
-    .concat(b1 ? [pick(/function parkReminders\(v\) \{[\s\S]*?\n\}\n/), pick(/function parkCarRems\(car\) \{[\s\S]*?\n\}\n/)] : []).join('');
-  const notes = [], ics = [];
-  const c = vm.createContext({ Date, Math, setTimeout() {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, Blob: function () {},
-    document: { createElement: () => ({ click() {}, remove() {} }), body: { appendChild() {} } }, navigator: {},
-    window: { Notification: true }, Notification: Object.assign(function (t, o) { notes.push([t, o.body]); }, { permission: 'granted' }),
-    parkStore() {}, parkToast() {}, parkUpdateCarChip() {}, parkShowCar() {}, parkRender() {}, parkArmReminder() {}, pkWhen: () => '07:15', parkIcs: o => { for (const e of o.events || [o]) ics.push([e.title, e.text]); return ''; },
-    czT: s => ({ 'Ceļa Zīmes — mašīna': 'Ceļa Zīmes — car', 'No 07:15 mašīnu te atstāt nedrīkst. Pārliec to!': "From 07:15 the car can't be left here. Move it!",
-      'Pārliec mašīnu': 'Move the car', 'No 07:15 te stāvēt aizliegts.': 'Parking here is prohibited from 07:15.' })[s] || s });
-  vm.runInContext(src, c);
-  vm.runInContext('parkFire', c)(b1 ? { until: Date.now() + 3600e3, remindAt: Date.now() - 1000 } : { until: Date.now() + 3600e3 });
-  eq(JSON.stringify(notes), JSON.stringify([['Ceļa Zīmes — car', "From 07:15 the car can't be left here. Move it!"]]), 'paziņojums angliski');
-  vm.runInContext('parkCalendar', c)({ lat: 56.95, lng: 24.1, verdict: { remindAt: new Date(Date.now() + 3600e3), until: new Date(Date.now() + 7200e3) } });
-  eq(JSON.stringify(ics), JSON.stringify(b1 ? [['Move the car', "From 07:15 the car can't be left here. Move it! · Ceļa Zīmes"]] : [['Move the car', 'Parking here is prohibited from 07:15. Ceļa Zīmes']]), 'kalendārs angliski');
-  // Vārdnīcās ir šie teksti (EN / RU)
-  for (const f of ['i18n-en.js', 'i18n-ru.js']) { const d = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    for (const k of ['"Ceļa Zīmes — mašīna"', '"No {*} mašīnu te atstāt nedrīkst. Pārliec to!"', '"Laiks pārlikt mašīnu."', '"Pārliec mašīnu"'].concat(b1 ? [] : ['"No {*} te stāvēt aizliegts."'])) ok(d.includes(k + ':'), f + ': ' + k); }
-});
-
-test('21.12 audits Nr. 19: ride-pay atgriešanās adrese — pēc URL daļām (nevis startsWith)', () => {
-  const ts = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'ride-pay', 'index.ts'), 'utf8');
-  const apps = ts.match(/const APP_URLS = [^\n]*/)[0].replace(/;\s*\/\/.*$/, ';');
-  const m = ts.match(/\/\/ <return-url>[^\n]*\n([\s\S]*?)\/\/ <\/return-url>/);
-  const strip = require('module').stripTypeScriptTypes;
-  const warn = process.emitWarning; process.emitWarning = () => {};
-  let js; try { js = strip(apps + '\n' + m[1].replace(/^\/\/[^\n]*\n/gm, '')); } finally { process.emitWarning = warn; }
-  const ok2 = new Function(js + '\nreturn returnUrlOk;')();
-  for (const u of ['https://growlab.cc/?ride=1', 'https://www.growlab.cc/', 'https://ricardsl7.github.io/cela-zimes-preview/index.html#x', 'http://localhost:8080/', 'http://127.0.0.1:5500/a'])
-    ok(ok2(u), 'atļauts: ' + u);
-  for (const u of ['http://localhost:@evil.example/x', 'https://growlab.cc@evil.example/', 'https://growlab.cc.evil.example/', 'https://evil.example/https://growlab.cc/',
-    'https://ricardsl7.github.io/other/', 'http://growlab.cc/', 'javascript:alert(1)', 'https://user:pw@growlab.cc/', '//growlab.cc/', ''])
-    ok(!ok2(u), 'aizliegts: ' + u);
-  ok(ts.includes('const retOk = returnUrlOk(ret);') && !ts.includes('ret.startsWith('), 'ride-pay lieto returnUrlOk');
-});
-
-test('21.12 audits Nr. 24: Braucieni — 18+ apstiprinājums pirms konta un datiem', async () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'rides-ui.js'), 'utf8');
-  const fn = name => { const i = ui.indexOf((name.startsWith('async ') ? '' : 'function ') + name + '('); ok(i >= 0, name); return ui.slice(i, ui.indexOf('\n}\n', i) + 2); };
-  const mem = {}, ls = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
-  let made = 0;
-  const rides = { ready: true, store: { hasAccount: () => made > 0, ensureAccount: async () => { made++; } } };
-  const env = new Function('rides', 'localStorage', 'ridesRender', 'ridesRefresh', 'ridesSignedOut',
-    "const RIDES_ADULT_KEY = 'cz.rides.adult';\n" + fn('ridesAdultOk') + fn('ridesAdultSave') + fn('async function ridesEnsureAccount').replace(/^async function /, 'async function ')
-    + '\nreturn { ridesAdultOk, ridesAdultSave, ridesEnsureAccount };');
-  const E = env(rides, ls, () => {}, async () => {}, () => false);
-  eq(E.ridesAdultOk(), false, 'sākumā — nav apstiprināts');
-  await E.ridesEnsureAccount();
-  eq(made, 0, 'bez 18+ konts netiek veidots');
-  E.ridesAdultSave();
-  eq(mem['cz.rides.adult'], '1', 'apstiprinājums saglabāts ierīcē');
-  await E.ridesEnsureAccount();
-  eq(made, 1, 'pēc 18+ — konts kā parasti');
-  const E2 = env({ store: rides.store }, ls, () => {}, async () => {}, () => false);
-  eq(E2.ridesAdultOk(), true, 'nākamreiz (jauna sesija) vairs nejautā');
-  const broken = { getItem: () => { throw new Error('private'); }, setItem: () => { throw new Error('private'); } }, r3 = { store: rides.store };
-  const E3 = env(r3, broken, () => {}, async () => {}, () => false);
-  eq(E3.ridesAdultOk(), false, 'privātais režīms: nav apstiprināts'); E3.ridesAdultSave(); eq(E3.ridesAdultOk(), true, 'privātais režīms: šai sesijai derīgs');
-  const open = fn('ridesOpen'), render = fn('ridesRender');
-  ok(open.indexOf('if (!ridesAdultOk()) return;') > 0 && open.indexOf('if (!ridesAdultOk()) return;') < open.indexOf('ridesEnsureAccount()'), 'ridesOpen: pirms konta/datiem — 18+');
-  ok(render.indexOf('ridesAdultView()') > 0 && render.indexOf('ridesAdultView()') < render.indexOf('ridesAccountView()') && render.indexOf('ridesAdultView()') < render.indexOf('ridesProfileForm()'), 'ridesRender: rūtiņa pirms konta un profila');
-  const view = fn('ridesAdultView');
-  ok(view.includes("type: 'checkbox'") && view.includes('disabled: true') && view.includes('go.disabled = !box.checked') && view.includes("href: 'terms.html'"), 'rūtiņa; „Turpināt” tikai ar atzīmi; saite uz noteikumiem');
-  const en = fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8'), ru = fs.readFileSync(path.join(__dirname, '..', 'i18n-ru.js'), 'utf8');
-  for (const k of ['Kopbraucieni un maksājumi — no 18 gadiem', 'Man ir vismaz 18 gadu', 'Turpināt']) ok(en.includes('"' + k + '"') && ru.includes('"' + k + '"'), 'EN/RU: ' + k);
-  const e2e = fs.readFileSync(path.join(__dirname, 'e2e', 'rides-flow.js'), 'utf8');
-  ok(e2e.includes("'#rAdult'") && e2e.includes('konts izveidots pirms 18+ apstiprinājuma'), 'e2e: 18+ solis abiem cilvēkiem');
-});
-
-testLate('21.12 audits Nr. 32: bezsaistē — otras tēmas stils no ierīces, fona saglabāšana, godīgs paziņojums', async () => {
-  const B = require('../basemap-gl.js'), f0 = global.fetch, c0 = global.caches, e0 = console.error, n0 = Object.getOwnPropertyDescriptor(global, 'navigator');
-  const setNav = v => Object.defineProperty(global, 'navigator', { value: v, configurable: true, writable: true });
-  console.error = () => {};
-  const style = name => ({ version: 8, name, sprite: 'https://tiles.openfreemap.org/sprites/ofm_f384/ofm', glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' } },
-    layers: [{ id: 'l1', type: 'symbol', source: 'openmaptiles', layout: { 'text-font': ['Noto Sans Regular'], 'text-field': '{name}' } },
-      { id: 'l2', type: 'symbol', source: 'openmaptiles', layout: { 'text-font': ['Noto Sans Bold', 'Noto Sans Regular'] } }] });
-  const store = new Map();
-  const cacheApi = { open: async n => ({ match: async u => (n === 'cz-tiles-v1' && store.has(u) ? { ok: true, json: async () => store.get(u) } : undefined) }) };
-  try {
-    // 1) Izvēlētā (tumšā) nav pieejama, gaišā ir ierīcē → gaišā vektoru karte, nevis klasiskā (tumšs ekrāns)
-    global.fetch = async () => { throw new TypeError('Failed to fetch'); };
-    global.caches = cacheApi;
-    store.set(B.BASEMAP_STYLES.light.url, style('positron'));
-    let r = await B.loadBasemapStyle('dark');
-    ok(r.vector === true && r.theme === 'light' && r.alt === true && r.style.name === 'positron', 'tumšās nav → saglabātā gaišā: ' + JSON.stringify([r.theme, r.vector]));
-    // 2) Otras tēmas arī nav → klasiskā (kā līdz šim); bez tīkla gaidīšanas (tikai ierīces kešs)
-    store.clear();
-    r = await B.loadBasemapStyle('dark');
-    ok(r.vector === false && r.style === B.CLASSIC_STYLE, 'nav nevienas → klasiskā');
-    // Tīkls „karājas”: otrā tēma netiek gaidīta no tīkla (tikai Cache API)
-    let calls = 0; global.fetch = (u, o) => { calls++; return new Promise((_, rej) => { if (o && o.signal) o.signal.addEventListener('abort', () => rej(new Error('abort'))); }); };
-    const t0 = Date.now(); r = await B.loadBasemapStyle('light', 60);
-    ok(r.vector === false && calls === 1 && Date.now() - t0 < 1000, 'karājas → 1 tīkla pieprasījums, tad uzreiz klasiskā');
-    delete global.caches;
-    r = await B.loadBasemapStyle('light', 60);
-    ok(r.vector === false, 'bez Cache API (Android) → klasiskā, bez kļūdas');
-    // 3) Fona saglabāšana: otras tēmas stils, ikonas (@2x pēc ekrāna), burti — tās pašas adreses, ko pieprasa MapLibre
-    const got = [];
-    global.fetch = async u => { got.push(u); return { ok: true, json: async () => style('positron') }; };
-    setNav({ onLine: true });
-    B.CZ_BASEMAP_WARM.done.clear();
-    const w = await B.basemapWarm('dark');
-    ok(got[0] === B.BASEMAP_STYLES.light.url, 'vispirms gaišais stils');
-    ok(got.includes('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.json') && got.includes('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.png'), 'ikonas');
-    ok(got.includes('https://tiles.openfreemap.org/fonts/Noto Sans Regular/0-255.pbf') && got.includes('https://tiles.openfreemap.org/fonts/Noto Sans Bold,Noto Sans Regular/256-511.pbf'), 'burti (ar komatu, kā MapLibre; ā č ē…)');
-    ok(!got.some(u => u.includes('/planet')), 'flīzes neielādē (kopīgas abām tēmām)');
-    eq(w.length, got.length, 'visas veiksmīgās');
-    got.length = 0; await B.basemapWarm('dark'); eq(got.length, 0, 'vienreiz sesijā');
-    B.CZ_BASEMAP_WARM.done.clear(); setNav({ onLine: false }); await B.basemapWarm('light'); eq(got.length, 0, 'bez interneta — neko');
-    setNav({ onLine: true }); global.fetch = async () => { throw new Error('x'); };
-    B.CZ_BASEMAP_WARM.done.clear(); await B.basemapWarm('light'); ok(!B.CZ_BASEMAP_WARM.done.has('dark'), 'neizdevās → nākamreiz mēģinās vēlreiz');
-    eq((await B.basemapWarm('classic')).length, 0, 'klasiskajai — nav otras tēmas');
-  } finally { global.fetch = f0; if (c0) global.caches = c0; else delete global.caches; console.error = e0; Object.defineProperty(global, 'navigator', n0 || { value: undefined, configurable: true, writable: true }); }
-  // 4) Paziņojums: flīžu nav → godīgi; flīze ielādējās vai internets atpakaļ → kā līdz šim
-  const P = require('../pwa.js');
-  const el = { hidden: true, textContent: '', style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, getBoundingClientRect: () => ({ bottom: 0, height: 0 }) };
-  const w = { navigator: { onLine: false }, document: { createElement: () => el, body: { appendChild() {} }, getElementById: () => null } };
-  P.CZ_PWA.el = null; P.CZ_PWA.mapEmpty = false;
-  P.czPwaBanner(w, 'offline'); ok(el.textContent.includes('saglabāto karti'), 'sākumā — saglabātā karte');
-  P.czPwaMapEmpty(w, true); ok(el.textContent.includes('karte šai vietai nav saglabāta') && !el.hidden, 'nav nevienas flīzes → godīgi');
-  P.czPwaMapEmpty(w, false); ok(el.textContent.includes('saglabāto karti'), 'flīze ielādējās → saglabātā karte');
-  P.czPwaMapEmpty(w, true); w.navigator.onLine = true; P.czPwaBanner(w, 'online'); eq(P.CZ_PWA.mapEmpty, false, 'internets atpakaļ → atiestatīts');
-  ok(el.textContent.includes('Internets atkal ir'), 'internets atkal ir');
-  clearTimeout(P.CZ_PWA.hideTimer);
-  const app = czAppSrc();
-  ok(app.includes('czMapTilesWatch(map);') && app.split('basemapWarmLater(bm);').length === 3, 'app-gl.js: flīžu skaitītājs; fona saglabāšana startā un mainot stilu');
-  // Flīžu skaitītājs (basemap-gl.js) ar viltus karti: notikumi → paziņojums tikai bezsaistē un tikai, ja nav nevienas flīzes
-  const hs = {}, fake = { on: (ev, f) => { (hs[ev] = hs[ev] || []).push(f); }, getStyle: () => ({ sources: { openmaptiles: { type: 'vector' }, signs: { type: 'geojson' } } }), isStyleLoaded: () => false };
-  const calls = []; global.czPwaMapEmpty = (w, e) => calls.push(e); global.window = {}; setNav({ onLine: false });
-  try {
-    B.czMapTilesWatch(fake); hs['style.load'][0]();
-    hs.data[0]({ sourceId: 'signs', tile: { state: 'loaded' } }); hs.idle[0]();
-    eq(calls.join(), 'true', 'tikai mūsu slāņa flīze (ne pamatkarte) → „nav saglabāta”');
-    hs.data[0]({ sourceId: 'openmaptiles', tile: { state: 'errored' } }); hs.data[0]({ sourceId: 'openmaptiles', tile: { state: 'loaded' } }); hs.idle[0]();
-    eq(calls.join(), 'true,false,false', 'pamatkartes flīze ielādējās → saglabātā karte');
-    setNav({ onLine: true }); hs['style.load'][0](); hs.idle[0]();
-    eq(calls.length, 3, 'ar internetu — nekas');
-  } finally { delete global.czPwaMapEmpty; delete global.window; Object.defineProperty(global, 'navigator', n0 || { value: undefined, configurable: true, writable: true }); }
-  const en = fs.readFileSync(path.join(__dirname, '..', 'i18n-en.js'), 'utf8'), ru = fs.readFileSync(path.join(__dirname, '..', 'i18n-ru.js'), 'utf8');
-  ok(en.includes('"Nav interneta — karte šai vietai nav saglabāta. Redzama tikai tava atrašanās vieta."') && ru.includes('"Nav interneta — karte šai vietai nav saglabāta. Redzama tikai tava atrašanās vieta."'), 'EN/RU');
-});
-
-test('21.12 audits Nr. 31: Android (Capacitor tilts → fona GPS) — script-src nekad neatslābināt; katra lapa pārbaudīta', () => {
-  const root = path.join(__dirname, '..'), cp = require('child_process');
-  const html = cp.execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
-  // Katra vietnes HTML lapa ir A10 CSP pārbaudē (jauna lapa bez CSP nevar parādīties nepamanīti)
-  const a10 = fs.readFileSync(__filename, 'utf8'), list = (a10.match(/const HTML = \[([^\]]+)\]/) || [])[1] || '';
-  for (const f of html.filter(f => !f.startsWith('mobile/'))) ok(list.includes("'" + f + "'"), f + ': A10 CSP pārbaudē');
-  // Android bezsaistes lapa — bez skriptiem vispār
-  const off = fs.readFileSync(path.join(root, 'mobile', 'www', 'index.html'), 'utf8');
-  ok(!off.toLowerCase().includes('<script') && !off.toLowerCase().includes(' onload=') && !off.toLowerCase().includes(' onclick='), 'mobile/www/index.html: bez skriptiem');
-  // script-src katrā lapā: tikai 'self' un (pieteikšanās lapām) Turnstile — bez atslābinājumiem
-  const BAD = ["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "'wasm-unsafe-eval'", "'strict-dynamic'", '*', 'https:', 'http:', 'data:', 'blob:'];
-  for (const f of html.filter(f => !f.startsWith('mobile/'))) {
-    const h = fs.readFileSync(path.join(root, f), 'utf8');
-    const m = h.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
-    ok(m, f + ': CSP'); if (!m) continue;
-    const dir = Object.fromEntries(m[1].split(';').map(x => x.trim().split(/\s+/)).filter(x => x[0]).map(([k, ...v]) => [k, v]));
-    const ss = dir['script-src'] || dir['default-src'] || [];
-    for (const b of BAD) ok(!ss.includes(b), f + ': script-src bez ' + b);
-    ok(ss.every(x => x === "'self'" || x === 'https://challenges.cloudflare.com'), f + ': script-src tikai self (+ Turnstile): ' + ss.join(' '));
-    ok(!dir['script-src-elem'] && !dir['script-src-attr'], f + ': nav script-src-elem/attr apiešanas');
-  }
-  // Capacitor: dzīvā vietne caur https, navigācija — tikai pieteikšanās adrese, bez cleartext
-  const cap = JSON.parse(fs.readFileSync(path.join(root, 'mobile', 'capacitor.config.json'), 'utf8'));
-  eq(cap.server && cap.server.url, 'https://growlab.cc', 'server.url — https://growlab.cc');
-  ok(!cap.server.cleartext && cap.server.androidScheme === 'https', 'bez cleartext, https shēma');
-  eq((cap.server.allowNavigation || []).join(), 'celazimes.cloudflareaccess.com', 'allowNavigation — tikai Cloudflare Access');
-  const patch = fs.readFileSync(path.join(root, 'mobile', 'scripts', 'patch-android.js'), 'utf8');
-  ok(!['usesCleartextTraffic="true"', 'setWebContentsDebuggingEnabled(true)', 'MixedContentMode', 'MIXED_CONTENT_ALWAYS_ALLOW'].some(x => patch.includes(x)), 'patch-android.js: bez cleartext / jaukta satura / atkļūdošanas');
-  const rd = fs.readFileSync(path.join(root, 'mobile', 'README.md'), 'utf8');
-  ok(rd.includes('script-src` nekad neatslābināt') && rd.includes('fona atrašanās vietu'), 'mobile/README.md: kāpēc');
-});
-
-test('22.12: licences forma — ierakstītais saglabājas, kad saraksts pārzīmējas (fona atjaunošana)', () => {
-  const ui = fs.readFileSync(path.join(__dirname, '..', 'rides-ui.js'), 'utf8');
-  const i = ui.indexOf('function ridesLicenceCard('), fn = ui.slice(i, ui.indexOf('\n}\n', i));
-  ok(fn.includes('rides.licDraft || (rides.licDraft = {') && fn.includes("i.addEventListener('input', () => { d[key] = i.value; })") && fn.includes("i.value = d[key] || ''"), 'lauki no rides.licDraft, ievade to atjauno');
-  eq(fn.split('rides.licDraft = null').length - 1, 2, 'melnraksts notīrīts pēc iesniegšanas un „Atcelt”');
-  const e2e = fs.readFileSync(path.join(__dirname, 'e2e', 'rides-flow.js'), 'utf8');
-  ok(e2e.includes('pārzīmējot licences forma zaudēja ierakstīto'), 'e2e: pārzīmē formu starp laukiem');
+test('21.12 audits Nr. 11 (lēmums A): B1 — jauniem anonīmiem kontiem kopīgs apakšlimits (trešdaļa no kopējā)', () => {
+  const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const q = rd('b1-pilot/sql/b1-read-quota.sql');
+  ok(q.includes("v_new_max int := greatest(1, p_total_max / 3)") && q.includes("coalesce(u.is_anonymous, false) and u.created_at > now() - interval '7 days'") && q.includes("return 'new_limit';"), 'b1_take: anonīms un < 7 d. → kopīgā rinda „new”, trešdaļa no kopējā');
+  ok(q.indexOf("return 'daily_limit'") < q.indexOf("return 'new_limit'") && q.indexOf("return 'new_limit'") < q.indexOf("insert into b1_read_quota (day, key, n) values (v_day, p_key, 1)"), 'secība: konta/kopējais limits, tad apakšlimits, tikai tad skaita');
+  const f = rd('supabase/functions/b1-read/index.ts');
+  ok(f.includes("if (t === 'new_limit') return json(o, { error: 'new_limit' }, 429);"), 'b1-read: 429 new_limit');
+  ok(rd('supabase/functions/b1-read/deploy.ts').includes("error: 'new_limit'"), 'deploy.ts pārģenerēts');
+  const sr = rd('sign-read.js');
+  ok(sr.includes("new_limit: 'Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts — mēģini rīt vai saglabā kontu ar e-pastu vai Google.'"), 'lietotne: skaidrs teksts (saglabāt kontu — apakšlimitā neskaitās)');
+  for (const l of ['en', 'ru']) ok(rd('i18n-' + l + '.js').includes('"Jauniem kontiem šodienas foto nolasīšanas limits ir sasniegts'), l.toUpperCase() + ' tulkojums');
 });
 
 test('V. Sastrēgumi: anonīmi mērījumi, privātuma zonas, līmeņi, maršruta kavējums', () => {

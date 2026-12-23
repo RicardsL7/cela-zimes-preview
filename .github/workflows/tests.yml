@@ -120,11 +120,6 @@ jobs:
         run: node tests/search-smoke.js . "$RUNNER_TEMP/search"
       - name: „Atrast tuvumā” (09.12.2026) — Latvijā nakts dati uzreiz; ārzemēs Photon → 2 s Overpass; neviens neatbild → paziņojums ≤ 6 s
         run: node tests/places-smoke.js . "$RUNNER_TEMP/places"
-      - name: B1 zīmes no foto (preview)
-        run: node tests/b1-smoke.js . "$RUNNER_TEMP/b1"
-      - name: B1 angliski un krieviski (Z6) — piekrišanas kartīte, JĀ / NĒ kartītes, kļūdas — ekrānā nav latviešu teksta
-        run: node tests/b1-i18n.js . "$RUNNER_TEMP/b1-i18n"
-      # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
       - name: Vietnes būvēšana (B15)
         run: |
           mkdir -p "$RUNNER_TEMP/site"
@@ -192,6 +187,10 @@ jobs:
         run: node tests/ask-smoke.js . "$RUNNER_TEMP/ask"
       - name: Piekrišanas logs mazos ekrānos (Z4) — LV / EN / RU × 360 / 375 / 390, visas izvēles vai bultiņa „vēl izvēles”
         run: node tests/gate-fit.js . "$RUNNER_TEMP/gate-fit"
+      - name: B1 zīmes no foto (preview)
+        run: node tests/b1-smoke.js . "$RUNNER_TEMP/b1"
+      - name: B1 angliski un krieviski (Z6) — piekrišanas kartīte, JĀ / NĒ kartītes, kļūdas — ekrānā nav latviešu teksta
+        run: node tests/b1-i18n.js . "$RUNNER_TEMP/b1-i18n"
       # B15: vietne, kas tiks izvietota — tīra kopija, saspiesti faili, versijas pēc satura; tie paši testi būvētajai vietnei
   e2e:
     name: E2E — kopbrauciens caur lietotni (Auth + PostgREST + PostgreSQL 16)
