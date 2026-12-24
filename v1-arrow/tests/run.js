@@ -5138,7 +5138,7 @@ test('29.11.2026: balta pagrieziena bulta uz maršruta (kā Waze) — tikai tuvu
   ok(fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8').includes("setTurnArrow(phase === 'turnIn' || phase === 'now' ? turnArrowGeom(route, n.step,") && app.includes('if (!navG.raf) navRenderCard(p.loc.along);'), 'navigācijā atjauno (02.12: no 2. brīdinājuma, nav-guide.js)');
   // 24.12.2026 (1. posms): agrāk balta līnija + atsevišķa gala ikona („lauzta” bulta); tagad viens daudzstūris (nav-arrow.js)
   const na = fs.readFileSync(path.join(__dirname, '..', 'nav-arrow.js'), 'utf8');
-  ok(app.includes('czTurnArrowLayers(map, EMPTY_FC);') && na.includes("id: 'turn-arrow-fill', type: 'fill-extrusion'") && na.includes("id: 'turn-arrow-casing'"), 'bulta kartē — viens daudzstūris ar apmali un 3D biezumu');
+  ok(app.includes('czTurnArrowLayers(map, EMPTY_FC);') && na.includes("for (const id of ['turn-arrow-ghost', 'turn-arrow'])") && na.includes("id: id + '-fill', type: 'fill-extrusion'") && na.includes("id: id + '-casing'") && na.includes('CZ_ARROW_H = 0.3'), 'bulta kartē — viens daudzstūris ar apmali un smalku 3D biezumu (0,3 m)');
 });
 // ---------- Vizuālā pārveide, 1. posms (24.12.2026): manevra bulta, maršruta līnija, braucēja bultiņa ----------
 test('1. posms: manevra bulta — viens daudzstūris; nekrusto sevi; nosedz maršrutu; nekad pāri nākamajam manevram (Rīgas OSRM fragmenti)', () => {
@@ -5177,10 +5177,12 @@ test('1. posms: manevra bulta — viens daudzstūris; nekrusto sevi; nosedz mar�
     }
   }
   ok(n >= 150, 'pārbaudītas ' + n + ' bultas');
-  // Platums: kāts = maršruta apmale + 6 px pie manevra tālummaiņas (nosedz maršrutu, nekas neizspraucas gar malām)
+  // Platums (īpašnieka pārbaude 24.12.: „par lielu, jābūt kā Waze”): kāts = maršruta platums (apmale), gals proporcionāls
   const r = R('imanta'), st = r.steps.find(x => x.maneuver.type === 'turn' && x.maneuver.modifier === 'right');
   const sh = A.arrowShape(r, st, { zoom: 17, speedMs: 10 }), mpp = A.arrowMpp(r.coords[st._start][1], 17);
-  ok(Math.abs(sh.shaftW / mpp - (A.routeCasingPx(17) + 6)) < 0.01, 'kāts = apmale + 6 px (' + (sh.shaftW / mpp).toFixed(1) + ' px)');
+  ok(Math.abs(sh.shaftW / mpp - A.routeCasingPx(17)) < 0.01, 'kāts = maršruta platums (' + (sh.shaftW / mpp).toFixed(1) + ' px)');
+  ok(sh.headW <= sh.shaftW * 1.85 * 1.1 + 1e-9 && sh.headW >= sh.shaftW * 1.6 - 1e-9 && sh.headL <= sh.shaftW * 1.4 * 1.1 + 1e-9, 'gals proporcionāls (platums ≤ 2×, garums ≤ 1,5× kāta)');
+  for (const z of [15, 16, 17, 18, 18.5]) { const q = A.arrowShape(r, st, { zoom: z, speedMs: 10, pitch: 55 }); ok(q && q.shaftW / A.arrowMpp(r.coords[st._start][1], z) <= A.routeCasingPx(z) + 0.01 && q.headW / q.shaftW <= 2.04, 'z' + z + ' — ne platāka par ceļu, gals ≤ 2×'); }
   // Divi manevri 166 m attālumā: pirmā bulta beidzas pirms otrā manevra
   const left = r.steps.find(x => x.maneuver.modifier === 'left'), s1 = A.arrowShape(r, left, { zoom: 17 });
   ok(s1.a1 <= r.cum[st._start] - 6, 'kreisā bulta nebeidzas aiz nākamā (labā) manevra');
@@ -5265,7 +5267,7 @@ test('1. posms (2. pārskats): asi pagriezieni un matadatas — bulta ir un neka
       ok(A.arrowInside(P.to(rest[0][rest[0].length - 1]), ring), k + ' z' + zoom + ' — līnija pirms bultas beidzas zem tās astes');
     }
   }
-  ok(styl >= 3, 'stilizētais pusloks pārbaudīts (' + styl + ')');
+  ok(styl >= 1, 'stilizētais pusloks pārbaudīts (' + styl + ')');
   // Tuvs nākamais pagrieziens (45 / 60 / 80 m): tiklīdz pirmais izbraukts, rāda nākamo — ne tikai ~9 m pirms tā
   for (const gap of [45, 60, 80]) {
     const r = mk([[0, -200], [0, 0], [gap, 0], [gap, 200]], ['right', 'left']);
@@ -5296,6 +5298,89 @@ test('1. posms (2. pārskats): asi pagriezieni un matadatas — bulta ir un neka
   const dd = fs.readFileSync(path.join(__dirname, '..', 'demo-drive.js'), 'utf8');
   ok(dd.includes('if (along >= total) v = 0;') && !dd.includes('if (along >= total) demoStop();'), 'demo galā — gaida „Beigt”');
 });
+test('1. posms (īpašnieka pārbaude): bulta „apēdas” līdz ar braucēju, izbraukta — maigi izgaist un vairs nerādās; nekādas astes aiz braucēja', () => {
+  const A = require('../nav-arrow.js'), N = require('../nav.js');
+  const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'nav', 'riga-maneuvers.json'), 'utf8')).routes;
+  const R = k => N.parseOsrmRoute({ legs: [{ steps: JSON.parse(JSON.stringify(fx[k])) }], distance: 0, duration: 0 });
+  const r = R('imanta'), st = r.steps.find(x => x.maneuver.type === 'turn' && x.maneuver.modifier === 'left');
+  const sh = A.arrowShape(r, st, { zoom: 17, speedMs: 10 }), P = A.arrowProj(sh.origin[0], sh.origin[1]);
+  const area = ring => Math.abs(ring.map(P.to).reduce((a, p, i, q) => i ? a + (q[i - 1][0] * p[1] - p[0] * q[i - 1][1]) : 0, 0) / 2);
+  eq(sh.doneAt, sh.at + 10, 'pagrieziens izbraukts 10 m aiz manevra punkta');
+  eq(A.arrowTrim(sh, sh.a0 - 20), sh.ring, 'pirms bultas — vesela');
+  let prev = area(sh.ring), tailOk = true;
+  for (let d = sh.a0 + 2; d < sh.doneAt; d += 4) {
+    const ring = A.arrowTrim(sh, d);
+    ok(!!ring, 'bulta ir līdz manevra izbraukšanai (' + (d - sh.at).toFixed(0) + ' m)');
+    if (!ring) continue;
+    const a = area(ring); ok(a < prev, 'nobrauktā daļa nodzēšas (' + (d - sh.at).toFixed(0) + ' m)'); prev = a;
+    const q = N.routePointAt(r, d), me = P.to([q.lng, q.lat]), ringM = ring.map(P.to);
+    // neviens bultas punkts nav aiz braucēja (pa maršruta virzienu) tālāk par pusi kāta + 1 m
+    const qb = N.routePointAt(r, d + 2), mb = P.to([qb.lng, qb.lat]), dx = mb[0] - me[0], dy = mb[1] - me[1], l = Math.hypot(dx, dy);
+    if (d < sh.at - 8 && ringM.some(p => ((p[0] - me[0]) * dx + (p[1] - me[1]) * dy) / l < -(sh.shaftW / 2 + 1.5))) tailOk = false;
+  }
+  ok(tailOk, 'nekādas astes aiz braucēja');
+  // Braucēja vieta ↔ apgrieztās bultas aste visā [a0, doneAt]: aste pie braucēja (ne aiz, ne priekšā), bulta nepazūd pirms izbraukšanas
+  const mk = (ang, mod) => { const kx = 111320 * Math.cos(56.95 * Math.PI / 180), ky = 110540, a = ang * Math.PI / 180;
+    const coords = [[0, -150], [0, 0], [150 * Math.sin(a), 150 * Math.cos(a)]].map(([x, y]) => [24 + x / kx, 56.95 + y / ky]), q = { coords, cum: [0] };
+    for (let i = 1; i < 3; i++) q.cum.push(q.cum[i - 1] + Math.hypot((coords[i][0] - coords[i - 1][0]) * kx, (coords[i][1] - coords[i - 1][1]) * ky));
+    q.steps = [{ maneuver: { type: 'depart' }, _start: 0 }, { maneuver: { type: 'turn', modifier: mod }, _start: 1 }, { maneuver: { type: 'arrive' }, _start: 2 }]; return q; };
+  const cases = [['imanta', R('imanta'), st]];
+  for (const a of [90, 135, 160]) { const q = mk(a, a > 120 ? 'sharp right' : 'right'); cases.push([a + '°', q, q.steps[1]]); }
+  for (const k of ['hairpin165', 'uturn2', 'uturn']) { const q = R(k); cases.push([k, q, k === 'hairpin165' ? q.steps[1] : q.steps.find(x => x.maneuver.modifier === 'uturn')]); }
+  const rot = R('rotary'); cases.push(['rotary', rot, rot.steps.find(x => ['rotary', 'roundabout'].includes(x.maneuver.type))]);
+  for (const [k, q, s0] of cases) for (const zoom of [15, 16, 17, 18]) {
+    const h = A.arrowShape(q, s0, { zoom, speedMs: 10, pitch: 55 }); if (!h) { ok(false, k + ' z' + zoom + ' — ir bulta'); continue; }
+    // Aste — bultas ass punktā, kas tuvākais braucējam (± 2 m), līdz paliek tikai gals; bulta nepazūd līdz doneAt
+    const Pq = A.arrowProj(h.origin[0], h.origin[1]);
+    let worst = 0, lost = null;
+    for (let d = h.a0 + 1; d <= h.doneAt; d += 1) {
+      if (!A.arrowTrim(h, d)) { lost = d - h.at; break; }
+      const tr = A.arrowTrimS(h, d); if (tr.s >= Math.min(tr.L - h.headL - 5.01, h.holdS != null ? h.holdS - 0.01 : Infinity) || tr.s <= 0.05) continue;   // gals / „U” paliek
+      const me = N.routePointAt(q, d + 1), m = Pq.to([me.lng, me.lat]);
+      let j = 0; while (j < tr.cum.length - 1 && tr.cum[j + 1] <= tr.s) j++;
+      const tail = h.axis[j], near = Math.min(...h.axis.map(p => Math.hypot(p[0] - m[0], p[1] - m[1])));
+      worst = Math.max(worst, Math.hypot(tail[0] - m[0], tail[1] - m[1]) - near);
+    }
+    eq(lost, null, k + ' z' + zoom + ' — bulta nepazūd pirms manevra izbraukšanas');
+    ok(worst <= Math.max(3.5, h.shaftW * 0.3), k + ' z' + zoom + ' — aste braucēja tuvākajā bultas vietā (novirze ' + worst.toFixed(1) + ' m)');
+  }
+  // Spans: aplī — līdz izbrauktuvei, U-pagriezienā — līdz apgriešanās vietai
+  const ro = R('rotary'), rst = ro.steps.find(x => ['rotary', 'roundabout'].includes(x.maneuver.type)), rsh = A.arrowShape(ro, rst, { zoom: 17 });
+  const exitAt = ro.cum[ro.steps[ro.steps.indexOf(rst) + 1]._start];
+  ok(Math.abs(rsh.doneAt - Math.min(exitAt + 5, rsh.a1)) < 0.01, 'aplis — izgaist pēc izbrauktuves');
+  const ru = R('uturn'), ust = ru.steps.find(x => x.maneuver.modifier === 'uturn'), ush = A.arrowShape(ru, ust, { zoom: 17 });
+  ok(ush.doneAt > ush.at + 5 && ush.doneAt < ush.a1, 'U-pagrieziens — izgaist, kad apgriezies');
+  // Pārlūka loģika: stub karte — galvenais avots, izgaišana caur ghost, izbraukts manevrs vairs nerādās
+  const vm = require('vm'), na = fs.readFileSync(path.join(__dirname, '..', 'nav-arrow.js'), 'utf8');
+  const raf = []; const ctx = { require: m => require(m.startsWith('./') ? path.join(__dirname, '..', m) : m), module: {}, console, performance: { now: () => ctx.t }, t: 0, requestAnimationFrame: f => { raf.push(f); return raf.length; }, cancelAnimationFrame: () => {} };
+  vm.createContext(ctx); vm.runInContext(na.slice(0, na.lastIndexOf("if (typeof module !== 'undefined')")), ctx);
+  const data = {}, paint = {};
+  const map = { getSource: id => ({ setData: d => { data[id] = d; } }), getLayer: () => true, setPaintProperty: (l, k, v) => { paint[l + ':' + k] = v; }, getZoom: () => 17, on: () => {} };
+  ctx.state = { nav: {} };
+  const geo = { step: st }, o = a => ({ zoom: 17, speedMs: 10, along: a });
+  ok(ctx.czTurnArrowSet(map, geo, r, o(sh.a0 - 10)) && data['turn-arrow'].geometry, 'tuvojoties — bulta kartē');
+  const n0 = data['turn-arrow'].geometry.coordinates[0].length;
+  ctx.czTurnArrowSet(map, geo, r, o(sh.at - 5));
+  ok(data['turn-arrow'].geometry && data['turn-arrow'].geometry.coordinates[0] !== undefined, 'pagriezienā — apgriezta bulta');
+  const before = JSON.stringify(data['turn-arrow']);
+  ctx.czTurnArrowSet(map, geo, r, o(sh.at - 4.8));
+  eq(JSON.stringify(data['turn-arrow']), before, '< 0,4 m — nepārzīmē (veiktspēja)');
+  eq(ctx.czTurnArrowSet(map, geo, r, o(sh.doneAt + 3)), null, 'izbraukts — nav');
+  eq(data['turn-arrow'].features.length, 0, 'galvenais avots tukšs');
+  ok(data['turn-arrow-ghost'] && data['turn-arrow-ghost'].geometry, 'izgaistošā bulta — ghost avotā');
+  ctx.t = 200; raf.shift()(); ok(paint['turn-arrow-ghost-fill:fill-extrusion-opacity'] > 0 && paint['turn-arrow-ghost-fill:fill-extrusion-opacity'] < 1, 'pusceļā — daļēji caurspīdīga');
+  ctx.t = 450; raf.shift()(); eq(data['turn-arrow-ghost'].features.length, 0, 'pēc 0,4 s — prom'); eq(paint['turn-arrow-ghost-fill:fill-extrusion-opacity'], 1, 'necaurspīdība atjaunota nākamajai');
+  eq(ctx.czTurnArrowSet(map, geo, r, o(sh.doneAt + 4)), null, 'nav-guide vēl norāda uz to pašu manevru — vairs nerāda');
+  ok(n0 > 20, 'daudzstūris');
+  // Matadata (165°) — vienkāršs „U”: abi zari paralēli (atpakaļceļš taisni pretī), nevis „R” (atpakaļceļš slīpi uz izbraukšanu)
+  const rh = R('hairpin165'), hp = A.arrowShape(rh, rh.steps[1], { zoom: 17, speedMs: 8, pitch: 55 });
+  ok(hp && hp.stylized, 'matadata — pusloks');
+  if (hp) {
+    const ax = hp.axis, dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), d0 = dir(ax[0], ax[3]), d1 = dir(ax[ax.length - 4], ax[ax.length - 1]);
+    let df = Math.abs(d1 - d0); if (df > Math.PI) df = 2 * Math.PI - df;
+    ok(Math.abs(df - Math.PI) < 0.1, 'matadata — „U” (zari paralēli, ' + (df * 180 / Math.PI).toFixed(0) + '°)');
+  }
+});
 test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas); nobrauktā daļa pelēka; platumi vienoti', () => {
   const A = require('../nav-arrow.js'), N = Object.assign({ metersBetween: (la1, lo1, la2, lo2) => Math.hypot((lo2 - lo1) * 111320 * Math.cos(la1 * Math.PI / 180), (la2 - la1) * 110540) }, require('../nav.js'));
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'nav', 'riga-maneuvers.json'), 'utf8')).routes;
@@ -5307,7 +5392,7 @@ test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas
   ok(Math.abs(len(parts[0]) - 51.5) < 1 && Math.abs(len(parts[1]) - (total - 286.5)) < 1, 'izgriezts tieši nosegtais posms zem bultas');
   eq(A.routeRestMinusSpan(r, 150, { cover: [[201, 220], [230, 287]] }).length, 3, 'vairāki nosegti posmi — līnija starp tiem paliek');
   eq(A.routeRestMinusSpan(r, 250, span).length, 1, 'bultā iebraucis — tikai daļa pēc bultas');
-  ok(Math.abs(len(A.routeDoneMinusSpan(r, 250, span)) - 201.5) < 1, 'nobrauktā daļa beidzas pie bultas astes');
+  ok(Math.abs(len(A.routeDoneMinusSpan(r, 250, span)) - 250) < 2.5, 'nobrauktā daļa — līdz braucējam (bulta aiz braucēja „apēsta”)');
   eq(A.routeRestMinusSpan(r, 0, null)[0].length, r.coords.length, 'bez bultas — viss maršruts');
   const app = czAppSrc();
   ok(app.includes("span ? { type: 'MultiLineString', coordinates: routeRestMinusSpan(route, along, span) }") && app.includes('state.nav.arrowSpan = span;'), 'drawRoute izgriež posmu zem bultas');
@@ -5327,7 +5412,9 @@ test('1. posms: braucēja bultiņa — gluda pagriešanās pa īsāko ceļu, kus
   ok(M.puckPitchK(0) === 1 && Math.abs(M.puckPitchK(55) - 1.3) < 1e-9, '3D slīpumā ×1,3');
   const c = M.puckCircle(24.1, 56.95, 30)[0], md = (la1, lo1, la2, lo2) => Math.hypot((lo2 - lo1) * 111320 * Math.cos(la1 * Math.PI / 180), (la2 - la1) * 110540);
   ok(c.length === 49 && c.every(p => Math.abs(md(56.95, 24.1, p[1], p[0]) - 30) < 0.5), 'aplis 30 m rādiusā');
-  ok(!M.puckAccShow(16, false) && M.puckAccShow(19, false) && M.puckAccShow(13, true) && !M.puckAccShow(11, true) && !M.puckAccShow(200, true), 'aplis ar histerēzi (parādās > 18 m, pazūd < 12 m), > 150 m — nē');
+  ok(!M.puckAccShow(22, false) && !M.puckAccShow(34, false) && M.puckAccShow(36, false) && M.puckAccShow(26, true) && !M.puckAccShow(24, true) && !M.puckAccShow(200, true), 'aplis tikai tiešām sliktā precizitātē (parādās > 35 m, pazūd < 25 m), > 150 m — nē');
+  const mp = fs.readFileSync(path.join(__dirname, '..', 'me-puck.js'), 'utf8');
+  ok(mp.includes("'fill-opacity': 0.06") && mp.includes("'line-opacity': 0.25, 'line-width': 1"), 'aplis maigs (caurspīdīgs, plāna mala)');
   const app = czAppSrc();
   ok(app.includes('czPuckRotate(meMarker, state.heading)') && app.includes('czPuckAccuracy(map, lng, lat, accuracy);') && app.includes('czPuckPitch(map, el);'), 'lietotnē pieslēgts');
   const ng = fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8');

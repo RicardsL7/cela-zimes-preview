@@ -72,8 +72,9 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
         await new Promise(r => map.once('idle', r));
         const sh = czArrow.shape;
         if (!sh || !state.nav.arrowSpan) return { ok: false, why: 'nav bultas', kind: navManeuverKind(st) };
-        const ring = sh.ring.map(c => { const q = map.project(c); return [q.x, q.y]; });
-        const tail = map.project(routePointAt(route, sh.a0)), tip = map.project(routePointAt(route, sh.a1));
+        // Uzzīmētā (līdz braucējam apgrieztā) bulta; aste — pie braucēja vai bultas sākumā
+        const ring = (czArrow.ring || sh.ring).map(c => { const q = map.project(c); return [q.x, q.y]; });
+        const tail = map.project(routePointAt(route, Math.max(sh.a0, (state.nav.shown || 0) + 1))), tip = map.project(routePointAt(route, sh.a1));
         return { ok: true, ring, tail: [tail.x, tail.y], tip: [tip.x, tip.y], casingPx: routeCasingPx(map.getZoom()), kind: navManeuverKind(st), zoom: map.getZoom() };
       }, { steps: JSON.parse(JSON.stringify(FX[name])), si });
       const key = th + '-' + name + '-' + si;
