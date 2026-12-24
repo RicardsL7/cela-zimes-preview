@@ -60,7 +60,7 @@ function dzThemeStyle(base, variant, mode, opts = {}) {
     else if (/landcover_(wood|grass|wetland)|landuse_(pitch|track|cemetery)/.test(id)) { set(l, 'fill-color', P.wood); set(l, 'fill-opacity', 0.8); }
     else if (/landuse_(school|hospital)/.test(id)) { set(l, 'fill-color', P.res); }
     else if (id === 'water') set(l, 'fill-color', P.water);
-    else if (/^waterway/.test(id)) set(l, 'line-color', P.water);
+    else if (/^waterway/.test(id) && l.type === 'line') set(l, 'line-color', P.water);
     else if (id === 'building') { set(l, 'fill-color', P.bld); set(l, 'fill-outline-color', P.bldLine); set(l, 'fill-opacity', 1); }
     else if (id === 'building-3d') { set(l, 'fill-extrusion-color', P.bld3d); set(l, 'fill-extrusion-opacity', 0.75); }
     else if (l.type === 'line' && sl === 'transportation') {
@@ -80,7 +80,7 @@ function dzThemeStyle(base, variant, mode, opts = {}) {
       l.filter = ['all', l.filter || true, ['in', ['get', 'class'], ['literal', DZ_POI_CLASSES]]];
       l.minzoom = Math.max(l.minzoom || 0, 15);
     } else if (id === 'airport') { set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); }
-    else if (/^boundary/.test(id)) set(l, 'line-color', P.rail);
+    else if (/^boundary/.test(id) && l.type === 'line') set(l, 'line-color', P.rail);
     else if (/oneway|one_way/.test(id)) set(l, 'icon-opacity', mode === 'night' ? 0.35 : 0.5);
   }
   return s;
