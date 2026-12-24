@@ -439,7 +439,7 @@ const CZ_ROUTE_WIDTHS = { line: [4, 9.5, 23], casing: ROUTE_CASING_STOPS.map(x =
 const CZ_ROUTE_THEMES = {   // 1 — gaišzils (Waze), 2 — debeszils, 3 — klasiskais zils
   1: { night: { line: '#5ab8ff', casing: '#2a7fd8' }, day: { line: '#2f9bff', casing: '#1667c8' } },
   2: { night: { line: '#4fd0ff', casing: '#1b98d0' }, day: { line: '#12a6ec', casing: '#0a7bb4' } },
-  3: { night: { line: '#6aa8ff', casing: '#3a6fd8' }, day: { line: '#3f86f5', casing: '#1d56c4' } },
+  3: { night: { line: '#6aa8ff', casing: '#3a6fd8' }, day: { line: '#4a8ef7', casing: '#1d56c4' } },
 };
 const CZ_ROUTE_THEME_DEFAULT = 1;
 function czRouteThemeId() {

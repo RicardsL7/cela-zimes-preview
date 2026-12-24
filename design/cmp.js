@@ -15,7 +15,7 @@ const LINES = { 1: 'Gaišzils (Waze)', 2: 'Debeszils', 3: 'Klasiskais zils' };
 
 (async () => {
   if (!window.maplibregl) await new Promise(r => window.addEventListener('ml-ready', r, { once: true }));
-  if (V !== 'sample') await load('app/' + V + '/nav-arrow.js?v=3');
+  if (V !== 'sample') await load('app/' + V + '/nav-arrow.js?v=4');
   const route = parseOsrmRoute({ legs: [{ steps: JSON.parse(JSON.stringify(CMP_STEPS)) }], distance: 1000, duration: 100 });
   const step = route.steps[2], at = route.cum[step._start], along = at - D;
   const p = routePointAt(route, along), ahead = routePointAt(route, along + 30), b = routePointAt(route, along + 12).bearing;
