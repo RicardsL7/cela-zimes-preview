@@ -456,27 +456,24 @@ function czRouteThemeId() {
 function czRouteColors(themeId) {
   const dark = typeof ALERT_THEME === 'undefined' || ALERT_THEME !== 'light', t = CZ_ROUTE_THEMES[themeId || czRouteThemeId()] || CZ_ROUTE_THEMES[1];
   const tone = dark ? t.night : t.day;
-  return dark ? { halo: 'rgba(0,0,0,0)', casing: tone.casing, line: tone.line, done: '#4a5363', altCasing: '#3b5a86', alt: '#8fb2dd', arrowCase: '#173252', arrowCaseW: 2.5, arrowSide: '#9fb1c8' }
-    : { halo: 'rgba(0,0,0,0)', casing: tone.casing, line: tone.line, done: '#a3acb9', altCasing: '#7d93b3', alt: '#c3d5ee', arrowCase: '#0b2a4a', arrowCaseW: 3, arrowSide: '#8a99ae' };
+  return dark ? { halo: 'rgba(0,0,0,0)', casing: tone.casing, line: tone.line, done: '#4a5363', altCasing: '#3b5a86', alt: '#8fb2dd', arrowCase: '#173252', arrowCaseW: 3 }
+    : { halo: 'rgba(0,0,0,0)', casing: tone.casing, line: tone.line, done: '#a3acb9', altCasing: '#7d93b3', alt: '#c3d5ee', arrowCase: '#0b2a4a', arrowCaseW: 4 };
 }
-// Bulta kā /design/ paraugā „3D” (25.12.2026: „plāna, plakana, malas robainas”): balta virsma, redzams biezums (sāns) un maiga ēna.
-// Visi slāņi ir plakanie (fill / line) — MapLibre tos zīmē ar gludām malām (fill-antialias); fill-extrusion malas netiek
-// izlīdzinātas (bez MSAA — robaini). Biezums un ēna — nobīde ekrāna lejup (pret skatītāju, kā īstam priekšmetam slīpumā),
-// pikseļos pēc tālummaiņas (≈ 1,1 m biezums kā paraugā). Otrs avots (turn-arrow-ghost) — izgaistošajai bultai.
-const CZ_ARROW_SHADOW = 0.32;
-const CZ_ARROW_SIDE_T = ['interpolate', ['exponential', 2], ['zoom'], 14, ['literal', [0, 0.8]], 17, ['literal', [0, 2.6]], 19, ['literal', [0, 7]]];
-const CZ_ARROW_SHADOW_T = ['interpolate', ['exponential', 2], ['zoom'], 14, ['literal', [0, 1.5]], 17, ['literal', [0, 5]], 19, ['literal', [0, 11]]];
+// Bulta TIEŠI kā /design/ paraugā „3D” (īpašnieks 25.12.2026: „lietotnē kļuva plāna, plakana, malas robainas”): balta ar
+// 1,1 m biezumu (fill-extrusion, vertikāls gradients — redzams pelēks sāns), ēna 5 px (0,32), tumša apmale 3 px (dienā 4).
+// Cēlonis robainām malām: 0,3 m biezumam sāni bija 0–1 px šķēlītes (bez izlīdzināšanas) — 1,1 m sāns ir vienmērīgs gradients.
+// Platums — maršruta platumā (arrowShape). Otrs avots (turn-arrow-ghost) — izgaistošajai bultai.
+const CZ_ARROW_H = 1.1, CZ_ARROW_SHADOW = 0.32;
 function czTurnArrowLayers(map, emptyFc) {
   const c = czRouteColors();
   for (const id of ['turn-arrow-ghost', 'turn-arrow']) {
     map.addSource(id, { type: 'geojson', data: emptyFc });
     map.addLayer({ id: id + '-shadow', type: 'fill', source: id, minzoom: 13,
-      paint: { 'fill-color': '#000', 'fill-opacity': CZ_ARROW_SHADOW, 'fill-translate': CZ_ARROW_SHADOW_T, 'fill-translate-anchor': 'viewport' } });
-    map.addLayer({ id: id + '-side', type: 'fill', source: id, minzoom: 13,
-      paint: { 'fill-color': c.arrowSide, 'fill-opacity': 1, 'fill-outline-color': c.arrowCase, 'fill-translate': CZ_ARROW_SIDE_T, 'fill-translate-anchor': 'viewport' } });
+      paint: { 'fill-color': '#000', 'fill-opacity': CZ_ARROW_SHADOW, 'fill-translate': [0, 5], 'fill-translate-anchor': 'viewport' } });
     map.addLayer({ id: id + '-casing', type: 'line', source: id, minzoom: 13, layout: { 'line-join': 'round' },
       paint: { 'line-color': c.arrowCase, 'line-width': c.arrowCaseW, 'line-opacity': 1 } });
-    map.addLayer({ id: id + '-fill', type: 'fill', source: id, minzoom: 13, paint: { 'fill-color': '#ffffff', 'fill-opacity': 1, 'fill-antialias': true } });
+    map.addLayer({ id: id + '-fill', type: 'fill-extrusion', source: id, minzoom: 13,
+      paint: { 'fill-extrusion-color': '#ffffff', 'fill-extrusion-height': CZ_ARROW_H, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true } });
   }
   czArrow.key = null; czArrow.shape = null; czArrow.ring = null; czArrow.finished = new Set();
   if (czArrow.fadeRaf) cancelAnimationFrame(czArrow.fadeRaf);
@@ -497,8 +494,7 @@ function czArrowFade(map) {
   const t0 = performance.now();
   const set = k => {
     if (!map.getLayer('turn-arrow-ghost-fill')) return;
-    map.setPaintProperty('turn-arrow-ghost-fill', 'fill-opacity', k);
-    map.setPaintProperty('turn-arrow-ghost-side', 'fill-opacity', k);
+    map.setPaintProperty('turn-arrow-ghost-fill', 'fill-extrusion-opacity', k);
     map.setPaintProperty('turn-arrow-ghost-casing', 'line-opacity', k);
     map.setPaintProperty('turn-arrow-ghost-shadow', 'fill-opacity', CZ_ARROW_SHADOW * k);
   };
@@ -577,4 +573,4 @@ function czTurnArrowSet(map, geo, route, o) {
 }
 
 if (typeof module !== 'undefined') module.exports = { arrowShape, arrowSpan, arrowMpp, routeCasingPx, arrowProj, arrowResample, arrowDP, arrowFillet,
-  arrowPolygon, arrowSelfIntersects, arrowUnloop, arrowTurnTotal, arrowUturnAxis, arrowCover, arrowStraightTail, arrowMerge, arrowInside, ROUTE_CASING_STOPS, arrowKeep, arrowStepShows, arrowTrim, arrowTrimS, czRouteZoomWatch, routeSliceM, routeRestMinusSpan, routeDoneMinusSpan, czRouteColors, CZ_ROUTE_THEMES, CZ_ROUTE_WIDTHS, CZ_ARROW_SIDE_T, CZ_ARROW_SHADOW_T };
+  arrowPolygon, arrowSelfIntersects, arrowUnloop, arrowTurnTotal, arrowUturnAxis, arrowCover, arrowStraightTail, arrowMerge, arrowInside, ROUTE_CASING_STOPS, arrowKeep, arrowStepShows, arrowTrim, arrowTrimS, czRouteZoomWatch, routeSliceM, routeRestMinusSpan, routeDoneMinusSpan, czRouteColors, CZ_ROUTE_THEMES, CZ_ROUTE_WIDTHS };
