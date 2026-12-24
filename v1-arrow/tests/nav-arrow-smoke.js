@@ -44,7 +44,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   await page.goto('https://app.test/index.html');
   await page.waitForFunction(() => typeof map !== 'undefined' && map && map.isStyleLoaded && map.isStyleLoaded() && map.getSource('turn-arrow') && typeof startNav === 'function', null, { timeout: 40000 });
   const res = {}, bad = [];
-  const cases = [['imanta', 1], ['imanta', 2], ['uturn', 1], ['uturn2', 1], ['ramp', 1], ['ramp', 2], ['rotary', 1]];
+  const cases = [['imanta', 1], ['imanta', 2], ['uturn', 1], ['uturn2', 1], ['ramp', 1], ['ramp', 2], ['rotary', 1], ['sharp135', 1], ['hairpin165', 1]];
   for (const th of ['dark', 'light']) {
     theme = th;
     await page.evaluate(async ({ th, bg }) => {
