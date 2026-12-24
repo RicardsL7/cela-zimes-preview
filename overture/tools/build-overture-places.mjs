@@ -6,7 +6,7 @@
 // (tools/build-osm-places.mjs czPlaceNames): [nosaukums, veids, lat, lon, id, adrese]. Lietotne tos izmanto TIKAI tukšumu
 // aizpildīšanai (search.js searchNeedsFill) — ja Photon, Nominatim un OSM nakts dati nedod labu atbildi.
 // Filtri (īpašnieka lēmums 24.12.2026): confidence ≥ 0,7; bez ierakstiem, kuru vienīgais avots ir Foursquare (tie bieži
-// novecojuši, un tiem cita licence — Apache-2.0); bez slēgtām vietām; bez dabas objektiem, pieminekļiem un ierakstiem bez
+// novecojuši, un tiem cita licence — Apache-2.0; arī kopā ar citiem avotiem); bez slēgtām vietām; bez nosaukumiem, kas ir adrese; bez dabas objektiem, pieminekļiem un ierakstiem bez
 // veida; viena vieta vienreiz (tas pats nosaukums ≤ 60 m); ja tā pati vieta ir OSM (nosaukums sakrīt / ietver ≤ 120 m) — OSM.
 // Licence: Overture places — CDLA-Permissive-2.0 (AllThePlaces daļa — CC0-1.0); teksts data/overture-places/LICENSE.txt.
 import { createReadStream } from 'node:fs';
@@ -39,30 +39,39 @@ export const OVERTURE_KIND = {
   diagnostics_imaging_or_lab_service: 'healthcare=laboratory', health_care: 'healthcare=yes', medical_service: 'healthcare=yes',
   museum: 'tourism=museum', art_gallery: 'tourism=gallery', theatre_venue: 'amenity=theatre', performing_arts_venue: 'amenity=theatre',
   parking: 'amenity=parking', parking_lot: 'amenity=parking', parking_garage: 'amenity=parking',
-  gas_station: 'amenity=fuel', ev_charging_station: 'amenity=charging_station', shopping_mall: 'shop=mall', shopping: 'shop=mall',
-  food_and_beverage_store: 'shop=supermarket', convenience_store: 'shop=convenience', superstore: 'shop=supermarket', department_store: 'shop=department_store',
+  gas_station: 'amenity=fuel', ev_charging_station: 'amenity=charging_station', shopping_mall: 'shop=mall', shopping: 'shop=yes',
+  food_and_beverage_store: 'shop=yes', convenience_store: 'shop=convenience', superstore: 'shop=supermarket', department_store: 'shop=department_store',
 };
 export function czOvertureKind(cat) { return OVERTURE_KIND[cat] || (cat && /_store$/.test(cat) ? 'shop=yes' : 'overture=' + (cat || '')); }
 
+// Nosaukums, kas nav vietas nosaukums: tikai cipari / zīmes, „@lietotājs”, adrese („Dārza iela 24”)
+export function czOvertureNameOk(n) {
+  const s = String(n || '').trim();
+  if (!/\p{L}/u.test(s) || s.startsWith('@')) return false;
+  if (/^[\p{L} .-]+ (iela|gatve|bulvāris|prospekts|šoseja|ceļš|laukums|aleja)\s*\d+[a-z]?(\s*[-/k]\s*\d+)?$/iu.test(s)) return false;
+  return true;
+}
 // Viens NDJSON ieraksts (tools/overture-extract.py) → vai ņemt
 export function czOvertureKeep(r, country = 'LV') {
   if (!r || !r.name || r.name.length < 2 || r.name.length > 120) return false;
   if (!(r.conf >= OVERTURE_MIN_CONF)) return false;
   if (r.status === 'permanently_closed' || r.status === 'temporarily_closed') return false;
   const src = (r.src || []).filter(s => s !== 'Overture');
-  if (!src.length || src.every(s => s === 'Foursquare')) return false;
+  // Bez Foursquare vispār: Overture sakritušām vietām atribūtus ņem no viena avota — tas var būt Foursquare (Apache-2.0)
+  if (!src.length || src.includes('Foursquare')) return false;
   if (!r.cat || OVERTURE_SKIP.has(r.cat)) return false;
+  if (!czOvertureNameOk(r.name)) return false;
   return Number.isFinite(r.lat) && Number.isFinite(r.lon) && country.length === 2;
 }
 
-// Režģis tuvuma meklēšanai (~110 m × ~120 m Latvijā)
+// Režģis tuvuma meklēšanai: šūna ~139 m × ~150 m Latvijā (≥ 120 m — kaimiņšūnas aptver visu 120 m attālumu)
 function grid(points) {
   const g = new Map();
-  for (const p of points) { const k = Math.round(p.lat * 1000) + '_' + Math.round(p.lon * 500); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
+  for (const p of points) { const k = Math.round(p.lat * 800) + '_' + Math.round(p.lon * 400); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
   return g;
 }
 function* near(g, lat, lon) {
-  const a = Math.round(lat * 1000), b = Math.round(lon * 500);
+  const a = Math.round(lat * 800), b = Math.round(lon * 400);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) yield* (g.get((a + i) + '_' + (b + j)) || []);
 }
 const sameName = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a))));
@@ -78,7 +87,7 @@ export function czOvertureNames(records, osmRows = [], C = OVERTURE_CELL) {
     let skip = false;
     for (const o of near(osm, r.lat, r.lon)) if (sameName(r.f, o.f) && S.searchDistKm({ lat: r.lat, lng: r.lon }, { lat: o.lat, lng: o.lon }) <= 0.12) { skip = true; stats.osm++; break; }
     if (skip) continue;
-    const k = Math.round(r.lat * 1000) + '_' + Math.round(r.lon * 500);
+    const k = Math.round(r.lat * 800) + '_' + Math.round(r.lon * 400);
     for (const o of near(kg, r.lat, r.lon)) if (o.f === r.f && S.searchDistKm({ lat: r.lat, lng: r.lon }, { lat: o.lat, lng: o.lon }) <= 0.06) { skip = true; stats.dup++; break; }
     if (skip) continue;
     if (!kg.has(k)) kg.set(k, []);

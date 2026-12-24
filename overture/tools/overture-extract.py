@@ -4,7 +4,7 @@
 # izmet dublikātus ar OSM un sagatavo data/overture-places/. Nolasa TIKAI tās Parquet rindu grupas, kuru robežas krustojas
 # ar valsts taisnstūri (HTTP Range pieprasījumi publiskajai S3 krātuvei, bez AWS konta), ~13 no ~8 000 Latvijai.
 # Lietošana: python3 tools/overture-extract.py LV out.ndjson [laidiens, piem. 2026-12-16.0]
-import io, json, re, sys, urllib.request
+import io, json, re, sys, time, urllib.request
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
@@ -17,11 +17,12 @@ def get(url, rng=None):
     h = dict(UA)
     if rng: h['Range'] = 'bytes=%d-%d' % rng
     err = None
-    for _ in range(6):
+    for i in range(6):
         try:
             return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=120).read()
-        except Exception as e:  # tīkla traucējumi — mēģina vēlreiz
+        except Exception as e:  # tīkla traucējumi — mēģina vēlreiz (1, 2, 4 … s)
             err = e
+            time.sleep(2 ** i)
     raise err
 
 
@@ -45,6 +46,7 @@ class RangeFile(io.RawIOBase):
 def listing(prefix, delimiter=''):
     q = '?list-type=2&prefix=' + prefix + ('&delimiter=' + delimiter if delimiter else '')
     x = get(BASE + q).decode()
+    if '<IsTruncated>true</IsTruncated>' in x: raise SystemExit('S3 saraksts nepilns (> 1000 ierakstu) — skripts jāpapildina')
     return x
 
 

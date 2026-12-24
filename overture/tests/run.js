@@ -3683,7 +3683,7 @@ test('Meklēšana 3: nosaukumu rādītājs, stingra atbilstība, drukas kļūda,
   const pl = fs.readFileSync(path.join(__dirname, '..', 'places-local.js'), 'utf8');
   const fn = pl.slice(pl.indexOf('async function placesLocalNames('));
   const loaded = [];
-  const c = vm.createContext({ Math, Set, Promise, Array,
+  const c = vm.createContext({ Math, Set, Promise, Array, setTimeout,
     placesLocalIndex: async () => ({ country: 'LV', cell: 0.25, names: ['227_96', '227_97', '228_96', '226_95', '230_96'] }),
     czCountryAt: (lat) => (lat > 55.6 && lat < 58.1 ? { code: 'LV' } : { code: 'EE' }),
     placesLocalFile: async (cat, k) => { loaded.push(cat + '_' + k); return { rows: [[k]] }; } });
@@ -3777,7 +3777,10 @@ test('Overture: filtri (confidence, Foursquare-only, slēgtas, veidi), dublikāt
     [{ status: 'permanently_closed' }, 'slēgta'], [{ cat: 'lake' }, 'ezers'], [{ cat: 'historic_site' }, 'vēsturiska vieta'], [{ cat: null }, 'bez veida'],
     [{ cat: 'home_service' }, 'pakalpojums mājās'], [{ name: '' }, 'bez nosaukuma'], [{ lat: NaN }, 'bez punkta']])
     ok(!B.czOvertureKeep(r(o)), why);
-  ok(B.czOvertureKeep(r({ src: ['Foursquare', 'meta'] })), 'Foursquare kopā ar citu avotu — der (Overture Foursquare nesapludina, bet drošībai)');
+  ok(!B.czOvertureKeep(r({ src: ['Foursquare', 'meta'] })), 'Foursquare arī kopā ar citu avotu — nē (atribūti var būt no Foursquare, Apache-2.0)');
+  for (const n of ['Dārza iela 24', 'Brīvības gatve 372', 'Rīgas iela 22A', '4210101042345', '@kutovski', '***']) ok(!B.czOvertureKeep(r({ name: n })), 'nav vietas nosaukums: ' + n);
+  for (const n of ['Kult Kafe', 'Jānis Roze', 'Akropole Alfa', '3 Pavāru restorāns']) ok(B.czOvertureKeep(r({ name: n })), 'vietas nosaukums: ' + n);
+  eq(B.czOvertureKind('shopping'), 'shop=yes', 'parasts veikals, ne tirdzniecības centrs');
   eq(B.czOvertureKind('hotel'), 'tourism=hotel'); eq(B.czOvertureKind('pharmacy_and_drug_store'), 'amenity=pharmacy'); eq(B.czOvertureKind('bar'), 'amenity=bar');
   eq(B.czOvertureKind('electronics_store'), 'shop=yes'); eq(B.czOvertureKind('b2b_service'), 'overture=b2b_service');
   // OSM: tas pats / ietverts nosaukums ≤ 120 m → paliek OSM; tālāk vai cits nosaukums → Overture
@@ -3829,7 +3832,7 @@ test('Overture meklēšanā: tikai, ja nav labas atbildes ≤ 300 km; nekad virs
   // places-local.js: Overture rādītājs no data/overture-places, tās pašas 3 × 3 šūnas, tikai datu valstī
   const pl = fs.readFileSync(path.join(__dirname, '..', 'places-local.js'), 'utf8');
   const loaded = [];
-  const c = vm.createContext({ Math, Set, Promise, Array, Object,
+  const c = vm.createContext({ Math, Set, Promise, Array, Object, setTimeout,
     fetch: async u => ({ ok: true, json: async () => (u.startsWith('data/overture-places/index.json') ? { country: 'LV', cell: 0.25, names: ['227_96', '228_97'] } : null) }) });
   vm.runInContext(pl.slice(pl.indexOf('async function placesLocalNames(')).replace(/^let placesOvIdx;.*$/m, 'var placesOvIdx;'), c);
   c.placesLocalIndex = async () => ({ country: 'LV', cell: 0.25, names: ['227_96'] });
@@ -3839,6 +3842,10 @@ test('Overture meklēšanā: tikai, ja nav labas atbildes ≤ 300 km; nekad virs
   eq(loaded.sort().join(','), 'osm-places/names_227_96,overture-places/names_227_96,overture-places/names_228_97');
   eq(got.length, 1, 'OSM rindas'); eq(got.ov.length, 2, 'Overture — .ov'); ok(!Object.keys(got).includes('ov'), '.ov nav uzskaitāms (nemaina rindu skaitu)');
   eq(await vm.runInContext('placesLocalNames', c)({ lat: 59.44, lng: 24.75 }), null, 'Tallinā — nav');
+  // Pārskats: OSM rindas negaida Overture ilgāk par 150 ms (Rīgas šūna ~1 MB) — ja Overture vēl nav ielādējies, šoreiz bez tām
+  c.placesLocalFile = async (cat, k, dir) => (dir === 'overture-places' ? new Promise(() => {}) : { rows: [[k]] });
+  const t0 = Date.now(), slow = await vm.runInContext('placesLocalNames', c)({ lat: 56.95, lng: 24.11 });
+  ok(slow && slow.length === 1 && slow.ov.length === 0 && Date.now() - t0 < 500, 'OSM rindas uzreiz, .ov tukšs');
   const app = czAppSrc(), rs = app.slice(app.indexOf('async function runSearch('), app.indexOf('function showResults('));
   ok(rs.includes('if (rows) items = searchAddLocal(items, q, rows, searchOrigin());') && rs.indexOf('searchAddLocal(') < rs.indexOf('items = searchRank('), 'runSearch: pirms kārtības');
 });
