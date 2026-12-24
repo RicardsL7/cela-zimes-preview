@@ -119,12 +119,13 @@ function showAlert(a, d) {
   if (S.alert === 'b') el.innerHTML = `<img src="${img}" alt=""><div><b>${a.title}</b><span>${a.type === 'camera-fixed' ? 'Ierobežojums 50 km/h' : 'Uzmanies'}</span></div><div class="al-d">${dist(d)}</div><div class="al-bar"><i style="width:${Math.max(0, Math.min(100, d / 3))}%"></i></div>`;
   else el.innerHTML = `<img src="${img}" alt=""><div><b>${a.title}</b> <span>${txt}</span></div>`;
   el.setAttribute('aria-label', a.title + ' ' + txt);
+  if (S.alert !== 'c') document.body.classList.add('al-on');
   requestAnimationFrame(() => el.classList.add('show'));
 }
 function hideAlert() {
   const el = $('alert');
   if (el.hidden) return;
-  el.classList.remove('show'); el.classList.add('hide');
+  el.classList.remove('show'); el.classList.add('hide'); document.body.classList.remove('al-on');
   clearTimeout(alertTimer); alertTimer = setTimeout(() => { el.hidden = true; el.classList.remove('hide'); }, 420);
   alertCur = null;
 }
@@ -172,7 +173,7 @@ function addLayers() {
     map.addLayer({ id: 'ar-head', type: 'symbol', source: 'arrow', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'head', 'icon-rotate': ['get', 'bearing'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['interpolate', ['exponential', 1.5], ['zoom'], 13, 0.55, 15, 1.15, 18, 2.7] } });
   } else {
     map.addLayer({ id: 'ar-shadow', type: 'fill', source: 'arrow', paint: { 'fill-color': '#000', 'fill-opacity': S.arrow === 'bold' ? 0 : 0.32, 'fill-translate': [0, 5], 'fill-translate-anchor': 'viewport' } });
-    map.addLayer({ id: 'ar-casing', type: 'line', source: 'arrow', layout: { 'line-join': 'round' }, paint: { 'line-color': S.arrow === 'bold' ? '#0a1626' : '#173252', 'line-width': S.arrow === 'bold' ? 5 : 3 } });
+    map.addLayer({ id: 'ar-casing', type: 'line', source: 'arrow', layout: { 'line-join': 'round' }, paint: { 'line-color': S.arrow === 'bold' ? '#0a1626' : '#173252', 'line-width': S.arrow === 'bold' ? 5 : S.mode === 'day' ? 4 : 3 } });
     if (S.arrow === 'solid') map.addLayer({ id: 'ar-fill', type: 'fill-extrusion', source: 'arrow', paint: { 'fill-extrusion-color': '#ffffff', 'fill-extrusion-height': 1.1, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true } });
     else map.addLayer({ id: 'ar-fill', type: 'fill', source: 'arrow', paint: { 'fill-color': '#ffffff' } });
   }

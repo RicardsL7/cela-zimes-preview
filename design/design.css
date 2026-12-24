@@ -95,7 +95,8 @@ body.panned .al { opacity: 0 !important; }
 .pill-btn.ghost { background: var(--surface); color: var(--on); }
 
 /* ---------- Ātrums ---------- */
-.spd { position: fixed; z-index: 9; left: 12px; bottom: calc(var(--safe-b) + 92px); display: flex; align-items: flex-end; transition: opacity var(--t-med); }
+.spd { position: fixed; z-index: 9; left: 12px; bottom: calc(var(--safe-b) + 92px); display: flex; align-items: flex-end; transition: opacity var(--t-med), transform var(--t-slow) var(--ease-out); }
+body.al-on .spd { transform: translateY(-74px); }   /* brīdinājuma kartīte nekad nepārklāj ātrumu */
 .spd-v { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); color: var(--on); display: grid; place-content: center; text-align: center; box-shadow: var(--shadow); }
 .spd-v b { font: 800 24px/1 var(--font); font-variant-numeric: tabular-nums; } .spd-v small { font: 600 11px/1 var(--font); color: var(--on-2); }
 .spd-lim { width: 40px; height: 40px; margin-left: -12px; margin-bottom: 30px; border-radius: 50%; background: #fff; border: 5px solid #e11d2a; color: #111; font: 800 17px/30px var(--font); text-align: center; box-shadow: var(--shadow); }
