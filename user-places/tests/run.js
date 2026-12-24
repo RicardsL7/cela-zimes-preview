@@ -2956,6 +2956,15 @@ test('W. Kopbraucienu cena: griesti — ceļa izdevumu daļa (B03), ievade, komi
     eq(code, 'consent', 'bez piekrišanas neko nesūta');
     for (const k of ['own_report', 'outside_latvia', 'not_found', 'no_location', 'vote_limit']) ok(/[ā-ž]/i.test(G('reportErrorText')(k)), k);
   });
+  test('3. slānis (review L1): _rpc({ anon: true }) — bez konta pieteikšanās arī ar sesiju; bez anon — ar sesiju', async () => {
+    const f = ff(u => signup(u) || (u.includes('/rpc/') ? [200, []] : [201, {}]));
+    const api = new ReportsApi(new CzAuth(cfg, { storage: mem({ 'cz.consent': consent }), fetch: f }));
+    await api.create('police', 56.95, 24.1, null);                                   // sesija izveidota
+    await api._rpc('user_places_near', { p_lat: 56.9, p_lng: 24.1 }, { anon: true });
+    await api._rpc('user_places_near', { p_lat: 56.9, p_lng: 24.1 });
+    const near = f.calls.filter(x => x.url.includes('user_places_near'));
+    eq(near.length, 2); ok(!near[0].headers.Authorization, 'anon — bez Authorization'); eq(near[1].headers.Authorization, 'Bearer ' + tok, 'citādi — ar sesiju');
+  });
   test('F10: saraksts — bez konta konts netiek veidots, ziņotāja ID neatdod', async () => {
     const rows = [{ id: 'u1', type: 'police', lat: 56.95, lng: 24.1, heading: 90, created_at: '2026-10-23T10:00:00Z', expires_at: '2026-10-23T11:00:00Z', still_count: 2, mine: false, my_vote: null }];
     const f = ff(u => /report_list/.test(u) ? [200, rows] : [500, {}]);
@@ -3769,6 +3778,31 @@ test('Meklēšana 5: 156 saglabāti vaicājumi — rakstot ≥ 112, „Meklēt�
   ok((r.after.lv.typing.first || 0) >= 112, 'rakstot ' + (r.after.lv.typing.first || 0)); ok((r.after.lv.enter.first || 0) >= 117, '„Meklēt” ' + (r.after.lv.enter.first || 0));
   for (const q of ['aptieka', 'aptieka tuvumā', 'аптека', 'degviela', 'degvielas uzpildes stacija']) eq(r.after.rows.find(x => x.q === q).typing.st, 'first', q);
   eq(r.after.abroad.typing.first, 22);
+});
+
+// ---------- Meklēšana, 3. slānis (24.12.2026): lietotāju vietas — jautājums uz vietas (neatkarīgā pārskata labojumi) ----------
+test('Lietotāju vietas: jautā tikai stāvot ar labu GPS, ne biežāk kā 2 min, ≤ 20 dienā; arī gaidošās citu vietas; nekad divi jautājumi', () => {
+  const U = require('../user-places.js');
+  const base = { consent: true, off: false, account: true, feature: true, nav: false, busy: false, me: { lat: 56.95, lng: 24.1, speedKmh: 0, accuracy: 12 },
+    since: 100000, now: 200000, shownAt: 0, today: 0 };
+  ok(U.upCanAsk(base), 'pamata gadījums');
+  ok(!U.upCanAsk({ ...base, me: { ...base.me, accuracy: 80 } }), 'GPS > 50 m — nejautā (review M2)');
+  ok(!U.upCanAsk({ ...base, me: { ...base.me, accuracy: null } }), 'nav precizitātes — nejautā');
+  ok(!U.upCanAsk({ ...base, me: { ...base.me, speedKmh: 12 } }), 'braucot — nejautā');
+  ok(!U.upCanAsk({ ...base, now: base.since + 5000 }), 'stāv < 10 s');
+  ok(!U.upCanAsk({ ...base, shownAt: base.now - 60000 }) && U.upCanAsk({ ...base, shownAt: base.now - U.UP_GAP_MS }), '< 2 min kopš iepriekšējā');
+  ok(!U.upCanAsk({ ...base, today: U.UP_DAY_MAX }), 'dienas maksimums');
+  ok(!U.upCanAsk({ ...base, consent: false }) && !U.upCanAsk({ ...base, feature: false }) && !U.upCanAsk({ ...base, account: false }) && !U.upCanAsk({ ...base, busy: true }), 'piekrišana / konts / cits jautājums');
+  // Gaidošā citu vieta (no user_places_to_confirm — bez mine) tiek piedāvāta; sava — nē
+  const me = { lat: 56.95, lng: 24.1 };
+  eq(U.upPick1(me, [{ id: 'p1', lat: 56.9503, lng: 24.1 }], {}, 0).id, 'p1', 'gaidošā citu vieta ≤ 100 m');
+  eq(U.upPick1(me, [{ id: 'p2', lat: 56.9503, lng: 24.1, mine: true }], {}, 0), null, 'sava — nē');
+  eq(U.upConfCellKey({ lat: 56.95349, lng: 24.10651 }), '56.95,24.11', 'apstiprināšanas šūna 0,01° — ne precīza vieta');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'user-places.js'), 'utf8'), sc = fs.readFileSync(path.join(__dirname, '..', 'sign-check.js'), 'utf8');
+  ok(src.includes("reportsApi._rpc('user_places_to_confirm'") && src.includes("upFeature() !== true"), 'gaidošās — tikai ar piekrišanu (review H1)');
+  ok(src.includes('p_speed_kmh:') && src.includes('p_accuracy:') && src.includes('p_mock:'), 'serverim — ātrums, precizitāte (review M2)');
+  ok(sc.includes("document.querySelector('#upPrompt.show')"), 'zīmju pārbaude negaida virs kopienas vietas jautājuma');
+  ok(src.includes("{ anon: upFeature() !== true }"), 'meklēšanā bez piekrišanas — bez konta (review L1)');
 });
 
 // ---------- Meklēšana, 2. slānis (24.12.2026): Overture Maps vietas — tikai tukšumu aizpildīšanai ----------

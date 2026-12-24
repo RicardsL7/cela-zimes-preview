@@ -31,7 +31,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
     } catch (e) {}
   }, v);
   const rpc = [];
-  let near = [];
+  let near = [], confirm = [];
   await ctx.route('**/*', route => {
     const u = new URL(route.request().url());
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, prefer, accept-profile, content-profile', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'content-type': 'application/json' };
@@ -49,6 +49,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       let body = {}; try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
       rpc.push({ name, body, auth: route.request().headers().authorization || '' });
       if (name === 'user_places_near') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(near) });
+      if (name === 'user_places_to_confirm') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(confirm) });
       if (name === 'user_place_add') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, id: '7c000000-0000-0000-0000-000000000001', status: 'pending' }) });
       if (name === 'user_place_vote') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, status: 'visible' }) });
       if (name === 'wallet_get') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ balance: 0, can_spend: true }) });
@@ -65,7 +66,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   await page.waitForFunction(() => typeof map !== 'undefined' && map && map.isStyleLoaded && map.isStyleLoaded() && typeof czUserPlaceStart === 'function'
     && typeof czFeatureConsentSave === 'function', null, { timeout: 30000 })
     .catch(async e => { throw new Error('lapa negatavojas: ' + await page.evaluate(() => [typeof map, typeof czUserPlaceStart, typeof czFeatureConsentSave, document.readyState].join('/')).catch(x => x.message) + ' ' + errs.join(' | ')); });
-  await page.evaluate(() => { map.jumpTo({ center: [24.1052, 56.9496], zoom: 15 }); czFeatureConsentSave('user_places', true, { version: '1', via: 'test' }); });
+  await page.evaluate(() => { map.jumpTo({ center: [24.1052, 56.9496], zoom: 15 }); });
   await page.waitForTimeout(1800);
   const res = { steps: {} }, S = res.steps;
   const buttons = () => page.evaluate(() => [...document.querySelectorAll('#results li button')].map(b => b.className + ':' + b.textContent));
@@ -83,6 +84,9 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   // 5) apgabala centrs noapaļots līdz 0,1°
   const n1 = rpc.find(r => r.name === 'user_places_near');
   S.nearCoarse = !!n1 && Math.abs(n1.body.p_lat * 10 - Math.round(n1.body.p_lat * 10)) < 1e-9 && Math.abs(n1.body.p_lng * 10 - Math.round(n1.body.p_lng * 10)) < 1e-9;
+  // 6) bez piekrišanas — bez konta pieteikšanās (review L1)
+  S.nearAnon = !!n1 && n1.auth === '';
+  await page.evaluate(() => czFeatureConsentSave('user_places', true, { version: '1', via: 'test' }));
   // 2) Pievienot: krustiņš → Tālāk → forma → Pievienot
   await page.evaluate(() => { const b = document.querySelector('#results li button.r-add'); if (b) b.click(); });
   await page.waitForTimeout(400);
@@ -104,9 +108,11 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
     && Math.abs(add.body.p_lat - center.lat) < 1e-6 && Math.abs(add.body.p_lng - center.lng) < 1e-6 && add.auth === 'Bearer test-token';
   S.formClosed = await page.evaluate(() => !document.getElementById('upForm'));
   // 3) Sava vieta meklēšanā (serveris to tagad atdod)
-  near = [{ id: '7c000000-0000-0000-0000-000000000001', name: 'Vincents', kind: 'food', lat: center.lat, lng: center.lng, addr: 'Elizabetes iela 19', status: 'pending', mine: true },
-    { id: '7c000000-0000-0000-0000-000000000002', name: 'Taka', kind: 'food', lat: 56.9590, lng: 24.1430, addr: 'Miera iela 10', status: 'pending', mine: false }];
+  near = [{ id: '7c000000-0000-0000-0000-000000000001', name: 'Vincents', kind: 'food', lat: center.lat, lng: center.lng, addr: 'Elizabetes iela 19', status: 'pending', mine: true }];
+  // Cita lietotāja gaidošā vieta — tikai apstiprināšanai uz vietas (user_places_to_confirm; review H1)
+  confirm = [{ id: '7c000000-0000-0000-0000-000000000002', name: 'Taka', kind: 'food', lat: 56.9590, lng: 24.1430, addr: 'Miera iela 10' }];
   S.mine = await search('Vincents');
+  S.nearWithAuth = rpc.filter(r => r.name === 'user_places_near').pop().auth === 'Bearer test-token';
   // 4) Stāv ≤ 100 m no „Taka” → jautājums → „Ir”
   await page.evaluate(() => {
     if (typeof cancelPreview === 'function') cancelPreview();
@@ -120,14 +126,22 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   await page.evaluate(() => { const b = document.querySelector('#upPrompt .rp-btn.yes'); if (b) b.click(); });
   await page.waitForTimeout(800);
   const vote = rpc.find(r => r.name === 'user_place_vote');
-  S.voteOk = !!vote && vote.body.p_id === '7c000000-0000-0000-0000-000000000002' && vote.body.p_vote === 'yes' && Math.abs(vote.body.p_lat - 56.95905) < 1e-9;
+  S.voteOk = !!vote && vote.body.p_id === '7c000000-0000-0000-0000-000000000002' && vote.body.p_vote === 'yes' && Math.abs(vote.body.p_lat - 56.95905) < 1e-9
+    && vote.body.p_speed_kmh === 0 && vote.body.p_accuracy === 8 && vote.body.p_mock === false;
+  const cf = rpc.find(r => r.name === 'user_places_to_confirm');
+  S.confirmCoarse = !!cf && cf.body.p_lat === 56.96 && cf.body.p_lng === 24.14 && cf.auth === 'Bearer test-token';
+  // 7) Otrs jautājums ne ātrāk kā pēc 2 min (cita vieta blakus)
+  confirm = [{ id: '7c000000-0000-0000-0000-000000000003', name: 'Milda', kind: 'food', lat: 56.95906, lng: 24.14306, addr: '' }];
+  await page.evaluate(() => { if (typeof upForget === 'function') upForget(); });
+  await page.waitForTimeout(5000);
+  S.noSecond = await page.evaluate(() => !document.querySelector('#upPrompt.show'));
   res.errors = errs;
   await browser.close();
   fs.writeFileSync(OUT + '.json', JSON.stringify(res, null, 1));
-  const ok = S.emptyRow.length === 1 && /^r-add:Nekas netika atrastsPievienot vietu kartei$/.test(S.emptyRow[0]) && S.nearCoarse && S.cross
+  const ok = S.emptyRow.length === 1 && /^r-add:Nekas netika atrastsPievienot vietu kartei$/.test(S.emptyRow[0]) && S.nearCoarse && S.nearAnon && S.nearWithAuth && S.cross
     && S.formName === 'Vincents' && S.addOk && S.formClosed
     && /^:?VincentsTava vieta · gaida apstiprinājumu$/.test(S.mine[0]) && /^r-add:Pievienot vietu/.test(S.mine[S.mine.length - 1])
-    && /TakaVai šī vieta ir šeit\?/.test(S.prompt) && S.voteOk && !errs.length;
+    && /TakaVai šī vieta ir šeit\?/.test(S.prompt) && S.voteOk && S.confirmCoarse && S.noSecond && !errs.length;
   console.log('Lietotāju vietu tests: ' + (ok ? 'viss kārtībā' : 'KĻŪDA ' + JSON.stringify(res)));
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

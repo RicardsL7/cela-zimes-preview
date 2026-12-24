@@ -8,15 +8,18 @@
 --   • pievienot drīkst TIKAI konts ar apstiprinātu e-pastu, ne jaunāks par 7 dienām (sign_check_account_err — tas pats, kas
 --     zīmju pārbaudei); ≤ 5 vietas diennaktī un ≤ 20 30 dienās no konta; ja kontam ≥ 3 vietas noraidītas 90 dienās — vairs nē;
 --   • nosaukums 2–80 zīmes, bez saitēm, e-pastiem, tālruņu numuriem un rupjībām (LV / EN / RU);
---   • ja ≤ 150 m jau ir vieta ar tādu pašu nosaukumu (arī gaidoša) — jaunu neveido, atgriež esošo ('exists');
---   • jauna vieta ir 'pending' — redzama tikai autoram;
+--   • ja ≤ 150 m jau ir vieta ar tādu pašu nosaukumu (arī gaidoša) — jaunu neveido ('exists'; svešas negaidošas id neatklāj);
+--   • jauna vieta ir 'pending' — meklēšanā redzama tikai autoram; apstiprināšanai uz vietas to parāda arī citiem kontiem, kas
+--     drīkst balsot (user_places_to_confirm: ~1 km šūna, bez autora);
 --   • 'visible' (redzama visiem): īpašnieks apstiprina admin.html VAI 2 dažādi lietotāji (ne autors) apstiprina uz vietas
---     (≤ 200 m no punkta; atrašanās vietu neglabā — tikai pārbauda) un apstiprinājumu ir vairāk nekā noraidījumu;
---   • 'hidden': ≥ 3 lietotāji saka „nav šeit” / „vietas vairs nav” un tādu ir vairāk nekā apstiprinājumu (arī apstiprinātai);
---   • 'rejected': īpašnieks noraida.
+--     (≤ 200 m no punkta, stāvot, GPS ≤ 50 m; atrašanās vietu neglabā — tikai pārbauda) un apstiprinājumu ir vairāk nekā noraidījumu;
+--     reiz ar balsīm apstiprināta (confirmed) paliek redzama, ja vien to neslēpj „nav” balsis;
+--   • 'hidden': ≥ 3 lietotāji saka „nav šeit” / „vietas vairs nav” un tādu ir vairāk nekā apstiprinājumu;
+--   • īpašnieka lēmums (admin_state 'visible' / 'hidden') ir galīgs — balsis to nemaina; 'rejected': īpašnieks noraida.
 -- Privātums: user_places — tikai tas, ko lietotājs ievada par vietu, un autora konts (citiem netiek rādīts; konta dzēšanā —
 --   null: apstiprinātās paliek bez autora, gaidošās / noraidītās — tiek dzēstas naktī). user_place_votes — kurš konts par kuru
---   vietu jau atbildējis (lai nebalsotu divreiz), 30 dienas, konta dzēšanā — uzreiz (on delete cascade); atrašanās vietu neglabā.
+--   vietu atbildējis (lai viens cilvēks neskaitītos divreiz), kamēr vieta pastāv; konta dzēšanā — uzreiz (on delete cascade),
+--   skaiti pārrēķināti naktī; atrašanās vietu neglabā. Gaidošās — 180 dienas, slēptās — 1 gads, noraidītās — 90 dienas.
 --   Abas tabulas lietotnei tieši nav pieejamas (RLS bez politikām, tiesības atņemtas) — tikai funkcijām zemāk.
 
 do $$ begin
@@ -39,14 +42,16 @@ create table if not exists public.user_places (
   lng        double precision not null check (lng between -180 and 180),
   addr       text not null default '' check (char_length(addr) <= 120),
   status     text not null default 'pending' check (status in ('pending', 'visible', 'hidden', 'rejected')),
-  admin_ok   boolean not null default false,                 -- īpašnieks apstiprinājis
-  yes_n      int not null default 0,                         -- apstiprinājumi uz vietas (ne autors)
-  no_n       int not null default 0,                         -- „nav šeit” / „vietas vairs nav”
+  admin_state text check (admin_state in ('visible', 'hidden')),  -- īpašnieka lēmums (galīgs); null — lemj balsis
+  confirmed  boolean not null default false,                 -- reiz apstiprināta ar balsīm (paliek, ja balsotājs dzēš kontu)
+  yes_n      int not null default 0,                         -- apstiprinājumi uz vietas (ne autors) — no user_place_votes
+  no_n       int not null default 0,                         -- „nav šeit” / „vietas vairs nav” — no user_place_votes
   author     uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 create index if not exists user_places_geo on public.user_places (lat, lng) where status = 'visible';
+create index if not exists user_places_geo_pending on public.user_places (lat, lng) where status = 'pending';
 create index if not exists user_places_author on public.user_places (author, created_at);
 create index if not exists user_places_status on public.user_places (status, created_at);
 alter table public.user_places enable row level security;     -- bez politikām: lietotne tieši neredz un neraksta
@@ -69,7 +74,7 @@ revoke all on public.user_place_votes from public, anon, authenticated;
 create or replace function public.user_place_name_err(p text) returns text language sql immutable as
 $$ select case
      when p is null or char_length(btrim(p)) < 2 or char_length(btrim(p)) > 80 then 'bad_name'
-     when p ~ '[[:cntrl:]]' then 'bad_name'
+     when p ~ '[[:cntrl:]\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]' then 'bad_name'   -- arī neredzamas / virziena zīmes
      when p ~* '(https?://|www\.|\.(lv|com|net|org|eu|ru|io)\M|@)' then 'bad_name'
      when p ~ '[0-9][0-9 ()+-]{5,}[0-9]' then 'bad_name'
      when lower(p) ~ '(fuck|shit|cunt|bitch|pizd|pidar|pidor|dirsa|mauka|хуй|хуе|пизд|бля|еба|ёба|пидор|сука)' then 'bad_name'
@@ -77,18 +82,18 @@ $$ select case
 
 -- ---------- 3) Pievienot ----------
 create or replace function public.user_place_add(p_name text, p_kind text, p_lat double precision, p_lng double precision, p_addr text default '')
-  returns jsonb language plpgsql security definer set search_path = public as
+  returns jsonb language plpgsql security definer set search_path = public, pg_temp as
 $$
 declare
   me uuid := auth.uid(); nm text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
-  ad text := btrim(regexp_replace(coalesce(p_addr, ''), '\s+', ' ', 'g')); acc text; e text; old uuid; new_id uuid;
+  ad text := btrim(regexp_replace(coalesce(p_addr, ''), '\s+', ' ', 'g')); acc text; e text; op user_places; new_id uuid;
 begin
   if me is null then return jsonb_build_object('error', 'need_account'); end if;
   acc := sign_check_account_err(me);
   if acc is not null then return jsonb_build_object('error', acc); end if;
   e := user_place_name_err(nm);
   if e is not null then return jsonb_build_object('error', e); end if;
-  if ad <> '' and (char_length(ad) > 120 or ad ~ '[[:cntrl:]]' or ad ~* '(https?://|www\.|@)') then
+  if ad <> '' and (char_length(ad) > 120 or ad ~ '[[:cntrl:]\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]' or ad ~* '(https?://|www\.|@)') then
     return jsonb_build_object('error', 'bad_addr');
   end if;
   if p_kind is null or p_kind not in ('fuel', 'parking', 'ev', 'food', 'coffee', 'grocery', 'carwash', 'pharmacy', 'medical',
@@ -97,6 +102,7 @@ begin
     return jsonb_build_object('error', 'bad_point');
   end if;
   perform pg_advisory_xact_lock(hashtext('cz-user-place-' || me::text));       -- viena konta pievienošana pēc kārtas
+  perform pg_advisory_xact_lock(hashtext('cz-user-place-area-' || round(p_lat * 100)::text || ',' || round(p_lng * 50)::text));  -- dublikāti vienlaicīgi
   if (select count(*) from user_places where author = me and status = 'rejected' and updated_at > now() - interval '90 days') >= 3 then
     return jsonb_build_object('error', 'blocked');
   end if;
@@ -106,12 +112,15 @@ begin
   end if;
   if (select count(*) from user_places where status = 'pending') >= 50000 then return jsonb_build_object('error', 'limit'); end if;
   -- Tā pati vieta ≤ 150 m (tas pats nosaukums, reģistrs nav svarīgs) — esošā
-  select id into old from user_places
+  select * into op from user_places
    where status <> 'rejected' and lower(name) = lower(nm)
      and lat between p_lat - 0.002 and p_lat + 0.002 and lng between p_lng - 0.004 and p_lng + 0.004
      and report_dist_m(lat, lng, p_lat, p_lng) <= 150
    order by created_at limit 1;
-  if old is not null then return jsonb_build_object('ok', true, 'id', old, 'exists', true); end if;
+  if found then   -- svešas gaidošas / slēptas vietas id neatklāj (citādi to varētu atrast, minot nosaukumus)
+    if op.status = 'visible' or op.author = me then return jsonb_build_object('ok', true, 'id', op.id, 'exists', true); end if;
+    return jsonb_build_object('ok', true, 'exists', true);
+  end if;
   insert into user_places (name, kind, lat, lng, addr, author) values (nm, p_kind, p_lat, p_lng, ad, me) returning id into new_id;
   return jsonb_build_object('ok', true, 'id', new_id, 'status', 'pending');
 end
@@ -120,19 +129,43 @@ revoke all on function public.user_place_add(text, text, double precision, doubl
 grant execute on function public.user_place_add(text, text, double precision, double precision, text) to authenticated;
 
 -- ---------- 4) Apstiprināt / noraidīt uz vietas ----------
--- Statuss pēc balsīm (admin_ok — īpašnieks apstiprinājis; rejected — paliek)
+-- Statuss: noraidīta paliek; īpašnieka lēmums galīgs; tad balsis (confirmed — reiz apstiprināta ar balsīm)
 create or replace function public.user_place_status(p user_places) returns text language sql immutable as
 $$ select case
      when p.status = 'rejected' then 'rejected'
+     when p.admin_state is not null then p.admin_state
      when p.no_n >= 3 and p.no_n > p.yes_n then 'hidden'
-     when p.admin_ok or (p.yes_n >= 2 and p.yes_n > p.no_n) then 'visible'
+     when p.confirmed or (p.yes_n >= 2 and p.yes_n > p.no_n) then 'visible'
      else 'pending' end $$;
 
-create or replace function public.user_place_vote(p_id uuid, p_vote text, p_lat double precision, p_lng double precision)
-  returns jsonb language plpgsql security definer set search_path = public as
+-- Skaiti no balsīm (viens konts — viena balss, kamēr vieta pastāv) un statuss
+create or replace function public.user_place_recount(p_id uuid) returns user_places
+  language plpgsql security definer set search_path = public, pg_temp as
+$$
+declare pl user_places; st text;
+begin
+  update user_places p set
+      yes_n = (select count(*) from user_place_votes v where v.place_id = p.id and v.vote = 'y'),
+      no_n  = (select count(*) from user_place_votes v where v.place_id = p.id and v.vote in ('n', 'g'))
+    where p.id = p_id returning * into pl;
+  if not found then return null; end if;
+  st := user_place_status(pl);
+  if st is distinct from pl.status or (st = 'visible' and pl.admin_state is null and not pl.confirmed) then
+    update user_places set status = st, confirmed = confirmed or (st = 'visible' and admin_state is null), updated_at = now()
+      where id = p_id returning * into pl;
+  end if;
+  return pl;
+end
+$$;
+revoke all on function public.user_place_recount(uuid) from public, anon, authenticated;
+
+drop function if exists public.user_place_vote(uuid, text, double precision, double precision);
+create or replace function public.user_place_vote(p_id uuid, p_vote text, p_lat double precision, p_lng double precision,
+    p_speed_kmh real, p_accuracy real, p_mock boolean default false)
+  returns jsonb language plpgsql security definer set search_path = public, pg_temp as
 $$
 declare
-  me uuid := auth.uid(); v char(1); acc text; pl user_places; prev char(1); n_day int;
+  me uuid := auth.uid(); v char(1); acc text; pl user_places; prev char(1); n_day int; w user_wallet; dt float8; jump float8;
 begin
   if me is null then return jsonb_build_object('error', 'need_account'); end if;
   acc := sign_check_account_err(me);
@@ -141,38 +174,46 @@ begin
   if v is null or p_id is null or p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 then
     return jsonb_build_object('error', 'bad_input');
   end if;
+  -- Tikai stāvot un ar labu GPS (kā zīmju pārbaudē)
+  if p_speed_kmh is null or p_speed_kmh > 3 then return jsonb_build_object('error', 'not_stopped'); end if;
+  if p_accuracy is null or p_accuracy > 50 then return jsonb_build_object('error', 'poor_gps'); end if;
+  w := wallet_lock(me);                                                       -- viena konta balsis pēc kārtas (dienas limits)
   perform pg_advisory_xact_lock(hashtext('cz-user-place-vote-' || p_id::text));
   select * into pl from user_places where id = p_id;
   if not found or pl.status = 'rejected' then return jsonb_build_object('error', 'not_found'); end if;
   if pl.author = me then return jsonb_build_object('error', 'own_place'); end if;
   -- Tikai uz vietas: ≤ 200 m no punkta (atrašanās vietu neglabā)
   if report_dist_m(pl.lat, pl.lng, p_lat, p_lng) > 200 then return jsonb_build_object('error', 'not_nearby'); end if;
-  select count(*) into n_day from user_place_votes where user_id = me and at > now() - interval '1 day';
-  if n_day >= 30 then return jsonb_build_object('error', 'limit'); end if;
   select vote into prev from user_place_votes where place_id = p_id and user_id = me;
   if prev is not null and prev = v then return jsonb_build_object('ok', true, 'status', pl.status); end if;
+  select count(*) into n_day from user_place_votes where user_id = me and at > now() - interval '1 day';
+  if n_day >= 30 then return jsonb_build_object('error', 'limit'); end if;
+  -- GPS lēciens pret pēdējo pieņemto vietu (kā sign_check)
+  if w.last_fix_at is not null and now() - w.last_fix_at < interval '15 minutes' then
+    dt := greatest(extract(epoch from now() - w.last_fix_at), 1);
+    jump := report_dist_m(w.last_lat, w.last_lng, p_lat, p_lng);
+    if jump > 1000 and jump / dt * 3.6 > 250 then
+      update user_wallet set gps_flags = gps_flags + 1 where user_id = me;
+      return jsonb_build_object('error', 'gps_suspect');
+    end if;
+  end if;
+  update user_wallet set last_lat = p_lat, last_lng = p_lng, last_fix_at = now(),
+    gps_flags = gps_flags + case when p_mock then 1 else 0 end where user_id = me;
   insert into user_place_votes (place_id, user_id, vote) values (p_id, me, v)
     on conflict (place_id, user_id) do update set vote = excluded.vote, at = now();
-  update user_places set
-      yes_n = greatest(0, yes_n + (v = 'y')::int - coalesce(prev = 'y', false)::int),
-      no_n  = greatest(0, no_n + (v in ('n', 'g'))::int - coalesce(prev in ('n', 'g'), false)::int),
-      updated_at = now()
-    where id = p_id returning * into pl;
-  if pl.status <> user_place_status(pl) then
-    update user_places set status = user_place_status(pl), updated_at = now() where id = p_id returning * into pl;
-  end if;
+  pl := user_place_recount(p_id);
   return jsonb_build_object('ok', true, 'status', pl.status);
 end
 $$;
-revoke all on function public.user_place_vote(uuid, text, double precision, double precision) from public, anon;
-grant execute on function public.user_place_vote(uuid, text, double precision, double precision) to authenticated;
+revoke all on function public.user_place_vote(uuid, text, double precision, double precision, real, real, boolean) from public, anon;
+grant execute on function public.user_place_vote(uuid, text, double precision, double precision, real, real, boolean) to authenticated;
 
 -- ---------- 5) Vietas apgabalā (meklēšanai) ----------
 -- Visas redzamās vietas ~±55 km × ±60 km ap apgabala centru (lietotne sūta centru, noapaļotu līdz 0,1° — ne precīzu vietu),
 -- un paša gaidošās. Bez autora un balsu datiem. Var arī bez konta (redzamās).
 create or replace function public.user_places_near(p_lat double precision, p_lng double precision)
   returns table (id uuid, name text, kind text, lat double precision, lng double precision, addr text, status text, mine boolean)
-  language sql stable security definer set search_path = public as
+  language sql stable security definer set search_path = public, pg_temp as
 $$
   select p.id, p.name, p.kind, p.lat, p.lng, p.addr, p.status, coalesce(p.author = auth.uid(), false)
   from user_places p
@@ -185,21 +226,44 @@ $$;
 revoke all on function public.user_places_near(double precision, double precision) from public;
 grant execute on function public.user_places_near(double precision, double precision) to anon, authenticated;
 
+-- Gaidošās vietas apstiprināšanai uz vietas: tikai kontam, kas drīkst balsot; lietotne sūta šūnas centru (0,01° ≈ 1 km,
+-- ne precīzu vietu); bez autora; bez paša un jau atbildētajām; ne vairāk kā 50.
+create or replace function public.user_places_to_confirm(p_lat double precision, p_lng double precision)
+  returns table (id uuid, name text, kind text, lat double precision, lng double precision, addr text)
+  language plpgsql stable security definer set search_path = public, pg_temp as
+$$
+declare me uuid := auth.uid();
+begin
+  if me is null or sign_check_account_err(me) is not null or p_lat is null or p_lng is null
+     or p_lat not between -85 and 85 or p_lng not between -180 and 180 then return; end if;
+  return query
+    select p.id, p.name, p.kind, p.lat, p.lng, p.addr
+    from user_places p
+    where p.status = 'pending' and p.admin_state is null and p.author is distinct from me
+      and p.lat between p_lat - 0.012 and p_lat + 0.012 and p.lng between p_lng - 0.02 and p_lng + 0.02
+      and not exists (select 1 from user_place_votes v where v.place_id = p.id and v.user_id = me)
+    order by p.created_at
+    limit 50;
+end
+$$;
+revoke all on function public.user_places_to_confirm(double precision, double precision) from public, anon;
+grant execute on function public.user_places_to_confirm(double precision, double precision) to authenticated;
+
 -- ---------- 6) Īpašniekam (admin.html) ----------
 create or replace function public.admin_user_places(p_status text default 'pending')
-  returns table (id uuid, name text, kind text, lat double precision, lng double precision, addr text, status text, admin_ok boolean,
+  returns table (id uuid, name text, kind text, lat double precision, lng double precision, addr text, status text, admin_state text,
                  yes_n int, no_n int, created_at timestamptz, author_rejected int, author_total int)
-  language plpgsql stable security definer set search_path = public as
+  language plpgsql stable security definer set search_path = public, pg_temp as
 $$
 begin
   if not is_app_admin() then raise exception 'forbidden'; end if;
   return query
-    select p.id, p.name, p.kind, p.lat, p.lng, p.addr, p.status, p.admin_ok, p.yes_n, p.no_n, p.created_at,
+    select p.id, p.name, p.kind, p.lat, p.lng, p.addr, p.status, p.admin_state, p.yes_n, p.no_n, p.created_at,
            (select count(*)::int from user_places q where q.author = p.author and q.status = 'rejected'),
            (select count(*)::int from user_places q where q.author = p.author)
     from user_places p
     where p_status is null or p.status = p_status
-    order by p.created_at desc
+    order by (p.status = 'pending') desc, p.created_at desc   -- gaidošās vienmēr pirmās (neviena nepazūd aiz 500)
     limit 500;
 end
 $$;
@@ -207,13 +271,14 @@ revoke all on function public.admin_user_places(text) from public, anon;
 grant execute on function public.admin_user_places(text) to authenticated;
 
 create or replace function public.admin_user_place_review(p_id uuid, p_status text) returns text
-  language plpgsql security definer set search_path = public as
+  language plpgsql security definer set search_path = public, pg_temp as
 $$
 declare pl user_places;
 begin
   if not is_app_admin() then raise exception 'forbidden'; end if;
   if p_status not in ('visible', 'rejected', 'hidden') then raise exception 'bad_input'; end if;
-  update user_places set admin_ok = (p_status = 'visible'), status = p_status, updated_at = now() where id = p_id returning * into pl;
+  update user_places set admin_state = case when p_status = 'rejected' then null else p_status end, status = p_status, updated_at = now()
+    where id = p_id returning * into pl;
   if not found then raise exception 'not_found'; end if;
   return pl.status;
 end
@@ -222,16 +287,23 @@ revoke all on function public.admin_user_place_review(uuid, text) from public, a
 grant execute on function public.admin_user_place_review(uuid, text) to authenticated;
 
 -- ---------- 7) Nakts tīrīšana ----------
--- Balsis — 30 dienas; dzēsta konta gaidošās / noraidītās vietas — prom; noraidītās — 90 dienas pēc noraidīšanas.
+-- Dzēsta konta gaidošās / noraidītās vietas — prom; noraidītās — 90 dienas pēc noraidīšanas; gaidošās — 180 dienas;
+-- slēptās — 1 gads. Balsis paliek, kamēr vieta pastāv (dzēstu kontu balsis jau prom — skaitus pārrēķina).
 create or replace function public.cz_user_places_cleanup() returns int
-  language plpgsql security definer set search_path = public as
+  language plpgsql security definer set search_path = public, pg_temp as
 $$
-declare n int; m int;
+declare n int := 0; m int; r record;
 begin
-  delete from user_place_votes where at < now() - interval '30 days';
-  get diagnostics n = row_count;
+  for r in select p.id from user_places p
+            where p.status <> 'rejected' and (p.yes_n, p.no_n) is distinct from
+              ((select count(*)::int from user_place_votes v where v.place_id = p.id and v.vote = 'y'),
+               (select count(*)::int from user_place_votes v where v.place_id = p.id and v.vote in ('n', 'g'))) loop
+    perform user_place_recount(r.id); n := n + 1;
+  end loop;
   delete from user_places where (author is null and status in ('pending', 'rejected'))
-                             or (status = 'rejected' and updated_at < now() - interval '90 days');
+                             or (status = 'rejected' and updated_at < now() - interval '90 days')
+                             or (status = 'pending' and created_at < now() - interval '180 days')
+                             or (status = 'hidden' and updated_at < now() - interval '1 year');
   get diagnostics m = row_count;
   return n + m;
 end
