@@ -3606,6 +3606,12 @@ test('Meklēšana 2: vietas veida vārdi nav obligāti; Nominatim, ja Photon nav
   const m = S.searchMerge([a], [b, c, d]);
   eq(m.length, 2, 'tas pats id un tas pats nosaukums 50 m attālumā — dublikāti; 2 km — cita vieta'); ok(m[0] === a && m[1] === d);
   eq(S.searchMerge(null, null).length, 0);
+  // Pārskats 24.12: dublikātam saglabā otras versijas nosaukumus citās valodās (Photon „Jūrmala” + Nominatim „Юрмала” → atrod)
+  const pj = it('Jūrmala', 56.968, 23.77, { osm: 'R13048' }), mj = S.searchMerge([pj], [it('Jūrmala', 56.968, 23.77, { osm: 'R13048', alt: ['Юрмала'] })]);
+  eq(mj.length, 1); eq((mj[0].alt || []).join('|'), 'Юрмала'); ok(!pj.alt, 'ievade netiek mainīta'); eq(S.searchMatchScore('Юрмала', mj[0]), 5);
+  // „Meklēt” pēc ieteikumiem: saraksts no atmiņas tikai, ja tas jau no „Meklēt” vai tam nevajag Nominatim; Photon atbildēja — Nominatim ≤ 3 s
+  ok(czAppSrc().includes("if (q === lastQuery && lastResults.length && (lastEnter || !searchNeedsNominatim(q, lastResults, searchOrigin()))) showResults(lastResults); else runSearch(q, true);")
+    && czAppSrc().includes('lastResults = items; lastQuery = q; lastEnter = enter;') && czAppSrc().includes('NOMINATIM_WITH_PHOTON_MS = 3000'), 'rakstot iegūtie ieteikumi ≠ „Meklēt” rezultāts');
   // OSM id abos avotos vienā pierakstā
   eq(P.photonSearchItem({ properties: { name: 'X', osm_type: 'W', osm_id: 123 }, geometry: { coordinates: [24, 56] } }).osm, 'W123');
   const app = czAppSrc();
@@ -3645,7 +3651,7 @@ test('Meklēšana 3: nosaukumu rādītājs, stingra atbilstība, drukas kļūda,
   const b = S.searchLocal('Hotel Bergs', rows, R);
   eq(b[0].osm + ' ' + b[0].sub, 'W4 Elizabetes iela 83/85', 'viesnīca „Bergs” pirms veikala „Bergs”');
   ok(b[0].local === true && b[0].cat === 'hotel');
-  eq(S.searchLocal('a', Array.from({ length: 20 }, (_, i) => row('Aptieka ' + i, 'pharmacy', 56.95 + i / 100, 24.1, 'N' + i)), R).length, S.SEARCH_LOCAL_LIMIT, 'ne vairāk kā 5');
+  eq(S.searchLocal('aptieka', Array.from({ length: 20 }, (_, i) => row('Aptieka ' + i, 'pharmacy', 56.95 + i / 100, 24.1, 'N' + i)), R).length, S.SEARCH_LOCAL_LIMIT, 'ne vairāk kā 5');
   // Vietas veida vārds: jāatbilst veidam (Photon kind / mūsu kategorija), citādi ne augstāk par 3
   eq(S.searchMatchScore('Promenade Hotel', { name: 'Promenāde', sub: '', cat: 'coffee' }), 3, 'kafejnīca „Promenāde” ≠ „Promenade Hotel”');
   eq(S.searchMatchScore('Promenade Hotel', { name: 'Promenāde', sub: '', cat: 'hotel' }), 5);
@@ -3655,6 +3661,13 @@ test('Meklēšana 3: nosaukumu rādītājs, stingra atbilstība, drukas kļūda,
   eq(S.searchMerge([{ name: 'Bergs', lat: 56.958, lng: 24.122, osm: 'W4' }], b).map(x => x.osm).join('|'), 'W4|W5', 'tas pats OSM objekts no Photon un nakts datiem — vienreiz');
   eq(S.searchTokMatch('akropolle', 'akropole'), 1); eq(S.searchTokMatch('alfa', 'alfas'), 2); eq(S.searchTokMatch('rimi', 'rimo'), 0, 'īsiem vārdiem drukas kļūdu nepieļauj');
   eq(S.searchTokMatch('hypermarket', 'hyper'), 2); eq(S.searchTokMatch('22', '22a'), 0);
+  // Pārskats 24.12: „Rīgas” / „Rīga” (galotne ≤ 2 burti); 2 burti nakts datos nemeklē; garš vaicājums — ātri, ≤ 8 vārdi; lauks ≤ 200 zīmes
+  eq(S.searchTokMatch('rigas', 'riga'), 2); eq(S.searchTokMatch('doms', 'dom'), 0); eq(S.searchTokMatch('rigaspils', 'riga'), 0);
+  eq(S.searchLocal('ak', rows, R).length, 0); eq(S.searchLocal('a k', rows, R).length, 0);
+  const many = Array.from({ length: 5000 }, (_, i) => row('Vieta ' + i + ' abc', 'food', 56.9 + i / 1e5, 24.1, 'N' + i));
+  const tl = Date.now(); S.searchLocal('abc '.repeat(300), many, R); S.searchLocal('Akropolle', many, R); ok(Date.now() - tl < 400, 'garš vaicājums / 5000 vietu — ātri: ' + (Date.now() - tl) + ' ms');
+  eq(S.searchQuery('a b c d e f g h i j k').all.length, S.SEARCH_MAX_TOKENS);
+  ok(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('placeholder="Kur brauksi? Ievadi galamērķi" maxlength="200" enterkeyhint="search"'), 'lauks ≤ 200 zīmes');
   ok(S.searchEdit1('abcd', 'abdc') && S.searchEdit1('abc', 'abxc') && !S.searchEdit1('abcd', 'axcy'));
   // Nakts datu rīks: katra vieta vienreiz, šūnās, ar adresi; --names-only
   const B = await import('../tools/build-osm-places.mjs');
@@ -3733,7 +3746,8 @@ test('Meklēšana 5: tikai kategorijas vārdi (LV / EN / RU, + „tuvumā”) �
     'restorāns': 'food', 'stāvvieta': 'parking', 'elektroauto uzlāde': 'ev', 'car wash': 'carwash', 'viesnīca': 'hotel', 'hotel': 'hotel',
     'slimnīca': 'medical', 'traumpunkts': 'medical', 'veikals': 'grocery', 'parks': 'park' };
   for (const [q, c] of Object.entries(cases)) eq(S.searchCategory(q), c, q);
-  for (const q of ['Benu aptieka', 'Hotel Bergs', 'Kult Kafe', 'Circle K', 'Lidl', 'Рига аптека', 'aptieka degviela', 'tuvumā', '', 'aptieka Brīvības iela 1', 'Virši'])
+  ok(!S.searchNeedsNominatim('аптека', [], { lat: 56.95, lng: 24.11 }) && S.searchNeedsNominatim('Юрмала', [], { lat: 56.95, lng: 24.11 }), 'kategorija (arī kirilicā) — Nominatim nejautā');
+  for (const q of ['Benu aptieka', 'Hotel Bergs', 'Kult Kafe', 'Circle K', 'Lidl', 'Рига аптека', 'aptieka degviela', 'tuvumā', '', 'aptieka Brīvības iela 1', 'Virši', 'est'])
     eq(S.searchCategory(q), null, 'nav kategorija: ' + q);
   const ids = P.PLACE_CATEGORIES.map(c => c.id);
   for (const c of Object.keys(S.SEARCH_CATEGORY_WORDS)) ok(ids.includes(c), c + ' — ir „Atrast tuvumā” kategorija');
@@ -5352,7 +5366,7 @@ test('A08: datubāzes testos ir VISI supabase/*.sql faili un visi SQL scenāriji
     ok(a.includes('state.mlyRetryMs = state.mlyFailed ? (mlyDownNotice(), Math.min(120000') && /setTimeout\(loadMapillaryForView, state\.mlyRetryMs \|\| 100\)/.test(a), 'Mapillary flīzes: kļūmes gadījumā pauze, nevis ik 100 ms');
     ok(/setInterval\(\(\) => \{ if \(!document\.hidden\) loadWeather\(false\); \}, 60000\)/.test(a), 'laikapstākļi tikai redzamā cilnē');
     const rs = a.slice(a.indexOf('async function runSearch('), a.indexOf('function showResults('));
-    ok(rs.indexOf('if (enter) {') < rs.indexOf('items = await searchNominatim(q, searchLeft(t0))') && rs.indexOf('} else {') > rs.indexOf('items = await searchNominatim(q, searchLeft(t0))')
+    ok(rs.indexOf('if (enter) {') < rs.indexOf('items = await searchNominatim(q, ') && rs.indexOf('} else {') > rs.indexOf('items = await searchNominatim(q, ')
       && rs.split('searchNominatim(').length === 2, 'Nominatim tikai pēc „Meklēt” (noteikumi aizliedz autocomplete)');
     const r = fs.readFileSync(path.join(ROOT, 'rides-ui.js'), 'utf8');
     ok(/const idleHidden = document\.hidden && !trip;/.test(r) && /idleHidden \? 60000/.test(r) && /ridesSchedule\(300\)/.test(r), '„Kopā”: fonā bez brauciena — nepieprasa, atgriežoties uzreiz; aktīvā braucienā — turpina');
@@ -7789,7 +7803,7 @@ exit 0
     ok(a.includes("czSearchKeys(input, $('searchForm'), q => {") && !a.includes('if (enter && items.length) return selectDestination(items[0]);') && a.includes('showResults(lastResults); else runSearch(q, true);'), '„Meklēt” — saraksts (tie paši ieteikumi uzreiz)');
     ok(a.includes("btn.addEventListener('click', () => selectDestination(it));") && a.includes("$('results').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });"), 'pieskāriens rezultātam — uzreiz maršruts (fokuss nepazūd pirms click)');
     ok(a.includes('const PHOTON_ENTER_WAIT_MS = 2000, PHOTON_TYPE_WAIT_MS = 3000, PHOTON_DOWN_MS = 60000;') && a.includes('try { ph = await photonTry(q, PHOTON_ENTER_WAIT_MS); } catch { ph = null; }')
-      && a.includes("else { try { items = await searchNominatim(q, searchLeft(t0)); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts)');
+      && a.includes("else { try { items = await searchNominatim(q, ph && ph.length ? Math.min(NOMINATIM_WITH_PHOTON_MS, searchLeft(t0)) : searchLeft(t0)); }"), 'Photon neatbild 2 s → „Meklēt” uzreiz Nominatim (saraksts); Photon atbildēja — Nominatim ≤ 3 s');
     ok(a.includes('const SEARCH_TOTAL_MS = 10000') && a.includes("'<li class=\"empty searching\" aria-live=\"polite\">Meklē…</li>'") && a.includes('() => fetchJson(url, {}, ms));'), 'V1: uzreiz „Meklē…”, „Meklēt” kopā ≤ 10 s');
     ok(fs.readFileSync(path.join(__dirname, '..', 'netguard.js'), 'utf8').includes("'nominatim.openstreetmap.org': { gap: 1100, conc: 1 }"), 'Nominatim ≤ 1 pieprasījums sekundē');
     const ni = vm.runInNewContext('(' + a.slice(a.indexOf('function nominatimItem('), a.indexOf('async function searchNominatim(')) + ')');
