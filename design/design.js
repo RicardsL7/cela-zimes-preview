@@ -159,7 +159,7 @@ function addLayers() {
     map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#3d93ff', 'line-width': W(3, 7, 18) } }, before);
   } else {     // jaunais: biezāks, ar gaišu ārmalu un tumšāku apmali; nobrauktā daļa — pelēka
     const day = S.mode === 'day';
-    map.addLayer({ id: 'route-done', type: 'line', source: 'route-done', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': day ? '#9aa4b2' : '#5b6575', 'line-width': W(4, 9, 22) } }, before);
+    map.addLayer({ id: 'route-done', type: 'line', source: 'route-done', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': day ? '#a3acb9' : '#4a5363', 'line-opacity': 0.85, 'line-width': W(3, 7, 17) } }, before);
     map.addLayer({ id: 'route-halo', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': day ? '#ffffff' : 'rgba(255,255,255,.18)', 'line-width': W(8, 16, 38) } }, before);
     map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': day ? '#0a56c2' : '#0a4fb5', 'line-width': W(6, 13, 31) } }, before);
     map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': day ? '#1a7cff' : '#2f8bff', 'line-width': W(4, 9.5, 23) } }, before);
@@ -198,7 +198,7 @@ function updateMap() {
   if (me) me.setLngLat(pointAt(S.along)).setRotation(bearingAt(S.along));
 }
 function camOpts() {
-  return { center: pointAt(S.along + 25), bearing: bearingAt(S.along), pitch: 58, zoom: 17.4, padding: { top: 120, bottom: 140, left: 0, right: 0 } };
+  return { center: pointAt(S.along + 30), bearing: bearingAt(S.along), pitch: 55, zoom: +(Q.get('z') || 17.1), padding: { top: 120, bottom: 140, left: 0, right: 0 } };
 }
 async function rebuild() {
   document.body.className = document.body.className.replace(/\b(night|day)\b/g, '') + ' ' + S.mode;

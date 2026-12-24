@@ -82,10 +82,10 @@ function dzRouteAt(coords, lngLat) {   // manevra vieta metros pa maršrutu (tuv
 }
 const DZ_ARROWS = {
   // 1 — „Gluda”: balta, tumša apmale, maiga ēna
-  smooth: { label: 'Gluda ar ēnu', before: 40, after: 32, minM: 4, chaikin: 4, shaftW: 4.2, headW: 10.5, headL: 8.5 },
+  smooth: { label: 'Gluda ar ēnu', before: 40, after: 30, minM: 4, chaikin: 4, shaftW: 5.6, headW: 13.5, headL: 10.5 },
   // 2 — „3D”: balta ar biezumu (fill-extrusion) — kā Waze
-  solid: { label: '3D biezums (Waze)', before: 38, after: 30, minM: 4, chaikin: 4, shaftW: 3.8, headW: 9.5, headL: 8 },
+  solid: { label: '3D biezums (Waze)', before: 38, after: 28, minM: 4, chaikin: 4, shaftW: 5.2, headW: 12.5, headL: 10 },
   // 3 — „Kontrasts”: platāka, bieza tumša apmale, bez ēnas (saulē)
-  bold: { label: 'Kontrasts (saulē)', before: 42, after: 34, minM: 4, chaikin: 4, shaftW: 5.2, headW: 12.5, headL: 9.5 },
+  bold: { label: 'Kontrasts (saulē)', before: 42, after: 32, minM: 4, chaikin: 4, shaftW: 6.6, headW: 15.5, headL: 11.5 },
 };
 if (typeof module !== 'undefined') module.exports = { dzArrowGeo, dzArrowCurrent, dzRouteAt, dzSmooth, dzArrowPolygon, dzProj, dzCum, DZ_ARROWS };

@@ -30,6 +30,13 @@ const DZ_PALETTES = {
   },
 };
 
+// Ceļi platāki (lai karte nav „tukša” un ielas lasāmas): reizina platuma izteiksmes izvades vērtības
+function dzScaleWidth(w, k) {
+  if (typeof w === 'number') return w * k;
+  if (Array.isArray(w) && w[0] === 'interpolate') return w.map((v, i) => (i > 3 && i % 2 === 0 && typeof v === 'number' ? v * k : v));
+  if (w && Array.isArray(w.stops)) return Object.assign({}, w, { stops: w.stops.map(([z, v]) => [z, typeof v === 'number' ? v * k : v]) });
+  return w;
+}
 // Kurai ceļu klasei pieder slānis (liberty slāņu nosaukumi)
 function dzRoadClass(id) {
   if (/rail/.test(id)) return 'rail';
@@ -69,6 +76,7 @@ function dzThemeStyle(base, variant, mode, opts = {}) {
       if (c === 'rail') { set(l, 'line-color', P.rail); continue; }
       const casing = /casing/.test(id);
       set(l, 'line-color', casing ? P[c + 'Case'] || P.minCase : P[c]);
+      if (c !== 'path' && l.paint['line-width'] != null) l.paint['line-width'] = dzScaleWidth(l.paint['line-width'], c === 'mw' ? 1.2 : 1.4);
       if (/tunnel/.test(id)) set(l, 'line-opacity', 0.5);
     } else if (l.type === 'fill' && sl === 'transportation') set(l, 'fill-color', P.svc);
     else if (/^highway-name/.test(id)) { set(l, 'text-color', P.road); set(l, 'text-halo-color', P.roadHalo); set(l, 'text-halo-width', 1.6); }
@@ -76,7 +84,7 @@ function dzThemeStyle(base, variant, mode, opts = {}) {
     else if (/^label_/.test(id)) { set(l, 'text-color', P.place); set(l, 'text-halo-color', P.labelHalo); set(l, 'text-halo-width', 1.8); }
     else if (/^water(way_line|_name)/.test(id)) { set(l, 'text-color', P.waterLabel); set(l, 'text-halo-color', P.bg); }
     else if (/^poi_/.test(id) && id !== 'poi_transit') {
-      set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4);
+      set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4); l.layout['text-font'] = ['Noto Sans Regular']; l.layout['text-size'] = 12.5;
       l.filter = ['all', l.filter || true, ['in', ['get', 'class'], ['literal', DZ_POI_CLASSES]]];
       l.minzoom = Math.max(l.minzoom || 0, 15);
     } else if (id === 'airport') { set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); }
