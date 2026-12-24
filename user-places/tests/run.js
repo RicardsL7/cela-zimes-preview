@@ -3802,6 +3802,9 @@ test('Lietotāju vietas: jautā tikai stāvot ar labu GPS, ne biežāk kā 2 min
   ok(src.includes("reportsApi._rpc('user_places_to_confirm'") && src.includes("upFeature() !== true"), 'gaidošās — tikai ar piekrišanu (review H1)');
   ok(src.includes('p_speed_kmh:') && src.includes('p_accuracy:') && src.includes('p_mock:'), 'serverim — ātrums, precizitāte (review M2)');
   ok(sc.includes("document.querySelector('#upPrompt.show')"), 'zīmju pārbaude negaida virs kopienas vietas jautājuma');
+  const ar = fs.readFileSync(path.join(__dirname, '..', 'app-reports-gl.js'), 'utf8');
+  ok(ar.includes("busy: !!reportsState.prompt || !!document.querySelector('#upPrompt.show')"), 'ziņojuma jautājums — ne virs kopienas vietas jautājuma (re-review 4)');
+  ok(src.includes('CZ_STOP_ASK.lastAt = upState.shownAt') && src.includes("CZ_STOP_ASK.lastAt : 0)"), 'kopīga 2 min starpa ar ziņojumu jautājumiem');
   ok(src.includes("{ anon: upFeature() !== true }"), 'meklēšanā bez piekrišanas — bez konta (review L1)');
 });
 

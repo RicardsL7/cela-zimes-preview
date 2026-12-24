@@ -21,7 +21,7 @@ window.CZ_PREVIEW = true;
     if (document.getElementById('czPreviewBadge')) return;
     var b = document.createElement('div');
     b.id = 'czPreviewBadge';
-    b.textContent = 'PREVIEW / TESTS · c79e72b' + (window.CZ_PREVIEW_NOW ? ' · laiks ' + window.CZ_PREVIEW_NOW : '');
+    b.textContent = 'PREVIEW / TESTS · d90acf9' + (window.CZ_PREVIEW_NOW ? ' · laiks ' + window.CZ_PREVIEW_NOW : '');
     b.setAttribute('role', 'note');
     b.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483647;pointer-events:none;' +
       'background:#c62828;color:#fff;font:700 12px/1 system-ui,sans-serif;letter-spacing:.06em;padding:5px 10px;' +

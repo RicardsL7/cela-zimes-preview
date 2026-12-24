@@ -137,10 +137,21 @@ select pg_temp.ok('tālāk par 200 m — not_nearby; anonīms — need_account',
   pg_temp.vote('9a000000-0000-0000-0000-000000000004', (select id from pid), 'yes', 56.9600, 24.1100) ->> 'error' = 'not_nearby'
   and pg_temp.vote('9a000000-0000-0000-0000-000000000009', (select id from pid), 'yes', 56.9550, 24.1100) ->> 'error' = 'need_account');
 select pg_temp.ok('1 apstiprinājums — vēl pending', pg_temp.vote('9a000000-0000-0000-0000-000000000004', (select id from pid), 'yes', 56.9551, 24.1101) ->> 'status' = 'pending');
+select pg_temp.ok('balss nesaglabā atrašanās vietu (arī ne makā — re-review 1)',
+  (select last_lat is null and last_lng is null and last_fix_at is null from user_wallet where user_id = '9a000000-0000-0000-0000-000000000004'));
+-- GPS lēciens: citur (zīmju pārbaudē) pieņemta vieta Tallinā pirms 1 min → balss Rīgā — gps_suspect, nekas netiek ierakstīts
+insert into user_wallet (user_id) values ('9a000000-0000-0000-0000-000000000008') on conflict do nothing;
+update user_wallet set last_lat = 59.43, last_lng = 24.75, last_fix_at = now() - interval '1 minute' where user_id = '9a000000-0000-0000-0000-000000000008';
+select pg_temp.ok('GPS lēciens (Tallina → Rīga 1 min) — gps_suspect, balss nav',
+  pg_temp.vote('9a000000-0000-0000-0000-000000000008', (select id from pid), 'yes', 56.9550, 24.1100) ->> 'error' = 'gps_suspect');
+select pg_temp.ok('… un balss nav ierakstīta', not exists (select 1 from user_place_votes where user_id = '9a000000-0000-0000-0000-000000000008'));
+update user_wallet set last_fix_at = null where user_id = '9a000000-0000-0000-0000-000000000008';
 select pg_temp.ok('jau atbildētā vairs netiek piedāvāta', pg_temp.conf('9a000000-0000-0000-0000-000000000004') = 0);
 -- Review H2: pēc 31 dienas tas pats cilvēks atkal „Ir” — joprojām viens apstiprinājums (agrāk balss tika dzēsta un skaitījās otrreiz)
 update user_place_votes set at = now() - interval '31 days';
 select public.cz_user_places_cleanup();
+select pg_temp.ok('atbildes laiks — ne ilgāk par 2 dienām (balss paliek, laiks — null; re-review 2)',
+  exists (select 1 from user_place_votes) and not exists (select 1 from user_place_votes where at < now() - interval '2 days'));
 select pg_temp.ok('pēc 31 dienas un nakts tīrīšanas tā paša cilvēka „Ir” skaitās vienreiz (review H2)',
   pg_temp.vote('9a000000-0000-0000-0000-000000000004', (select id from pid), 'no', 56.9551, 24.1101) ->> 'status' = 'pending'
   and pg_temp.vote('9a000000-0000-0000-0000-000000000004', (select id from pid), 'yes', 56.9551, 24.1101) ->> 'status' = 'pending'
