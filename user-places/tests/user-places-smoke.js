@@ -52,6 +52,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       if (name === 'user_places_to_confirm') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify(confirm) });
       if (name === 'user_place_add') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, id: '7c000000-0000-0000-0000-000000000001', status: 'pending' }) });
       if (name === 'user_place_vote') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, status: 'visible' }) });
+      if (name === 'user_places_forget') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ ok: true, votes: 1, deleted: 1, kept: 0 }) });
       if (name === 'wallet_get') return route.fulfill({ status: 200, headers: cors, body: JSON.stringify({ balance: 0, can_spend: true }) });
       return route.fulfill({ status: 200, headers: cors, body: '[]' });
     }
@@ -135,13 +136,19 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
   await page.evaluate(() => { if (typeof upForget === 'function') upForget(); });
   await page.waitForTimeout(5000);
   S.noSecond = await page.evaluate(() => !document.querySelector('#upPrompt.show'));
+  // 8) Piekrišanas atsaukšana iestatījumos „Privātums” → serverī user_places_forget (ar kontu), atzīme notīrīta (lēmums 24.12)
+  await page.evaluate(() => CZ_FEATURES.find(f => f.id === 'user_places').set(false));
+  await page.waitForTimeout(800);
+  const fg = rpc.find(r => r.name === 'user_places_forget');
+  S.forget = !!fg && fg.auth === 'Bearer test-token' && await page.evaluate(() => localStorage.getItem('cz.userplace.forget') === null
+    && localStorage.getItem('cz.userplace') === null && czFeatureConsent('user_places') === false);
   res.errors = errs;
   await browser.close();
   fs.writeFileSync(OUT + '.json', JSON.stringify(res, null, 1));
   const ok = S.emptyRow.length === 1 && /^r-add:Nekas netika atrastsPievienot vietu kartei$/.test(S.emptyRow[0]) && S.nearCoarse && S.nearAnon && S.nearWithAuth && S.cross
     && S.formName === 'Vincents' && S.addOk && S.formClosed
     && /^:?VincentsTava vieta · gaida apstiprinājumu$/.test(S.mine[0]) && /^r-add:Pievienot vietu/.test(S.mine[S.mine.length - 1])
-    && /TakaVai šī vieta ir šeit\?/.test(S.prompt) && S.voteOk && S.confirmCoarse && S.noSecond && !errs.length;
+    && /TakaVai šī vieta ir šeit\?/.test(S.prompt) && S.voteOk && S.confirmCoarse && S.noSecond && S.forget && !errs.length;
   console.log('Lietotāju vietu tests: ' + (ok ? 'viss kārtībā' : 'KĻŪDA ' + JSON.stringify(res)));
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

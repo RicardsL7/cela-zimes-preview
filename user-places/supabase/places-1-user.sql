@@ -254,6 +254,30 @@ $$;
 revoke all on function public.user_places_to_confirm(double precision, double precision) from public, anon;
 grant execute on function public.user_places_to_confirm(double precision, double precision) to authenticated;
 
+-- ---------- 5b) Piekrišanas atsaukšana (īpašnieka lēmums 24.12) ----------
+-- Tāpat kā konta dzēšanā: neapstiprinātās (gaidošās, slēptās, noraidītās) vietas un visas konta atbildes — dzēstas;
+-- apstiprinātās (redzamās) — paliek bez saites uz kontu. Skaiti vietās, par kurām atbildēja, — pārrēķināti.
+create or replace function public.user_places_forget() returns jsonb
+  language plpgsql security definer set search_path = public, pg_temp as
+$$
+declare me uuid := auth.uid(); ids uuid[]; i uuid; n_votes int; n_del int; n_kept int;
+begin
+  if me is null then return jsonb_build_object('error', 'need_account'); end if;
+  perform pg_advisory_xact_lock(hashtext('cz-user-place-' || me::text));       -- ne vienlaikus ar pievienošanu
+  perform 1 from user_wallet where user_id = me for update;                    -- ne vienlaikus ar balsošanu
+  with d as (delete from user_place_votes where user_id = me returning place_id) select array_agg(place_id) into ids from d;
+  n_votes := coalesce(cardinality(ids), 0);
+  delete from user_places where author = me and status <> 'visible';
+  get diagnostics n_del = row_count;
+  update user_places set author = null, updated_at = now() where author = me;
+  get diagnostics n_kept = row_count;
+  foreach i in array coalesce(ids, '{}') loop perform user_place_recount(i); end loop;
+  return jsonb_build_object('ok', true, 'votes', n_votes, 'deleted', n_del, 'kept', n_kept);
+end
+$$;
+revoke all on function public.user_places_forget() from public, anon;
+grant execute on function public.user_places_forget() to authenticated;
+
 -- ---------- 6) Īpašniekam (admin.html) ----------
 create or replace function public.admin_user_places(p_status text default 'pending')
   returns table (id uuid, name text, kind text, lat double precision, lng double precision, addr text, status text, admin_state text,

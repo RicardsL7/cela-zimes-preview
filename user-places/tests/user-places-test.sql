@@ -67,6 +67,7 @@ select pg_temp.ok('anon: tikai user_places_near',
   and not has_function_privilege('anon', 'public.user_place_add(text, text, double precision, double precision, text)', 'execute')
   and not has_function_privilege('anon', 'public.user_place_vote(uuid, text, double precision, double precision, real, real, boolean)', 'execute')
   and not has_function_privilege('anon', 'public.user_places_to_confirm(double precision, double precision)', 'execute')
+  and not has_function_privilege('anon', 'public.user_places_forget()', 'execute')
   and not has_function_privilege('authenticated', 'public.user_place_recount(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.admin_user_places(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.cz_user_places_cleanup()', 'execute'));
@@ -200,6 +201,25 @@ select pg_temp.as_user('9a000000-0000-0000-0000-000000000011', format('select ad
   from user_places where author = '9a000000-0000-0000-0000-000000000003' and name in ('Vieta 1', 'Vieta 2', 'Vieta 3');
 update user_places set created_at = now() - interval '3 days' where author = '9a000000-0000-0000-0000-000000000003';
 select pg_temp.ok('≥ 3 noraidītas 90 dienās → blocked', pg_temp.add('9a000000-0000-0000-0000-000000000003', 'Jauna vieta', 'other', 56.3, 24.0) ->> 'error' = 'blocked');
+
+-- ---------- Piekrišanas atsaukšana (lēmums 24.12): kā konta dzēšanā ----------
+select pg_temp.add('9a000000-0000-0000-0000-000000000007', 'Septītā gaidošā', 'other', 56.96, 24.2);
+select pg_temp.add('9a000000-0000-0000-0000-000000000007', 'Septītā redzamā', 'other', 56.97, 24.2);
+select pg_temp.as_user('9a000000-0000-0000-0000-000000000011', format('select admin_user_place_review(%L, ''visible'')', id)) from user_places where name = 'Septītā redzamā';
+create temp table fg_before as select no_n from user_places where id = (select id from pid);
+select pg_temp.ok('atsaukšana — bez konta nevar', pg_temp.as_user(null, 'select user_places_forget()', 'anon') like '%permission denied%');
+delete from res;
+select pg_temp.as_user('9a000000-0000-0000-0000-000000000007', 'insert into res select user_places_forget()');
+select pg_temp.ok('atsaukšana: neapstiprinātā dzēsta, apstiprinātā paliek bez autora',
+  not exists (select 1 from user_places where name = 'Septītā gaidošā')
+  and (select author is null and status = 'visible' from user_places where name = 'Septītā redzamā')
+  and (select (j ->> 'deleted')::int = 1 and (j ->> 'kept')::int = 1 from res));
+select pg_temp.ok('atsaukšana: konta atbildes dzēstas, skaiti vietā pārrēķināti',
+  not exists (select 1 from user_place_votes where user_id = '9a000000-0000-0000-0000-000000000007')
+  and (select no_n from user_places where id = (select id from pid)) = (select no_n from fg_before) - 1);
+select pg_temp.ok('atsaukšana: citu kontu vietas un atbildes neskartas',
+  exists (select 1 from user_place_votes where user_id = '9a000000-0000-0000-0000-000000000008')
+  and (select author from user_places where id = (select id from pid)) = '9a000000-0000-0000-0000-000000000001');
 
 -- ---------- Konta dzēšana un tīrīšana ----------
 delete from auth.users where id = '9a000000-0000-0000-0000-000000000002';

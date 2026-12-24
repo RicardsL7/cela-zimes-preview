@@ -22,6 +22,7 @@ drop function if exists public.cz_user_places_cleanup();
 drop function if exists public.admin_user_place_review(uuid, text);
 drop function if exists public.admin_user_places(text);
 drop function if exists public.user_places_near(double precision, double precision);
+drop function if exists public.user_places_forget();
 drop function if exists public.user_places_to_confirm(double precision, double precision);
 drop function if exists public.user_place_vote(uuid, text, double precision, double precision, real, real, boolean);
 drop function if exists public.user_place_vote(uuid, text, double precision, double precision);
