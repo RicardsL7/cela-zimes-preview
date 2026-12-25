@@ -259,12 +259,12 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       active: document.activeElement && (document.activeElement.id || document.activeElement.tagName), mapInert: document.getElementById('map').inert }));
     const c = { start: await g() };
     await pg.keyboard.press('Escape'); await pg.waitForTimeout(200); c.esc = await g();
-    await pg.focus('#consentGate [data-act="decline"]'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(300); c.declined = await g();
+    await pg.focus('#consentGate [data-act="decline"]'); await pg.keyboard.press('Enter'); await pg.waitForTimeout(800); c.declined = await g();
     await pg.click('#consentGate [data-act="back"]'); await pg.waitForTimeout(200);
     c.afterBack = await g();
     // 25.12.2026: 1. lapa (izlasīta līdz beigām) → 2. lapa (fokuss tajā) → „Nē, paldies” → „Gatavs” → pēc ~2 s karte
     await pg.evaluate(() => { const s = document.querySelector('#consentGate [data-step="ask"] .cg-scroll'); s.scrollTop = s.scrollHeight; }); await pg.waitForTimeout(300);
-    await pg.click('#consentGate [data-act="accept"]'); await pg.waitForTimeout(400); c.page2 = await g();
+    await pg.click('#consentGate [data-act="accept"]'); await pg.waitForTimeout(800); c.page2 = await g();   // jaunā lapā pirmās 600 ms pogas nereaģē
     await pg.click('#consentGate [data-act="no"]'); await pg.waitForTimeout(2800); c.accepted = await g(); c.errs = errs;
     res.a11y.consent = c; await ctx2.close(); }
   // B3: zīmes pārbaude — tikai stāvot ≥ 10 s; sakustoties pazūd; atbilde → serverim (aizvietots); kopienas „nav” → kartē nezīmē
@@ -533,7 +533,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
         short: card.querySelectorAll('.cg-tldr li').length, links: card.querySelectorAll('.consent-links a').length,
         pressed: (card.querySelector('.consent-lang-opt[aria-pressed="true"]') || {}).dataset?.lang || null }; });
     await pg.evaluate(() => { const s = document.querySelector('#consentGate [data-step="ask"] .cg-scroll'); s.scrollTop = s.scrollHeight; }); await pg.waitForTimeout(300);
-    await pg.click('#consentGate [data-act="accept"]').catch(() => {}); await pg.waitForTimeout(400);
+    await pg.click('#consentGate [data-act="accept"]').catch(() => {}); await pg.waitForTimeout(800);
     res.a2.p2 = await pg.evaluate(() => !document.querySelector('#consentGate [data-step="features"]').hidden);
     await pg.click('#consentGate [data-act="no"]').catch(() => {}); await pg.waitForTimeout(2800);
     res.a2.after = await pg.evaluate(() => ({ lang: localStorage.getItem('cz.lang'), langGate: !!document.getElementById('langGate'), consent: !!localStorage.getItem('cz.consent'), gate: !document.getElementById('consentGate').hidden }));
@@ -577,7 +577,7 @@ const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : 
       consentTitle: document.getElementById('consentTitle').textContent, privacy: document.querySelector('#consentGate a[href*="privacy"]').getAttribute('href'),
       sel: document.getElementById('langSelect').value }));
     await pg.evaluate(() => { const s = document.querySelector('#consentGate [data-step="ask"] .cg-scroll'); s.scrollTop = s.scrollHeight; }); await pg.waitForTimeout(300);
-    await pg.click('#consentGate [data-act="accept"]').catch(() => {}); await pg.waitForTimeout(500);
+    await pg.click('#consentGate [data-act="accept"]').catch(() => {}); await pg.waitForTimeout(800);
     L.p2 = await pg.evaluate(() => (document.querySelector('#consentGate [data-step="features"] h1') || {}).textContent);   // 2. lapa krieviski
     await pg.click('#consentGate [data-act="no"]').catch(() => {}); await pg.waitForTimeout(2800);
     const lvLeft = () => pg.evaluate(() => {

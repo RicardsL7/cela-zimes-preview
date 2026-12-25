@@ -2218,9 +2218,11 @@ test('21.12 audits Nr. 28: CI — pārlūka testi divos paralēlos darbos; nevie
   }
   // Smagākie testi sadalīti: map — karte/bezsaiste/būvētā vietne; ui — navigācija un saskarne
   for (const f of ['map-smoke.js', 'offline-smoke.js']) ok(jobs.map.includes('node tests/' + f), 'map: ' + f);
-  for (const f of ['nav-lag.js', 'landscape-smoke.js', 'outage-smoke.js', 'ui-fit.js', 'gate-fit.js', 'drive-lock-smoke.js', 'ask-smoke.js', 'mly-smoke.js']) {
+  for (const f of ['nav-lag.js', 'landscape-smoke.js', 'outage-smoke.js', 'ui-fit.js', 'drive-lock-smoke.js', 'ask-smoke.js', 'mly-smoke.js']) {
     ok(jobs.ui.includes('node tests/' + f) && !jobs.map.includes('node tests/' + f), 'ui (ne map): ' + f);
   }
+  // 25.12.2026: piekrišanas plūsmas tests (gate-fit.js, ~6 min) — savā darbā „consent” (ui sasniedza 20 min robežu)
+  ok(jobs.consent && jobs.consent.includes('node tests/gate-fit.js') && jobs.consent.includes('bash tools/ci-browser.sh') && !jobs.ui.includes('node tests/gate-fit.js'), 'consent: gate-fit.js');
   ok(jobs.ui.includes('timeout-minutes: 20') && jobs.ui.includes('bash tools/ci-browser.sh'), 'ui: tas pats budžets un pārlūka uzstādīšana');
   const needs = (jobs.deploy.match(/needs: \[([^\]]+)\]/) || [])[1].split(',').map(x => x.trim());
   for (const id of Object.keys(jobs).filter(j => j !== 'deploy')) ok(needs.includes(id), 'deploy gaida ' + id);
@@ -8290,7 +8292,8 @@ exit 0
     ok(!p2.slice(p2.indexOf('id="cgCustom"')).includes('checked') && p2.split('type="checkbox" role="switch"').length === 3, '„Pielāgot”: divi slēdži, neviens nav ieslēgts');
     ok(css.includes('.cg-two { display: grid; grid-template-columns: 1fr 1fr;') && css.includes('.cg-go, .cg-no { width: 100%; min-height: 56px;'), '„Nē, paldies” tikpat liela kā „Piekrītu”');
     ok(!/<button[^>]*data-act="(accept|yes)"[^>]*(disabled|aria-disabled)/.test(g), 'poga nekad nav atslēgta (ekrāna lasītājs)');
-    ok(au.indexOf("czConsentSave(localStorage);") < au.indexOf("if (isNew) { czGateStore(localStorage, true); show('features'); }"), '2. lapa tikai pēc noteikumu piekrišanas un tikai jaunam lietotājam');
+    ok(au.indexOf("czConsentSave(localStorage); savedNow = true;") < au.indexOf("if (needP2()) { if (!czGateP2Pending(localStorage)) czGateStore(localStorage, true, prevRaw); show('features'); }") && au.includes('const needP2 = () => isNew || czGateP2Pending(localStorage);'), '2. lapa tikai pēc noteikumu piekrišanas un tikai jaunam lietotājam (vai ja tā vēl gaida)');
+    ok(au.includes("if (Date.now() - shownAt < 600 && act !== 'prev') return;") && au.includes('const viaAT = ev.detail === 0;'), 'dubultskāriens neieslēdz funkcijas; ekrāna lasītājam ritināšana pogu nebloķē');
     ok(au.includes("if (czConsentOk() && !czGateBusy) { fn(); return; }"), 'lietotne (GPS atļauja u. c.) sākas tikai pēc plūsmas beigām');
     ok(css.includes('html[data-theme="light"] .consent-gate {'), 'gaišajā tēmā — B, tumšajā — A');
     const A = require(path23.join(R23, 'auth.js'));
@@ -8302,7 +8305,7 @@ exit 0
     const m = {}; const st = { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; } };
     ok(!A.czGateP2Pending(st), 'sākumā — nav'); A.czGateStore(st, true); ok(A.czGateP2Pending(st), 'pēc 1. lapas — 2. lapa gaida (arī pēc valodas maiņas pārlādes)'); A.czGateStore(st, false); ok(!A.czGateP2Pending(st), 'pēc izvēles — vairs ne');
     const cs = rd23('consents.js');
-    ok(cs.includes("v => { if (typeof trShareChoice === 'function') return trShareChoice(!!v, false); }") && cs.includes("v => { if (typeof presenceShowChoice === 'function') return presenceShowChoice(!!v, false); }"), '2. lapas izvēli saglabā pati funkcija (pēc „Nē” vēlāk nejautā)');
+    ok(cs.includes("v => czWhenFn('trShareChoice', fn => fn(!!v, false))") && cs.includes("v => czWhenFn('presenceShowChoice', fn => fn(!!v, false))"), '2. lapas izvēli saglabā pati funkcija (pēc „Nē” vēlāk nejautā)');
   });
   test('Jurists 09.12.2026: monētas un tēli (2 teikumi), B1 / B3 „vēl nedarbojas”, noteikumu izmaiņām — piekrišana vai pārtraukt lietošanu (LV / EN / RU)', () => {
     const T = { lv: rd23('terms.html'), en: rd23('terms-en.html'), ru: rd23('terms-ru.html') };
@@ -8323,7 +8326,7 @@ exit 0
     ok(P.lv.includes('šādi dati tiek apstrādāti tikai nolasīšanas brīdī') && P.lv.includes('Pēc nolasīšanas foto netiek glabāts ne serverī, ne lietotnē.'), 'B1: citas personas / numurzīmes — tikai fotografēšanas un nolasīšanas brīdī; foto netiek glabāts');
     ok(T.lv.includes('lūdz tai skaidri piekrist; ja nepiekrīti, vari pārtraukt lietošanu') && P.lv.includes('tas ir redzams, līdz to aizver („Sapratu” vai ×)'), 'noteikumi: skaidra piekrišana vai pārtraukt; politika: paziņojums līdz aizvēršanai');
     const h = rd23('index.html'), au = rd23('auth.js');
-    ok(h.includes('<p class="declined-again" hidden>') && au.includes('const again = czConsentPrevValid(prev);'), '„Nepiekrītu” pēc izmaiņām — konts paliek, kā dzēst');
+    ok(h.includes('<p class="declined-again" hidden>') && au.includes('const again = czConsentPrevValid(now);'), '„Nepiekrītu” pēc izmaiņām — konts paliek, kā dzēst (25.12: pēc šīs plūsmas piekrišanas atsaukšanas — iepriekšējais ieraksts)');
     ok(au.includes("filter(c => c.doc === doc && c.consent)") && au.includes('consent: true — noteikumu izmaiņa, kas būtiski pasliktina'), 'piekrišanas ekrāna mehānisms (consent: true) paliek kodā');
   });
   test('Piekrišana (05.12.2026): ikdienā bez logiem — josla tikai būtiskām izmaiņām, vienu reizi', () => {

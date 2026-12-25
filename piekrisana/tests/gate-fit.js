@@ -143,6 +143,46 @@ const toEnd = page => page.evaluate(() => { const s = document.querySelector('#c
     all.langSwitch = m;
     if (p.length) bad.push('valodas maiņa 2. lapā: ' + p.join('; '));
     await ctx.close(); }
+  // Neatkarīgā pārskata gadījumi (25.12): 1) dubultskāriens 1. lapas „Piekrītu” (2. lapa ietilpst — 430×932) neieslēdz funkcijas;
+  // 2) pārlāde 2. lapā → „Atpakaļ” → „Piekrītu” — atkal 2. lapa (nevis izlaiž); 3) „Nepiekrītu” pēc piekrišanas — piekrišana atsaukta;
+  // 4) bezsaistē „Piekrītu” 2. lapā — bez kļūdas paziņojuma par robotu pārbaudi; 5) tastatūra / ekrāna lasītājs (Enter) — piekrīt bez ritināšanas
+  { const ctx = await newCtx(browser, 430, 932, 'lv', 'dark'), page = await ctx.newPage(), p = [];
+    await page.goto('https://app.test/index.html'); await page.waitForSelector('#consentGate:not([hidden])'); await page.waitForTimeout(800);
+    await toEnd(page); await page.waitForTimeout(500);
+    const box = await page.locator('#consentGate [data-step="ask"] [data-act="accept"]').boundingBox();
+    const x = box.x + box.width * 0.75, y = box.y + box.height / 2;
+    await page.mouse.click(x, y); await page.waitForTimeout(120); await page.mouse.click(x, y); await page.waitForTimeout(500);
+    const d = await page.evaluate(() => ({ step: document.querySelector('#consentGate .cg-page:not([hidden])').dataset.step, f: localStorage.getItem('cz.feature.speed_share'), tr: localStorage.getItem('cz.traffic.share') }));
+    if (d.step !== 'features' || d.f || d.tr) p.push('dubultskāriens: ' + JSON.stringify(d));
+    // 4) bezsaistē „Piekrītu” 2. lapā
+    await page.waitForTimeout(400); await toEnd(page); await page.waitForTimeout(400);
+    await page.click('#consentGate [data-act="yes"]'); await page.waitForTimeout(3500);
+    const t = await page.evaluate(() => document.body.innerText);
+    if (/robot/i.test(t) || /Pašlaik neizdevās pieslēgties/.test(t)) p.push('bezsaistē kļūdas paziņojums pēc „Piekrītu”');
+    all.doubleTap = d;
+    if (p.length) bad.push('pārskata gadījumi (dubultskāriens / bezsaiste): ' + p.join('; '));
+    await ctx.close(); }
+  { const ctx = await newCtx(browser, 390, 844, 'lv', 'light'), page = await ctx.newPage(), p = [];
+    await page.goto('https://app.test/index.html'); await page.waitForSelector('#consentGate:not([hidden])'); await page.waitForTimeout(800);
+    await toEnd(page); await page.waitForTimeout(400); await page.click('#consentGate [data-act="accept"]'); await page.waitForTimeout(800);
+    await page.reload(); await page.waitForSelector('#consentGate:not([hidden])'); await page.waitForTimeout(900);
+    await page.click('#consentGate [data-act="prev"]'); await page.waitForTimeout(800);
+    await toEnd(page); await page.waitForTimeout(400); await page.click('#consentGate [data-act="accept"]'); await page.waitForTimeout(800);
+    const r2 = await page.evaluate(() => ({ gate: !document.getElementById('consentGate').hidden, step: (document.querySelector('#consentGate .cg-page:not([hidden])') || {}).dataset?.step }));
+    if (!r2.gate || r2.step !== 'features') p.push('pārlāde → Atpakaļ → Piekrītu izlaida 2. lapu: ' + JSON.stringify(r2));
+    // 3) „Atpakaļ” → „Nepiekrītu” — piekrišana atsaukta
+    await page.click('#consentGate [data-act="prev"]'); await page.waitForTimeout(800);
+    await page.click('#consentGate [data-act="decline"]'); await page.waitForTimeout(800);   // jaunā lapā pirmās 600 ms pogas nereaģē
+    const r3 = await page.evaluate(() => ({ c: localStorage.getItem('cz.consent'), p2: localStorage.getItem('cz.gate.p2'), step: document.querySelector('#consentGate .cg-page:not([hidden])').dataset.step }));
+    if (r3.c || r3.p2 || r3.step !== 'declined') p.push('„Nepiekrītu” pēc piekrišanas: ' + JSON.stringify(r3));
+    // 5) „Pārskatīt vēlreiz” → tastatūra: Enter uz „Piekrītu” bez ritināšanas → 2. lapa
+    await page.click('#consentGate [data-act="back"]'); await page.waitForTimeout(800);
+    await page.focus('#consentGate [data-step="ask"] [data-act="accept"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    const r5 = await page.evaluate(() => (document.querySelector('#consentGate .cg-page:not([hidden])') || {}).dataset?.step);
+    if (r5 !== 'features') p.push('tastatūra / ekrāna lasītājs: ritināšana bloķē pogu (' + r5 + ')');
+    all.reloadBack = { r2, r3, r5 };
+    if (p.length) bad.push('pārskata gadījumi (pārlāde / Nepiekrītu / tastatūra): ' + p.join('; '));
+    await ctx.close(); }
   // Esošs lietotājs — nekas netiek jautāts; vecāka piekrišana (pirms consent: true izmaiņas) — tikai 1. lapa, bez 2. lapas
   { const A = require(path.join(path.resolve(ROOT), 'auth.js'));
     for (const [name, rec, expect] of [['esošs', { terms: A.CZ_TERMS_VERSION, privacy: A.CZ_PRIVACY_VERSION, at: 'x' }, 'none'], ['esošs (vecāka politika, paziņojums)', { terms: A.CZ_TERMS_VERSION, privacy: '2026-12-17', at: 'x' }, 'none'],

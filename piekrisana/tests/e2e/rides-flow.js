@@ -99,7 +99,7 @@ function step(name, ok, detail = '') {
   // B20: pirmajā atvēršanā — valodas izvēle (pārlūks latviski → „Latviešu” jau atzīmēta)
   // A2: valoda ir piekrišanas logā — „Latviešu” jau atzīmēta; atsevišķa valodas loga nav
   const pickLv = async p => {
-    await p.locator('#consentGate .consent-lang-opt[data-lang="lv"][aria-pressed="true"]').click({ timeout: T });
+    await p.locator('#consentGate [data-step="ask"] .consent-lang-opt[data-lang="lv"][aria-pressed="true"]').click({ timeout: T });
     if (await p.locator('#langGate').count()) throw new Error('atsevišķs valodas logs joprojām atveras');
   };
   // 25.12.2026: piekrišanas plūsma — 1. lapa (pirmais „Piekrītu” noritina līdz beigām, otrais piekrīt) → 2. lapa „Nē, paldies” → „Gatavs” → karte
