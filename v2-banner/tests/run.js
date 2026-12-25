@@ -5138,7 +5138,7 @@ test('29.11.2026: balta pagrieziena bulta uz maršruta (kā Waze) — tikai tuvu
   ok(fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8').includes("setTurnArrow(phase === 'turnIn' || phase === 'now' ? turnArrowGeom(route, n.step,") && app.includes('if (!navG.raf) navRenderCard(p.loc.along);'), 'navigācijā atjauno (02.12: no 2. brīdinājuma, nav-guide.js)');
   // 24.12.2026 (1. posms): agrāk balta līnija + atsevišķa gala ikona („lauzta” bulta); tagad viens daudzstūris (nav-arrow.js)
   const na = fs.readFileSync(path.join(__dirname, '..', 'nav-arrow.js'), 'utf8');
-  ok(app.includes('czTurnArrowLayers(map, EMPTY_FC);') && na.includes("for (const id of ['turn-arrow-ghost', 'turn-arrow'])") && na.includes("id: id + '-fill', type: 'fill-extrusion'") && na.includes("id: id + '-casing'") && na.includes('CZ_ARROW_H = 0.3'), 'bulta kartē — viens daudzstūris ar apmali un smalku 3D biezumu (0,3 m)');
+  ok(app.includes('czTurnArrowLayers(map, EMPTY_FC);') && na.includes("for (const id of ['turn-arrow-ghost', 'turn-arrow'])") && na.includes("id: id + '-fill', type: 'fill-extrusion'") && na.includes("id: id + '-casing'") && na.includes('CZ_ARROW_H = 1.1, CZ_ARROW_SHADOW = 0.32;') && na.includes("'fill-translate': [0, 5]") && na.includes("'fill-extrusion-vertical-gradient': true"), 'bulta kartē — tieši kā /design/ paraugā „3D”: 1,1 m biezums ar gradientu, ēna 5 px 0,32, apmale (īpašnieks 25.12)');
 });
 // ---------- Vizuālā pārveide, 2. posms (25.12.2026): manevra kartīte C, „Tagad”, ielas nosaukums, joslas ----------
 test('2. posms: kartīte — skaitlis līdz 10 m (nekad „Tagad”), iela / ceļa numurs / darbība (nekad „bez nosaukuma”), „Pēc tam”, ikona = manevrs', () => {
@@ -5298,6 +5298,27 @@ test('2. posms (pārskats): ierašanās vienreiz, joslas notīrās jaunā brauci
   t.ctx.nbDist('140 m'); t.ctx.nbDist('140 m');
   ok(t.writes.navDist === wd + 1 && t.els.navDist.textContent === '140 m', 'nbDist — tikai attālums, tikai ja mainās');
   ok(ng.includes("nbDist(navDist(Math.max(0, navG.cardAt - s)))") && ng.includes('if (ts - navG.lastCard > 250) { navG.lastCard = ts; navRenderCard(s); }'), 'bulta un pārējais — ik 250 ms; attālums tuvu pagriezienam — ik 100 ms');
+});
+test('2. posms (īpašnieks 25.12): maršruta līnija — gaiši zila ar smalku, nedaudz tumšāku maliņu; 3 toņi izvēlei tikai preview', () => {
+  const A = require('../nav-arrow.js');
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  for (const [id, t] of Object.entries(A.CZ_ROUTE_THEMES)) for (const mode of ['night', 'day']) {
+    const { line, casing } = t[mode];
+    ok(lum(line) > lum(casing) * 1.25, id + ' ' + mode + ': maliņa tumšāka par līniju');
+    ok(lum(line) >= (mode === 'night' ? 0.35 : 0.25), id + ' ' + mode + ': līnija gaiša (' + lum(line).toFixed(2) + '), nevis tumši zila');
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(line.slice(i, i + 2), 16));
+    ok(b > r + 60 && b >= g, id + ' ' + mode + ': zila');
+  }
+  const W = A.CZ_ROUTE_WIDTHS;
+  ok(W.casing.every((w, i) => w > W.line[i] && w - W.line[i] <= 4), 'maliņa 1–2 px katrā pusē');
+  // tikai preview var pārslēgt toni (?line=2); īstajā lietotnē — noklusējums
+  global.location = { search: '?line=2' }; global.localStorage = { setItem() {}, getItem: () => null };
+  eq(A.czRouteColors().line, A.CZ_ROUTE_THEMES[1].night.line, 'bez preview — noklusējuma tonis, ?line neietekmē');
+  global.czIsPreview = () => true;
+  eq(A.czRouteColors().line, A.CZ_ROUTE_THEMES[2].night.line, 'preview: ?line=2');
+  delete global.czIsPreview; delete global.location; delete global.localStorage;
+  const na = fs.readFileSync(path.join(__dirname, '..', 'nav-arrow.js'), 'utf8');
+  ok(!na.includes("halo: 'rgba(255,255,255,0.16)'") && !czAppSrc().includes("id: 'route-halo'"), 'bez gaišās ārmalas (smagnējums)');
 });
 // ---------- Vizuālā pārveide, 1. posms (24.12.2026): manevra bulta, maršruta līnija, braucēja bultiņa ----------
 test('1. posms: manevra bulta — viens daudzstūris; nekrusto sevi; nosedz maršrutu; nekad pāri nākamajam manevram (Rīgas OSRM fragmenti)', () => {
@@ -5556,9 +5577,10 @@ test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas
   const app = czAppSrc();
   ok(app.includes("span ? { type: 'MultiLineString', coordinates: routeRestMinusSpan(route, along, span) }") && app.includes('state.nav.arrowSpan = span;'), 'drawRoute izgriež posmu zem bultas');
   ok(app.includes("const span = route && map.getZoom() >= 13 && state.nav.arrowSpan;") && app.includes('if (changed && state.nav.route && state.nav.active) drawRoute(state.nav.route, state.nav.shown);'), 'izgriež tikai, kad bulta redzama (≥ 13); bultai pazūdot — līnija uzreiz pilna');
-  ok(app.includes("id: 'route-casing', type: 'line', source: 'route', layout: L, paint: { 'line-color': c.casing, 'line-width': W(6, 13, 31) }"), 'maršruta apmale');
-  eq(JSON.stringify(A.ROUTE_CASING_STOPS), '[[10,6],[15,13],[18,31]]', 'bultas platums rēķināts no tās pašas apmales');
-  ok(app.indexOf("id: 'route-done-line'") < app.indexOf("id: 'route-halo'") && app.indexOf("id: 'route-halo'") < app.indexOf("id: 'route-casing'"), 'secība: nobrauktā, ārmala, apmale, līnija');
+  ok(app.includes("id: 'route-casing', type: 'line', source: 'route', layout: L, paint: { 'line-color': c.casing, 'line-width': W(...RW.casing) }") && !app.includes("id: 'route-halo'"), 'maršruta apmale (smalka, bez gaišās ārmalas)');
+  eq(JSON.stringify(A.ROUTE_CASING_STOPS.map(x => x[1])), JSON.stringify(A.CZ_ROUTE_WIDTHS.casing), 'bultas platums rēķināts no tās pašas apmales');
+  ok(A.CZ_ROUTE_WIDTHS.casing.every((w, i) => w - A.CZ_ROUTE_WIDTHS.line[i] <= 4), 'apmale smalka — ≤ 2 px katrā pusē ap līniju');
+  ok(app.indexOf("id: 'route-done-line'") < app.indexOf("id: 'route-casing'") && app.indexOf("id: 'route-casing'") < app.indexOf("id: 'route-line'"), 'secība: nobrauktā, apmale, līnija');
   ok(app.indexOf("czTurnArrowLayers(map, EMPTY_FC)") > app.indexOf("id: 'route-line'"), 'bulta virs maršruta līnijas');
   const cd = A.czRouteColors();
   ok(cd.done === '#4a5363' && cd.line !== cd.done, 'nobrauktā — pelēka (nakts)');
