@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ceļa Zīmes — piekrišanas plūsmas paraugi (A / B / C)</title>
+<link rel="stylesheet" href="piekrisana.css?v=1">
+</head>
+<body>
+<!-- Paraugs (25.12.2026): 2 lapas — „Noteikumi” (obligāti) un „Kopienas funkcijas” (brīvprātīgi). Ārpus lietotnes, nekas netiek
+     saglabāts serverī; „Gatavs” lapā redzams, kāds piekrišanas ieraksts tiktu saglabāts. Teksti — MELNRAKSTS īpašnieka apstiprināšanai. -->
+<div class="picker" role="toolbar" aria-label="Paraugs">
+  <span class="pk-l">Variants</span>
+  <button type="button" data-v="a" aria-pressed="true">A „Nakts kartīte”</button>
+  <button type="button" data-v="b" aria-pressed="false">B „Gaišs un mierīgs”</button>
+  <button type="button" data-v="c" aria-pressed="false">C „Karte fonā”</button>
+  <span class="pk-sep"></span>
+  <button type="button" data-act="restart">↺ No sākuma</button>
+  <button type="button" data-act="short" aria-pressed="false">Īss teksts (ietilpst)</button>
+</div>
+
+<main id="app" class="flow v-a" data-page="1">
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <!-- ===== 1. lapa: Noteikumi ===== -->
+  <section class="page" data-p="1" aria-labelledby="p1h">
+    <header class="top">
+      <div class="lang" role="group" aria-label="Valoda · Language · Язык">
+        <button type="button" aria-pressed="true" lang="lv">LV</button><button type="button" aria-pressed="false" lang="en">EN</button><button type="button" aria-pressed="false" lang="ru">RU</button>
+      </div>
+      <div class="dots" aria-label="1. solis no 2"><i class="on"></i><i></i></div>
+    </header>
+    <div class="scroll" tabindex="0">
+      <div class="hero">
+        <div class="ill ill-1" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M32 5 9 13v17c0 14 10 25 23 29 13-4 23-15 23-29V13z" fill="currentColor" opacity=".18"/><path d="M32 5 9 13v17c0 14 10 25 23 29 13-4 23-15 23-29V13z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m21 32 8 8 15-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h1 id="p1h">Sveiks Ceļa Zīmēs</h1>
+        <p class="lead">Pirms sākam — īsumā, kā lietotne strādā un ko tā dara ar taviem datiem.</p>
+      </div>
+
+      <div class="tldr" role="region" aria-label="Īsumā">
+        <h2>Īsumā</h2>
+        <ul>
+          <li><span class="bi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 3 21l9-5 9 5z" fill="currentColor"/></svg></span>Rāda ceļa zīmes, ātruma ierobežojumus un radarus, ved pa maršrutu un palīdz braukt kopā.</li>
+          <li><span class="bi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" fill="currentColor"/></svg></span>Tava atrašanās vieta paliek ierīcē — kartei, navigācijai un brīdinājumiem. Maršrutam un meklēšanai to saņem karšu pakalpojumi.</li>
+          <li><span class="bi" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6z" fill="currentColor"/></svg></span>Konts ir anonīms (bez e-pasta) un rodas tikai, ja izmanto „Braucieni”, ziņo vai ieslēdz kopienas funkciju.</li>
+          <li><span class="bi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8" cy="17" r="2.4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></span>Datus nepārdodam, reklāmu nav. Visu vari mainīt „Privātums” un kontu dzēst jebkurā brīdī.</li>
+        </ul>
+      </div>
+
+      <div class="long">
+        <h2>Lietošanas noteikumi — galvenais</h2>
+        <ul class="plain">
+          <li><b>Noteicošās ir zīmes uz ceļa.</b> Dati nāk no OpenStreetMap, ielu foto un lietotājiem, tie var būt nepilnīgi vai novecojuši.</li>
+          <li><b>Telefons braucot.</b> Nelieto lietotni tā, ka tas novērš uzmanību; jautājumus lietotne uzdod tikai stāvot.</li>
+          <li><b>Radaru un policijas brīdinājumi</b> atkarīgi no valsts — kur likums aizliedz, tie netiek rādīti.</li>
+          <li><b>Vecums</b> — no 16 gadiem (braucieni — no 18).</li>
+          <li><b>Monētām un Garāžas tēliem</b> nav naudas vērtības.</li>
+        </ul>
+        <p class="more"><a href="#" data-doc="terms">Pilnie lietošanas noteikumi →</a></p>
+
+        <h2>Privātuma politika — galvenais</h2>
+        <ul class="plain">
+          <li><b>Bez konta</b> var lietot karti, navigāciju un brīdinājumus.</li>
+          <li><b>Karšu pakalpojumi</b> (maršruts, meklēšana) saņem tavu IP adresi un to, ko meklē vai kurp brauc.</li>
+          <li><b>Analītikas un reklāmu nav;</b> datus nepārdodam.</li>
+          <li><b>Tavas tiesības:</b> piekļūt, labot, dzēst, iebilst — lietotnē vai rakstot uz e-pastu, arī bez lietotnes.</li>
+        </ul>
+        <p class="more"><a href="#" data-doc="privacy">Pilnā privātuma politika →</a></p>
+        <p class="ver">Noteikumi 2026-12-23 · Politika 2026-12-24</p>
+      </div>
+      <div class="end" aria-hidden="true"></div>
+    </div>
+    <footer class="bar">
+      <p class="hint" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Izlasi līdz beigām</p>
+      <button type="button" class="go" data-act="p1">Piekrītu</button>
+      <p class="fine">Piekrītot lietošanas noteikumiem un privātuma politikai, vari lietot lietotni.</p>
+    </footer>
+  </section>
+
+  <!-- ===== 2. lapa: Kopienas funkcijas ===== -->
+  <section class="page" data-p="2" aria-labelledby="p2h" hidden>
+    <header class="top">
+      <button type="button" class="back" data-act="back" aria-label="Atpakaļ"><svg viewBox="0 0 24 24" width="22" height="22"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="dots" aria-label="2. solis no 2"><i class="done"></i><i class="on"></i></div>
+    </header>
+    <div class="scroll" tabindex="0">
+      <div class="hero">
+        <div class="ill ill-2" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><circle cx="20" cy="24" r="8" fill="currentColor" opacity=".9"/><circle cx="44" cy="24" r="8" fill="currentColor" opacity=".55"/><path d="M6 50c0-8 6-13 14-13s14 5 14 13M30 50c0-8 6-13 14-13s14 5 14 13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>
+        </div>
+        <h1 id="p2h">Kopienas funkcijas</h1>
+        <p class="lead">Pēc izvēles. Lietotne strādā arī bez tām — vari ieslēgt vēlāk.</p>
+      </div>
+      <div class="feat">
+        <div class="fi" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 24a12 12 0 0 1 24 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m16 24 6-8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="24" r="2.4" fill="currentColor"/></svg></div>
+        <div>
+          <h2>Ātrums sastrēgumu kartei</h2>
+          <p>Braucot lietotne anonīmi sūta ātrumu pa ielu posmiem — bez konta, vārda vai maršruta; pirmie un pēdējie 400 m netiek sūtīti. Tā visi redz sastrēgumus. Mērījumi glabājas <b>28 dienas</b>.</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="fi" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 20h20l-3-8H9z" fill="currentColor" opacity=".25"/><path d="M6 20h20l-3-8H9zM6 20v4h4v-4M22 20v4h4v-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><circle cx="25" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="3 2.4"/></svg></div>
+        <div>
+          <h2>Mans tēls kartē citiem</h2>
+          <p>Kamēr brauc, tuvumā braucošie redz tavu Garāžas tēlu aptuvenā vietā (<b>~150 m</b>) — bez vārda un konta ID. Apstājoties tas pazūd.</p>
+        </div>
+      </div>
+      <p class="note">Piekrišanu vari jebkurā brīdī atsaukt iestatījumos „Privātums” — tikpat viegli kā dot.</p>
+      <div class="custom" id="custom" hidden>
+        <label class="sw"><span><b>Ātrums sastrēgumu kartei</b><small>anonīmi, 28 dienas</small></span><input type="checkbox" role="switch" id="cSpeed"><i aria-hidden="true"></i></label>
+        <label class="sw"><span><b>Mans tēls kartē citiem</b><small>~150 m, bez vārda</small></span><input type="checkbox" role="switch" id="cMap"><i aria-hidden="true"></i></label>
+      </div>
+      <div class="end" aria-hidden="true"></div>
+    </div>
+    <footer class="bar">
+      <p class="hint" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Izlasi līdz beigām</p>
+      <div class="two">
+        <button type="button" class="no" data-act="no">Nē, paldies</button>
+        <button type="button" class="go" data-act="yes">Piekrītu</button>
+      </div>
+      <button type="button" class="link" data-act="custom" aria-expanded="false" aria-controls="custom">Pielāgot</button>
+    </footer>
+  </section>
+
+  <!-- ===== Gatavs (paraugā — kāds ieraksts tiktu saglabāts) ===== -->
+  <section class="page done" data-p="3" aria-labelledby="p3h" hidden>
+    <div class="scroll">
+      <div class="hero">
+        <div class="ill ill-3" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="currentColor" opacity=".18"/><path d="m20 33 8 8 16-17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h1 id="p3h">Gatavs — laimīgu ceļu!</h1>
+        <p class="lead" id="doneTxt"></p>
+      </div>
+      <div class="proof">
+        <h2>Piekrišanas pierādījums (ierīcē; ar kontu — arī serverī)</h2>
+        <pre id="proof"></pre>
+        <p class="note">Tikai versijas, laiks un izvēle — nekas lieks. Esošajiem lietotājiem, kas jau piekrituši, šīs lapas netiek rādītas.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="piekrisana.js?v=1"></script>
+</body>
+</html>

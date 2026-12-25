@@ -1,0 +1,136 @@
+/* Piekrišanas plūsmas paraugi — vienotā dizaina sistēmā (Barlow, zaļš #1f9d55 galvenajai darbībai, noapaļojums 10/16/22, kustība 260/380 ms) */
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-regular-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Barlow'; font-weight: 400; font-display: swap; src: url('fonts/barlow-regular-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-medium-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Barlow'; font-weight: 500; font-display: swap; src: url('fonts/barlow-medium-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('fonts/barlow-semibold-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Barlow'; font-weight: 600; font-display: swap; src: url('fonts/barlow-semibold-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url('fonts/barlow-bold-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+@font-face { font-family: 'Barlow'; font-weight: 700; font-display: swap; src: url('fonts/barlow-bold-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+
+:root { --font: "Barlow", "Segoe UI", system-ui, sans-serif; --go: #1f9d55; --go-d: #178043; --ease: cubic-bezier(.2, .8, .2, 1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: var(--font); -webkit-font-smoothing: antialiased; background: #0c1016; }
+button { font: inherit; }
+
+/* Parauga izvēlne (lietotnē nav) */
+.picker { position: fixed; z-index: 50; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center;
+  width: max-content; max-width: calc(100vw - 16px); padding: 6px 8px; border-radius: 14px; background: rgba(0, 0, 0, .78); color: #fff; font-size: 13px; }
+.picker button { border: 0; border-radius: 999px; padding: 6px 10px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 13px; cursor: pointer; }
+.picker button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 700; }
+.pk-l { opacity: .7; } .pk-sep { width: 1px; height: 18px; background: rgba(255, 255, 255, .25); }
+body.picker-off .picker { display: none; }
+
+/* ===== Kopīgais ===== */
+.flow { position: fixed; inset: 0; bottom: 52px; display: flex; justify-content: center; overflow: hidden; color: var(--on); }
+.backdrop { position: absolute; inset: 0; }
+.page { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100%; animation: pg-in .38s var(--ease); }
+.page[hidden] { display: none; }
+.flow.back .page { animation-name: pg-back; }
+@keyframes pg-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes pg-back { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 6px; min-height: 60px; }
+.lang { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--chip); }
+.lang button { min-width: 44px; min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--on-2); font-weight: 700; font-size: 15px; cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--card); color: var(--on); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.back { width: 48px; height: 48px; margin-left: -10px; border: 0; border-radius: 999px; background: transparent; color: var(--on); cursor: pointer; }
+.dots { display: flex; gap: 8px; align-items: center; }
+.dots i { width: 8px; height: 8px; border-radius: 999px; background: var(--on-3); transition: width .26s var(--ease), background .26s; }
+.dots i.on { width: 26px; background: var(--go); }
+.dots i.done { background: var(--go); opacity: .55; }
+.scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 24px; -webkit-overflow-scrolling: touch; outline: none; }
+.scroll:focus-visible { box-shadow: inset 0 0 0 3px var(--go); }
+.hero { text-align: center; padding: 6px 0 14px; }
+.ill { width: 84px; height: 84px; margin: 4px auto 14px; display: grid; place-items: center; border-radius: 26px; color: var(--ill); background: var(--ill-bg); }
+.ill svg { width: 52px; height: 52px; }
+h1:focus { outline: none; }
+h1 { margin: 0 0 6px; font: 700 28px/1.15 var(--font); letter-spacing: -.2px; }
+h2 { margin: 0 0 8px; font: 700 18px/1.25 var(--font); }
+.lead { margin: 0 auto; max-width: 34ch; font: 500 17px/1.4 var(--font); color: var(--on-2); }
+.tldr { margin: 8px 0 18px; padding: 16px 16px 6px; border-radius: 22px; background: var(--card); box-shadow: var(--card-sh); }
+.tldr ul { list-style: none; margin: 0; padding: 0; }
+.tldr li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; margin: 0 0 12px; font: 500 16.5px/1.38 var(--font); }
+.bi { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--go); background: var(--bi-bg); }
+.bi svg { width: 20px; height: 20px; }
+.long { padding: 0 4px; }
+.long h2 { margin-top: 6px; }
+.plain { margin: 0 0 6px; padding-left: 18px; font: 400 16px/1.45 var(--font); color: var(--on-2); }
+.plain li { margin-bottom: 6px; } .plain b { color: var(--on); font-weight: 600; }
+.more { margin: 4px 0 18px; } .more a { color: var(--link); font-weight: 700; font-size: 16px; text-decoration: none; }
+.more a:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; border-radius: 4px; }
+.ver { font-size: 15px; color: var(--on-3t); margin: 0; }
+.end { height: 1px; }
+.feat { display: grid; grid-template-columns: 52px 1fr; gap: 14px; margin: 0 0 14px; padding: 16px; border-radius: 22px; background: var(--card); box-shadow: var(--card-sh); }
+.fi { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--go); background: var(--bi-bg); }
+.fi svg { width: 32px; height: 32px; }
+.feat p { margin: 0; font: 400 16px/1.42 var(--font); color: var(--on-2); } .feat p b { color: var(--on); }
+.note { margin: 6px 4px 14px; font: 500 15px/1.4 var(--font); color: var(--on-2); }
+.custom { margin: 0 0 8px; padding: 6px 16px; border-radius: 22px; background: var(--card); box-shadow: var(--card-sh); animation: pg-in .26s var(--ease); }
+.custom[hidden] { display: none; }
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; cursor: pointer; }
+.sw + .sw { border-top: 1px solid var(--line); }
+.sw span { display: flex; flex-direction: column; font: 600 16px/1.3 var(--font); } .sw small { font: 500 15px/1.3 var(--font); color: var(--on-2); }
+.sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw i { flex: none; position: relative; width: 52px; height: 32px; border-radius: 999px; background: var(--off); transition: background .2s; }
+.sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .26s var(--ease); }
+.sw input:checked + i { background: var(--go); } .sw input:checked + i::after { transform: translateX(20px); }
+.sw input:focus-visible + i { outline: 3px solid var(--go); outline-offset: 3px; }
+
+/* Apakšējā josla: poga „iedegas”, kad izlasīts līdz beigām */
+.bar { flex: none; padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 14px); background: var(--bar); box-shadow: 0 -10px 24px var(--bar-fade); }
+.hint { display: flex; align-items: center; justify-content: center; gap: 4px; height: 20px; margin: 0 0 6px; font: 600 15px/1 var(--font); color: var(--on-2); transition: opacity .26s, height .26s, margin .26s; }
+.hint svg { animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+.page.read .hint { opacity: 0; height: 0; margin: 0; }
+.go, .no { width: 100%; min-height: 56px; border: 0; border-radius: 16px; font: 700 18px/1 var(--font); cursor: pointer; }
+.go { position: relative; overflow: hidden; color: var(--go-off-t); background: var(--go-off); transition: background .45s var(--ease), color .45s, box-shadow .45s, transform .12s; }
+.page.read .go { color: #fff; background: var(--go); box-shadow: 0 8px 22px rgba(31, 157, 85, .38); }
+.page.read .go::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); transform: translateX(-100%); animation: shine .9s .1s var(--ease) 1 forwards; }
+@keyframes shine { to { transform: translateX(100%); } }
+.go:active, .no:active { transform: scale(.98); }
+.go:focus-visible, .no:focus-visible, .link:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
+.no { color: var(--on); background: var(--no-bg); box-shadow: inset 0 0 0 2px var(--no-line); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.link { display: block; margin: 8px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--link); font: 700 16px/1 var(--font); cursor: pointer; }
+.fine { margin: 8px 0 0; text-align: center; font: 500 15px/1.35 var(--font); color: var(--on-2); }
+.proof pre { margin: 0 0 10px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: var(--card-sh); font: 500 14px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--on); }
+.proof { padding: 0 4px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .12s !important; } }
+@media (max-height: 600px) { .ill { width: 64px; height: 64px; border-radius: 20px; margin-bottom: 8px; } .ill svg { width: 40px; height: 40px; } h1 { font-size: 24px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .page { max-width: 760px; } .hero { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; text-align: left; align-items: center; }
+  .ill { grid-row: span 2; margin: 0; } .lead { margin: 0; max-width: none; }
+  .bar { display: grid; grid-template-columns: 1fr minmax(220px, 300px); gap: 0 14px; align-items: center; } .bar .hint, .bar .fine, .bar .link { grid-column: 1; grid-row: 1; justify-self: start; margin: 0; }
+  .bar .go, .bar .two { grid-column: 2; grid-row: 1; }
+}
+
+/* ===== A „Nakts kartīte” — tumšs kā „Naktszils” karte ===== */
+.v-a { --on: #fff; --on-2: rgba(255, 255, 255, .74); --on-3: rgba(255, 255, 255, .25); --on-3t: rgba(255, 255, 255, .55); --card: #1d2838; --card-sh: none; --chip: rgba(255, 255, 255, .08);
+  --ill: #5ee39a; --ill-bg: rgba(94, 227, 154, .12); --bi-bg: rgba(94, 227, 154, .12); --link: #7cc4ff; --line: rgba(255, 255, 255, .1); --off: rgba(255, 255, 255, .22);
+  --bar: #121a26; --bar-fade: rgba(10, 14, 20, .6); --go-off: #2a3446; --go-off-t: rgba(255, 255, 255, .6); --no-bg: transparent; --no-line: rgba(255, 255, 255, .3); }
+.v-a .backdrop { background: radial-gradient(120% 60% at 50% 0%, #1f3352 0%, #121a26 60%); }
+.v-a .bi, .v-a .fi { color: #5ee39a; }
+
+/* ===== B „Gaišs un mierīgs” — balts, lieli atstatumi, kartītes ar ēnu ===== */
+.v-b { --on: #111827; --on-2: #4b5563; --on-3: #d1d5db; --on-3t: #6b7280; --card: #fff; --card-sh: 0 6px 22px rgba(17, 24, 39, .08), 0 1px 3px rgba(17, 24, 39, .06); --chip: #eef1f5;
+  --ill: #1f9d55; --ill-bg: #e6f6ec; --bi-bg: #e6f6ec; --link: #0a66c2; --line: #e5e7eb; --off: #cbd2db;
+  --bar: #f6f7f9; --bar-fade: rgba(246, 247, 249, .9); --go-off: #e3e7ec; --go-off-t: #6b7280; --no-bg: #fff; --no-line: #cfd6de; }
+.v-b .backdrop { background: linear-gradient(180deg, #e9f7ef 0%, #f6f7f9 38%); }
+.v-b .ill { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 10px 30px rgba(31, 157, 85, .18); background: #fff; }
+
+/* ===== C „Karte fonā” — izplūdusi karte, augsts apakšas panelis kā lietotnes lapas ===== */
+.v-c { --on: #fff; --on-2: rgba(255, 255, 255, .76); --on-3: rgba(255, 255, 255, .28); --on-3t: rgba(255, 255, 255, .55); --card: rgba(255, 255, 255, .07); --card-sh: inset 0 0 0 1px rgba(255, 255, 255, .08); --chip: rgba(255, 255, 255, .1);
+  --ill: #fff; --ill-bg: linear-gradient(135deg, #1f9d55, #0e7c86); --bi-bg: rgba(31, 157, 85, .18); --link: #8fd0ff; --line: rgba(255, 255, 255, .1); --off: rgba(255, 255, 255, .25);
+  --bar: rgba(17, 22, 30, .98); --bar-fade: transparent; --go-off: rgba(255, 255, 255, .12); --go-off-t: rgba(255, 255, 255, .6); --no-bg: rgba(255, 255, 255, .06); --no-line: rgba(255, 255, 255, .28); }
+.v-c .backdrop { background:
+  linear-gradient(180deg, rgba(12, 16, 22, .15), rgba(12, 16, 22, .55)),
+  repeating-linear-gradient(32deg, transparent 0 46px, rgba(140, 160, 190, .22) 46px 52px, transparent 52px 120px),
+  repeating-linear-gradient(-58deg, transparent 0 70px, rgba(140, 160, 190, .16) 70px 74px, transparent 74px 160px),
+  radial-gradient(40% 25% at 30% 30%, rgba(46, 125, 80, .55), transparent 70%), radial-gradient(50% 20% at 75% 60%, rgba(15, 61, 107, .8), transparent 70%), #1b2638; filter: blur(1.5px); }
+.v-c .page { margin-top: 64px; height: calc(100% - 64px); border-radius: 26px 26px 0 0; background: rgba(17, 22, 30, .96); box-shadow: 0 -10px 40px rgba(0, 0, 0, .45); }
+.v-c .page::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 999px; background: rgba(255, 255, 255, .25); }
+.v-c .dots { gap: 6px; } .v-c .dots i { width: 34px; height: 5px; } .v-c .dots i.on { width: 34px; }
+.v-c .ill { border-radius: 24px; } .v-c .bi, .v-c .fi { color: #5ee39a; }
+.v-c .hero { text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: center; } .v-c .ill { grid-row: span 2; margin: 0; width: 68px; height: 68px; }
+.v-c .ill svg { width: 40px; height: 40px; } .v-c .lead { margin: 0; } .v-c h1 { font-size: 25px; }
