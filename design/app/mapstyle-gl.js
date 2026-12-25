@@ -9,7 +9,7 @@
 // pelēkzili, šosejas — dzintara), dienā ceļu malas tumšākas (saulē redzamas).
 const CZ_MAP_PALETTES = {
   a: {
-    night: { bg: '#1b2638', res: '#202d42', park: '#1d4a3c', wood: '#1f4a38', water: '#0e3254', bld: '#27364d', bldLine: '#30425e', bld3d: '#2e3e58',
+    night: { bg: '#1b2638', res: '#202d42', park: '#1d4a3c', wood: '#1f4a38', water: '#0f3d6b', bld: '#27364d', bldLine: '#30425e', bld3d: '#2e3e58',
       path: '#33445e', svc: '#2f3f58', svcCase: '#1b2638', min: '#3b4e6c', minCase: '#1a2435', sec: '#4f6487', secCase: '#18212f', pri: '#5d6f92', priCase: '#151d2a', mw: '#8c7a4c', mwCase: '#121926',
       rail: '#3d4b63', label: '#d5e0f0', labelHalo: '#1b2638', road: '#c3d0e3', roadHalo: '#1b2638', poi: '#a9bddc', poiHalo: '#1b2638', waterLabel: '#6f9cc8', place: '#e7eef9' },
     day: { bg: '#eef2f6', res: '#e7ecf2', park: '#c9e8bf', wood: '#bfe0b2', water: '#a8d2f3', bld: '#dde3ea', bldLine: '#ccd4de', bld3d: '#e4e9ef',
@@ -18,8 +18,8 @@ const CZ_MAP_PALETTES = {
   },
   // C — „saules režīms”: maksimāla salasāmība (saule dienā, tumsa naktī), mazāk krāsu
   c: {
-    night: { bg: '#0c1016', res: '#10151d', park: '#10301f', wood: '#113321', water: '#082238', bld: '#161c25', bldLine: '#1e2632', bld3d: '#1b222d',
-      path: '#2a323e', svc: '#2c3542', svcCase: '#0c1016', min: '#465263', minCase: '#05070a', sec: '#8b98ab', secCase: '#05070a', pri: '#c7d1de', priCase: '#05070a', mw: '#e8edf3', mwCase: '#05070a',
+    night: { bg: '#0c1016', res: '#10151d', park: '#10301f', wood: '#113321', water: '#0a3157', bld: '#161c25', bldLine: '#1e2632', bld3d: '#1b222d',
+      path: '#2a323e', svc: '#2c3542', svcCase: '#0c1016', min: '#465263', minCase: '#05070a', sec: '#6b7890', secCase: '#05070a', pri: '#eef2f7', priCase: '#05070a', mw: '#fff0c8', mwCase: '#05070a',
       rail: '#2c3440', label: '#ffffff', labelHalo: '#000000', road: '#ffffff', roadHalo: '#000000', poi: '#d9e2ee', poiHalo: '#000000', waterLabel: '#7fb2e0', place: '#ffffff' },
     day: { bg: '#ffffff', res: '#f6f7f8', park: '#bfe5ae', wood: '#b2dc9f', water: '#86c4f0', bld: '#e4e7eb', bldLine: '#c3c9d1', bld3d: '#eceef1',
       path: '#c9cfd7', svc: '#ffffff', svcCase: '#8c96a3', min: '#ffffff', minCase: '#7d8794', sec: '#ffffff', secCase: '#5e6874', pri: '#ffe98f', priCase: '#7a6a2a', mw: '#ffc966', mwCase: '#6b4a10',
@@ -65,7 +65,7 @@ function czMapStyle(base, o = {}) {
     else if (id === 'park_outline') set(l, 'line-opacity', 0);
     else if (/landcover_(wood|grass|wetland)|landuse_(pitch|track|cemetery)/.test(id)) { set(l, 'fill-color', P.wood); set(l, 'fill-opacity', 0.8); delete l.paint['fill-pattern']; }
     else if (/^aeroway/.test(id)) set(l, l.type === 'fill' ? 'fill-color' : 'line-color', l.type === 'fill' ? P.res : P.path);
-    else if (/landuse_(school|hospital)/.test(id)) set(l, 'fill-color', P.res);
+    else if (/landuse_(school|hospital)|landcover_(sand|ice)/.test(id)) { set(l, 'fill-color', P.res); if (/landcover/.test(id)) set(l, 'fill-opacity', 1); }   // pārskats: smiltis (Jūrmala) naktī — nevis spilgti dzeltenas
     else if (id === 'water') set(l, 'fill-color', P.water);
     else if (/^waterway/.test(id) && l.type === 'line') set(l, 'line-color', P.water);
     else if (id === 'building') { set(l, 'fill-color', P.bld); set(l, 'fill-outline-color', P.bldLine); set(l, 'fill-opacity', 1); delete l.maxzoom; }
@@ -89,7 +89,8 @@ function czMapStyle(base, o = {}) {
     else if (/^highway-shield|road_shield/.test(id)) { /* ceļu numuri — kā liberty */ }
     else if (/^label_/.test(id)) { set(l, 'text-color', P.place); set(l, 'text-halo-color', P.labelHalo); set(l, 'text-halo-width', 1.8); }
     else if (/^water(way_line|_name)/.test(id)) { set(l, 'text-color', P.waterLabel); set(l, 'text-halo-color', P.bg); }
-    else if (/^poi_/.test(id) && id !== 'poi_transit') {
+    else if (id === 'poi_transit') { set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4); }   // pārskats: naktī — ne balts oreols
+    else if (/^poi_/.test(id)) {
       set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4);
       l.layout = Object.assign({}, l.layout, { 'text-font': ['Noto Sans Regular'], 'text-size': 12.5 });
       l.filter = ['all', l.filter || true, ['in', ['get', 'class'], ['literal', CZ_POI_CLASSES]]];
@@ -103,8 +104,9 @@ function czMapStyle(base, o = {}) {
 
 // Iestatījumi (localStorage cz.map*): classic — iepriekšējais izskats; sun — saules režīms (C); b3d — 3D ēkas (noklusējums: jā);
 // b3dAuto — lēnā telefonā izslēgts automātiski (iestatījums paliek „ieslēgts”, bet ēkas nerāda, līdz lietotājs ieslēdz no jauna)
-function czMapPrefs(ls = (typeof localStorage !== 'undefined' ? localStorage : null)) {
-  const g = (k, d) => { try { const v = ls && ls.getItem('cz.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+// Pārskats: bloķētās krātuves režīmā jau `localStorage` nolasīšana met SecurityError — tikai try iekšā (citādi karte neielādējas)
+function czMapPrefs(ls) {
+  const g = (k, d) => { try { const st = ls !== undefined ? ls : (typeof localStorage !== 'undefined' ? localStorage : null); const v = st && st.getItem('cz.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   return { classic: g('mapClassic', false) === true, sun: g('mapSun', false) === true, b3d: g('map3d', true) !== false, b3dAuto: g('map3dAuto', false) === true };
 }
 function czMapPrefSet(k, v) { try { localStorage.setItem('cz.' + k, JSON.stringify(v)); } catch { /* privātais režīms */ } }
@@ -118,30 +120,37 @@ function czB3dSlow(frames) {
 
 // ---------- Pārlūkā ----------
 // Navigācijā mēra kadrus (8 s logi); divi lēni logi pēc kārtas, kamēr 3D ēkas redzamas → izslēdz tās (un paziņo vienreiz)
-const czB3d = { raf: 0, frames: [], slow: 0, last: 0, t0: 0 };
+// Pārskats: kadrus skaita TIKAI, kad ir ko mērīt (navigācija, 3D ēkas redzamas, tuvinājums ≥ 15, lapa redzama) — citādi
+// nekāds darbs katrā kadrā (akumulators; „Klasiskā karte” — kā agrāk). Pārbaude reizi sekundē; mērīšana — rAF, apstājas pati.
+const czB3d = { raf: 0, frames: [], slow: 0, last: 0, t0: 0, tick: 0 };
+function czB3dMeasurable() {
+  const on = typeof map !== 'undefined' && map && map.getLayer && map.getLayer('building-3d') && map.getLayoutProperty('building-3d', 'visibility') !== 'none';
+  const nav = typeof state !== 'undefined' && state.nav && state.nav.active;
+  return !!(on && nav && map.getZoom() >= CZ_B3D.minzoom && !(typeof document !== 'undefined' && document.hidden));
+}
+function czB3dOff() {
+  czMapPrefSet('map3dAuto', true);
+  try { map.setLayoutProperty('building-3d', 'visibility', 'none'); } catch { /* stils mainās */ }
+  const el = typeof document !== 'undefined' && document.getElementById('map3d');
+  if (el) el.checked = false;   // pārskats: slēdzis rāda patieso stāvokli — ieslēgt var ar vienu pieskārienu
+  if (typeof czToast === 'function') czToast(typeof czT === 'function' ? czT('3D ēkas izslēgtas — telefons tās nevelk. Ieslēgt var Iestatījumos.') : '3D ēkas izslēgtas — telefons tās nevelk. Ieslēgt var Iestatījumos.');
+}
 function czB3dWatch() {
-  if (czB3d.raf || typeof requestAnimationFrame !== 'function') return;
+  if (czB3d.tick || typeof requestAnimationFrame !== 'function' || typeof setInterval !== 'function') return;
+  czB3d.tick = setInterval(() => { if (!czB3d.raf && czB3dMeasurable()) czB3d.raf = requestAnimationFrame(step); }, 1000);
   const step = ts => {
     czB3d.raf = 0;
-    const on = typeof map !== 'undefined' && map && map.getLayer && map.getLayer('building-3d') && map.getLayoutProperty('building-3d', 'visibility') !== 'none';
-    const nav = typeof state !== 'undefined' && state.nav && state.nav.active;
-    if (!on || !nav || (typeof document !== 'undefined' && document.hidden)) { czB3d.frames = []; czB3d.last = 0; czB3d.raf = requestAnimationFrame(step); return; }
+    if (!czB3dMeasurable()) { czB3d.frames = []; czB3d.last = 0; czB3d.t0 = 0; return; }
     if (czB3d.last) czB3d.frames.push(ts - czB3d.last);
     czB3d.last = ts;
     if (!czB3d.t0) czB3d.t0 = ts;
     if (ts - czB3d.t0 > 8000) {
       czB3d.slow = czB3dSlow(czB3d.frames) ? czB3d.slow + 1 : 0;
       czB3d.frames = []; czB3d.t0 = ts;
-      if (czB3d.slow >= 2) {
-        czMapPrefSet('map3dAuto', true);
-        try { map.setLayoutProperty('building-3d', 'visibility', 'none'); } catch { /* stils mainās */ }
-        if (typeof czToast === 'function') czToast(typeof czT === 'function' ? czT('3D ēkas izslēgtas — telefons tās nevelk. Ieslēgt var Iestatījumos.') : '3D ēkas izslēgtas — telefons tās nevelk. Ieslēgt var Iestatījumos.');
-        czB3d.slow = 0;
-      }
+      if (czB3d.slow >= 2) { czB3dOff(); czB3d.slow = 0; return; }
     }
     czB3d.raf = requestAnimationFrame(step);
   };
-  czB3d.raf = requestAnimationFrame(step);
 }
 // Iestatījumu slēdži (Kartes attēlojums) → stils no jauna (applyBasemap app-gl.js)
 function czMapPrefsWire() {
@@ -172,4 +181,4 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   else setTimeout(() => { try { czMapPrefsWire(); } catch (e) { console.warn('mapstyle', e); } }, 0);
 }
 
-if (typeof module !== 'undefined') module.exports = { CZ_MAP_PALETTES, CZ_POI_CLASSES, CZ_B3D, czMapStyle, czMapPrefs, czB3dSlow, czRoadClass, czScaleWidth };
+if (typeof module !== 'undefined') module.exports = { CZ_MAP_PALETTES, CZ_POI_CLASSES, CZ_B3D, czMapStyle, czMapPrefs, czB3dSlow, czRoadClass, czScaleWidth, czB3dWatch, czB3dOff, czB3d };
