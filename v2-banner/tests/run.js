@@ -556,12 +556,10 @@ test('K. Maršruta līnija: paliek tikai nenobrauktā daļa (arī līkumos), bez
   eq(routeDone(R, 0).length, 0, 'pirms brauciena — nekā'); eq(routeDone(R, null).length, 0);
 });
 
-test('v134: nobrauktā daļa — blāva līnija; griezums seko bultai arī pie vāja GPS', () => {
+test('v134 / 25.12: nobraukto daļu nerāda vispār (līnija sākas pie braucēja); griezums seko bultai arī pie vāja GPS', () => {
   const app = czAppSrc();
-  // 24.12.2026 (vizuālā pārveide, 1. posms, īpašnieka prasība „nobrauktā daļa pelēka”): agrāk blāvi zila (0,2x), tagad pelēka
-  ok(app.includes("id: 'route-done-line', type: 'line', source: 'route-done', layout: L, paint: { 'line-color': c.done") && fs.readFileSync(path.join(__dirname, '..', 'nav-arrow.js'), 'utf8').includes("done: '#4a5363'"), 'nobrauktā daļa — pelēka');
-  ok(app.indexOf("id: 'route-done-line'") < app.indexOf("id: 'route-casing'"), 'zem galvenā maršruta');
-  ok(/routeDone\(route, along\)/.test(app), 'drawRoute zīmē arī nobraukto daļu');
+  // 25.12.2026 (īpašnieks): nobraukto daļu NERĀDA — kā Waze / Google Maps (agrāk: blāvi zila, 24.12 — pelēka)
+  ok(!app.includes("'route-done'") && !app.includes('routeDone('), 'nav nobrauktās līnijas slāņa un zīmēšanas');
   ok(/loc\.off <= ROUTE_CUT_M/.test(app) && /const ROUTE_CUT_M = 70;/.test(app), 'griezums arī tad, kad bulta nav piesaistīta');
 });
 
@@ -5585,7 +5583,7 @@ test('1. posms (īpašnieka pārbaude): bulta „apēdas” līdz ar braucēju, 
     ok(Math.abs(df - Math.PI) < 0.1, 'matadata — „U” (zari paralēli, ' + (df * 180 / Math.PI).toFixed(0) + '°)');
   }
 });
-test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas); nobrauktā daļa pelēka; platumi vienoti', () => {
+test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas); nobrauktā daļa netiek zīmēta (25.12); platumi vienoti', () => {
   const A = require('../nav-arrow.js'), N = Object.assign({ metersBetween: (la1, lo1, la2, lo2) => Math.hypot((lo2 - lo1) * 111320 * Math.cos(la1 * Math.PI / 180), (la2 - la1) * 110540) }, require('../nav.js'));
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'nav', 'riga-maneuvers.json'), 'utf8')).routes;
   const r = N.parseOsrmRoute({ legs: [{ steps: JSON.parse(JSON.stringify(fx.imanta)) }], distance: 0, duration: 0 });
@@ -5596,7 +5594,11 @@ test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas
   ok(Math.abs(len(parts[0]) - 51.5) < 1 && Math.abs(len(parts[1]) - (total - 286.5)) < 1, 'izgriezts tieši nosegtais posms zem bultas');
   eq(A.routeRestMinusSpan(r, 150, { cover: [[201, 220], [230, 287]] }).length, 3, 'vairāki nosegti posmi — līnija starp tiem paliek');
   eq(A.routeRestMinusSpan(r, 250, span).length, 1, 'bultā iebraucis — tikai daļa pēc bultas');
-  ok(Math.abs(len(A.routeDoneMinusSpan(r, 250, span)) - 250) < 2.5, 'nobrauktā daļa — līdz braucējam (bulta aiz braucēja „apēsta”)');
+  // 25.12: maršruta līnija sākas tieši pie braucēja (nobrauktā daļa netiek zīmēta)
+  const rest = A.routeRestMinusSpan(r, 100, span), p100 = N.routePointAt(r, 100);
+  ok(Math.abs(rest[0][0][0] - p100.lng) < 1e-6 && Math.abs(rest[0][0][1] - p100.lat) < 1e-6, 'līnija sākas pie braucēja (nekā aiz tā)');
+  const inArrow = A.routeRestMinusSpan(r, 250, span), p287 = N.routePointAt(r, 286.5);
+  ok(inArrow.length === 1 && Math.abs(inArrow[0][0][0] - p287.lng) < 1e-5, 'bultā — līnija sākas aiz bultas (bulta pati sākas pie braucēja)');
   eq(A.routeRestMinusSpan(r, 0, null)[0].length, r.coords.length, 'bez bultas — viss maršruts');
   const app = czAppSrc();
   ok(app.includes("span ? { type: 'MultiLineString', coordinates: routeRestMinusSpan(route, along, span) }") && app.includes('state.nav.arrowSpan = span;'), 'drawRoute izgriež posmu zem bultas');
@@ -5604,7 +5606,7 @@ test('1. posms: maršruta līnija zem bultas netiek zīmēta (nekas neizspraucas
   ok(app.includes("id: 'route-casing', type: 'line', source: 'route', layout: L, paint: { 'line-color': c.casing, 'line-width': W(...RW.casing) }") && !app.includes("id: 'route-halo'"), 'maršruta apmale (smalka, bez gaišās ārmalas)');
   eq(JSON.stringify(A.ROUTE_CASING_STOPS.map(x => x[1])), JSON.stringify(A.CZ_ROUTE_WIDTHS.casing), 'bultas platums rēķināts no tās pašas apmales');
   ok(A.CZ_ROUTE_WIDTHS.casing.every((w, i) => w - A.CZ_ROUTE_WIDTHS.line[i] <= 4), 'apmale smalka — ≤ 2 px katrā pusē ap līniju');
-  ok(app.indexOf("id: 'route-done-line'") < app.indexOf("id: 'route-casing'") && app.indexOf("id: 'route-casing'") < app.indexOf("id: 'route-line'"), 'secība: nobrauktā, apmale, līnija');
+  ok(app.indexOf("id: 'route-casing'") < app.indexOf("id: 'route-line'"), 'secība: nobrauktā, apmale, līnija');
   ok(app.indexOf("czTurnArrowLayers(map, EMPTY_FC)") > app.indexOf("id: 'route-line'"), 'bulta virs maršruta līnijas');
   const cd = A.czRouteColors();
   ok(cd.done === '#4a5363' && cd.line !== cd.done, 'nobrauktā — pelēka (nakts)');
