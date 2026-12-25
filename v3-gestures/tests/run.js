@@ -4265,7 +4265,8 @@ test('v123: statusa josla tikai GPS problēmai; poga „Es” paslēpta, „Cent
   ok(/pill\.hidden = nav \|\| state\.follow \|\| !state\.me \|\| document\.documentElement\.classList\.contains\('previewing'\)/.test(sr), '„Centrēt” tikai bez navigācijas, kad karte nesekot un vieta zināma');
   ok(app.includes("$('recenterPill').addEventListener('click', () => czRecenter(800));"), '„Centrēt” atgriež kameru');
   { const g = fs.readFileSync(path.join(__dirname, '..', 'nav-gesture.js'), 'utf8');
-    ok(app.includes('czGestureWire(map);') && g.includes("for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'])") && g.includes('if (!e.originalEvent) return;') && g.includes('state.follow = false;'), 'aizvelkot ar pirkstu — sekot izslēdzas (3. posms: arī tālummaiņa)'); }
+    const h = g.slice(g.indexOf("for (const ev of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'])"));
+    ok(app.includes('czGestureWire(map);') && h.length > 100 && /^[^]{0,200}if \(!e\.originalEvent\) return;[^]{0,250}state\.follow = false;/.test(h.slice(0, 600)), 'aizvelkot ar pirkstu — sekot izslēdzas (3. posms: arī tālummaiņa)'); }
 });
 
 // ---------- v124: Ziņot (5 veidi), jautājums JĀ/NĒ, Garāža, citi braucēji ----------
@@ -5509,19 +5510,32 @@ test('3. posms: žesti — atgriešanās 10 s / „Pārskats” 20 s, pārlūko�
   ok(G.czCamSame(b, JSON.parse(JSON.stringify(b))) && !G.czCamSame(b, Object.assign({}, b, { bearing: 10.2 })) && !G.czCamSame(b, Object.assign({}, b, { center: [24.01001, 56.01] })), 'niecīga izmaiņa — bez jumpTo; jebkura redzama — ar');
   // Pārlūkā: pirksts uz kartes → null (kameru neaiztiek); atlaižot — maiga pāreja; tā pati kamera otrreiz — null
   const vm = require('vm'), sb = { performance: { now: () => sb.t }, t: 0, setTimeout, clearTimeout, console, document: { querySelector: () => null },
-    map: { getCenter: () => ({ lng: 24, lat: 56 }), getZoom: () => 15, getBearing: () => 0, getPitch: () => 0, getPadding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }, state: { follow: true, nav: {} } };
+    cur: { center: [24, 56], zoom: 15, bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }, state: { follow: true, nav: {} } };
+  sb.map = { getCenter: () => ({ lng: sb.cur.center[0], lat: sb.cur.center[1] }), getZoom: () => sb.cur.zoom, getBearing: () => sb.cur.bearing, getPitch: () => sb.cur.pitch, getPadding: () => Object.assign({}, sb.cur.padding) };
   vm.createContext(sb);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nav-gesture.js'), 'utf8') + ';this.G = { czGest, czGestureCam, czRecenter };', sb);
   const cam = { center: [24.001, 56.001], zoom: 17, bearing: 90, pitch: 55, padding: { top: 350, bottom: 0, left: 0, right: 0 } };
   ok(sb.G.czGestureCam(JSON.parse(JSON.stringify(cam))) !== null, 'parasti — kamera seko');
-  sb.G.czGest.ptrs.add(1);
+  sb.G.czGest.ptrs.add(1); sb.G.czGest.lastPtr = Date.now();
   eq(sb.G.czGestureCam(JSON.parse(JSON.stringify(cam))), null, 'pirksts uz kartes — kameru neaiztiek (jumpTo atiestatītu vilkšanu)');
   sb.G.czGest.ptrs.delete(1); sb.t = 0;
-  const r1 = sb.G.czGestureCam(JSON.parse(JSON.stringify(cam)));
+  sb.G.czGestureCam(JSON.parse(JSON.stringify(cam)));   // pārejas sākums (k = 0 — kamera vēl tur pat)
+  sb.t = 100; const r1 = sb.G.czGestureCam(JSON.parse(JSON.stringify(cam)));
   ok(r1 && r1.zoom < 17 && r1.zoom >= 15, 'atlaižot — maiga pāreja, nevis lēciens');
   sb.t = 1000; const r2 = sb.G.czGestureCam(JSON.parse(JSON.stringify(cam)));
   ok(r2 && Math.abs(r2.zoom - 17) < 1e-9, 'pāreja beidzas');
+  sb.cur = JSON.parse(JSON.stringify(r2));   // kā pēc map.jumpTo(r2)
   eq(sb.G.czGestureCam(JSON.parse(JSON.stringify(cam))), null, 'kamera nemainās — jumpTo nesauc');
+  // Neatkarīgais pārskats: salīdzina ar kartes īsto kameru — ja kamera mainīta citur (beigt/sākt navigāciju stāvot), seko atkal
+  sb.cur = { center: [24.001, 56.001], zoom: 17, bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } };
+  ok(sb.G.czGestureCam(JSON.parse(JSON.stringify(cam))) !== null, 'kamera mainīta citur (plakana, ziemeļi augšā) — sekošana to atjauno');
+  // Pazaudēts „up” (marķieris izdzēsts pieskāriena laikā u. tml.): ≥ 8 s bez rādītāja notikumiem — pirksta vairs nav
+  sb.G.czGest.ptrs.add(7); sb.G.czGest.lastPtr = Date.now() - 9000;
+  ok(sb.G.czGestureCam(JSON.parse(JSON.stringify(cam))) !== null && sb.G.czGest.ptrs.size === 0, 'iestrēdzis pirksts atbrīvojas pats');
+  // „Centrēt”: pirksts nav uz kartes; pāreja 700 ms (nevis 350 ms)
+  sb.G.czGest.ptrs.add(8); sb.G.czGest.lastPtr = Date.now(); sb.G.czGest.skipped = true; sb.followCamera = () => {};
+  sb.G.czRecenter(0);
+  ok(sb.G.czGest.ptrs.size === 0 && sb.G.czGest.blend && sb.G.czGest.blend.ms === 700 && !sb.G.czGest.skipped, '„Centrēt” — 700 ms pāreja, pirksts atbrīvots');
   // Kods: navigācijas kamera un followCamera ievēro pirkstu; ielāde braucot — ne retāk kā ik 2 s
   const ng = fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
   ok(ng.includes("const o = typeof czGestureCam === 'function' ? czGestureCam(opts) : opts;\n  if (o) map.jumpTo(o);"), 'nav-guide.js: jumpTo tikai caur czGestureCam');

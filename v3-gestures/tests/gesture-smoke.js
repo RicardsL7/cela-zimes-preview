@@ -6,6 +6,8 @@
 //   3) divu pirkstu tālummaiņa — sekošana izslēdzas;
 //   4) pēc vilciena bez pieskārieniem — 10 s paliek, tad pati atgriežas; „Pārskats” — 20 s;
 //   5) bez navigācijas (pārlūkošana) — pati neatgriežas (tikai „Centrēt”).
+// Neatkarīgā pārskata gadījumi: pirksts uz marķiera, kas pieskāriena laikā izdzēsts; otrs pirksts uz apakšējās joslas (kamera
+// nedrīkst sastingt); zīmes logs aiz ekrāna neaptur atgriešanos; „Pārskats” bez lēciena; beigt/sākt navigāciju stāvot — 3D atjaunojas.
 // Lietošana: node tests/gesture-smoke.js <repo mape> <izvades prefikss>
 const { chromium } = require('playwright');
 const { guardedLaunch } = require('./prod-guard.js');   // produkcijas datubāze bloķēta
@@ -13,7 +15,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = process.argv[2] || '.', OUT = process.argv[3] || '/tmp/gesture-smoke';
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#dde' } }] };
 const mime = f => f.endsWith('.js') || f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.png') ? 'image/png' : 'application/octet-stream';
-const W = 400, H = 860;
+const W = 400, H = 860, SHOTS = process.env.SHOTS || '';   // SHOTS=<mape> — ekrānuzņēmumi pirms/pēc salīdzinājumam
 
 (async () => {
   const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -70,6 +72,7 @@ const W = 400, H = 860;
     fix();
     state.nav.dest = { lat: LAT, lng: line[line.length - 1][0], name: 'x' }; state.nav.route = r; signs.setRoute(r); startNav();
     window.__fixT = setInterval(fix, 1000);
+    window.__r = r;
   });
   await page.waitForTimeout(3000);
   const res = { swipes: [], tap: null, pinch: null, ret10: null, overview: null, browse: null };
@@ -87,6 +90,7 @@ const W = 400, H = 860;
     await page.waitForTimeout(350);
     const s = await st();
     res.swipes.push(s);
+    if (SHOTS && i === 0) await page.screenshot({ path: SHOTS + '/swipe.png' });
     if (s.follow || !(s.off > 60)) fails.push(`vilciens ${i + 1}: karte nepakustējās (follow=${s.follow}, nobīde ${s.off} px)`);
   }
   // 2) pieskāriens bez kustības — sekošana paliek
@@ -96,6 +100,26 @@ const W = 400, H = 860;
   await page.waitForTimeout(500);
   res.tap = await st();
   if (!res.tap.follow) fails.push('pieskāriens bez kustības izslēdza sekošanu');
+  // 2b) pirksts uz marķiera (HTML kartes konteinerā), kas pieskāriena laikā izdzēsts — kamera nedrīkst sastingt
+  await page.evaluate(() => { const d = document.createElement('div'); d.id = 'tmpm'; d.style.cssText = 'position:absolute;left:150px;top:520px;width:100px;height:100px;z-index:5'; map.getCanvasContainer().appendChild(d); });
+  await touch('touchStart', [[200, 570]]); await page.waitForTimeout(50);
+  await page.evaluate(() => document.getElementById('tmpm').remove());
+  await touch('touchEnd', []);
+  await page.waitForTimeout(1500);
+  res.stuckA = await page.evaluate(() => ({ busy: czGestureBusy(), follow: state.follow }));
+  const offA = (await st()).off;
+  if (res.stuckA.busy || !res.stuckA.follow || !(offA < 40)) fails.push('pirksts uz izdzēsta marķiera — kamera sastinga: ' + JSON.stringify(res.stuckA) + ' nobīde ' + offA);
+  // 2c) pirmais pirksts uz kartes, otrs uz apakšējās joslas; kartes pirkstu paceļ pirmo
+  const barPt = await page.evaluate(() => { const r = document.getElementById('bottombar').getBoundingClientRect(); return [Math.round(r.left + 20), Math.round(r.top + r.height / 2)]; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 400, id: 1 }] }); await page.waitForTimeout(30);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 400, id: 1 }, { x: barPt[0], y: barPt[1], id: 2 }] }); await page.waitForTimeout(50);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: barPt[0], y: barPt[1], id: 2 }] }); await page.waitForTimeout(50);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(1500);
+  res.stuckB = await page.evaluate(() => ({ busy: czGestureBusy(), follow: state.follow }));
+  if (res.stuckB.busy) fails.push('otrs pirksts uz apakšējās joslas — kamera sastinga');
+  await page.evaluate(() => (typeof czRecenter === 'function' ? czRecenter(0) : (state.follow = true)));
+  await page.waitForTimeout(800);
   // 3) divu pirkstu tālummaiņa
   await page.waitForTimeout(800);
   const z0 = (await st()).zoom;
@@ -108,6 +132,7 @@ const W = 400, H = 860;
   // 4) atgriešanās: 10 s pēc pēdējā pieskāriena; „Pārskats” — 20 s
   await page.evaluate(() => (typeof czRecenter === 'function' ? czRecenter(0) : (state.follow = true)));
   await page.waitForTimeout(1000);
+  await page.evaluate(() => { const c = map.getCenter(); window.__pp = new maplibregl.Popup({ closeButton: false }).setLngLat([c.lng - 0.2, c.lat]).setText('zīme').addTo(map); });   // logs aiz ekrāna
   await swipe(W / 2, 400, 0, 200);
   const tSw = Date.now();
   await page.waitForTimeout(500);
@@ -117,15 +142,25 @@ const W = 400, H = 860;
   const at85 = await st();
   await page.waitForTimeout(12000 - (Date.now() - tSw));
   const at12 = await st();
+  if (SHOTS) { await page.waitForTimeout(800); await page.screenshot({ path: SHOTS + '/back.png' }); }
   res.ret10 = { at85: at85.follow, at12: at12.follow, off12: at12.off };
   if (at85.follow) fails.push('atgriezās par agru (< 8,5 s)');
   if (!at12.follow) fails.push('neatgriezās 12 s laikā');
   await page.waitForTimeout(1500);
   if (!((await st()).off < 40)) fails.push('pēc atgriešanās kamera nav pie bultiņas');
+  await page.evaluate(() => window.__pp && window.__pp.remove());
   await swipe(W / 2, 400, 0, 200);
   await page.waitForTimeout(400);
+  // „Pārskats” bez lēciena: atkāpe (augšā ~0,42 ekrāna) animējas kopā ar kameru — pirmajā kustības kadrā tā vēl nav nomesta uz 0
+  await page.evaluate(() => { window.__pad0 = map.getPadding().top; window.__pads = []; window.__ph = () => __pads.push(map.getPadding().top); map.on('move', __ph); });
   if (await page.$('#overviewBtn')) await page.tap('#overviewBtn'); else fails.push('nav pogas „Pārskats”');
+  await page.waitForTimeout(1000);
+  const padOv = await page.evaluate(() => { map.off('move', __ph); return { pad0: Math.round(__pad0), first: Math.round(__pads[0] ?? -1), frames: __pads.length }; });
+  res.overviewPad = padOv;
+  const jumpOv = padOv.pad0 > 100 && !(padOv.first > padOv.pad0 * 0.6) ? padOv.pad0 - padOv.first : 0;
+  if (jumpOv) fails.push('„Pārskats” — atkāpe vienā kadrā ' + padOv.pad0 + ' → ' + padOv.first + ' px (karte lec)');
   const tOv = Date.now();
+  if (SHOTS) { await page.waitForTimeout(1500); await page.screenshot({ path: SHOTS + '/overview.png' }); }
   await page.waitForTimeout(12000);
   const ov12 = await st();
   await page.waitForTimeout(22000 - (Date.now() - tOv));
@@ -142,6 +177,18 @@ const W = 400, H = 860;
   await page.waitForTimeout(12000);
   res.browse = await st();
   if (res.browse.follow) fails.push('pārlūkošanā karte atgriezās pati');
+  // 6) stāvot: sākt navigāciju, beigt, sākt vēlreiz — kamera atkal 3D (nevis plakana, ziemeļi augšā)
+  await page.evaluate(() => { const m = meMarker.getLngLat(); onPosition({ timestamp: Date.now(), coords: { latitude: m.lat, longitude: m.lng, speed: 0, heading: 90, accuracy: 5 } });
+    window.__fixT = setInterval(() => onPosition({ timestamp: Date.now(), coords: { latitude: m.lat, longitude: m.lng, speed: 0, heading: 90, accuracy: 5 } }), 1000);
+    state.nav.route = __r; state.nav.dest = { lat: m.lat, lng: __r.coords[__r.coords.length - 1][0], name: 'x' }; signs.setRoute(__r); startNav(); });
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => endNav());
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { state.nav.route = __r; signs.setRoute(__r); startNav(); });
+  await page.waitForTimeout(3000);
+  res.restart = await page.evaluate(() => ({ pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()), follow: state.follow }));
+  if (!(res.restart.pitch > 30)) fails.push('stāvot no jauna sākta navigācija — kamera plakana: ' + JSON.stringify(res.restart));
+  await page.evaluate(() => clearInterval(window.__fixT));
   await page.screenshot({ path: OUT + '.png' });
   await browser.close();
   res.pageErrors = errs;
