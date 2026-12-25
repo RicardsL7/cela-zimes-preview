@@ -109,7 +109,7 @@ const STYLE = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background'
       const ns = $('nextSign'), spd = $('limitBadge');
       spd.hidden = false; document.documentElement.classList.add('has-limit');
       $('nextSignTitle').textContent = czT('Dzelzceļa pārbrauktuve'); $('nextSignDist').textContent = czT('Pēc') + ' 950 m'; $('nextSignSub').textContent = czT('Bez barjeras');
-      $('nextSignLimit').hidden = false; $('nextSignLimit').textContent = '130'; $('nextSignMore').hidden = false; $('nextSignMore').textContent = '+1';
+      $('nextSignLimit').hidden = true; $('nextSignMore').hidden = false; $('nextSignMore').textContent = '+1';   // dzelzceļam ierobežojuma nav (navAlertsRender)
       ns.hidden = false; ns.style.animation = 'none';
       const nsMeasure = async () => { navAlertsPlace(); await new Promise(r => setTimeout(r, 450));
         const f = document.querySelector('.fab-stack'), fs2 = [...ns.querySelectorAll('.ns-title, .ns-dist, .ns-sub, .ns-more')].map(e => parseFloat(getComputedStyle(e).fontSize));
@@ -118,6 +118,10 @@ const STYLE = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background'
           speedoBan: !spd.hidden && !$('navBanner').hidden && rect(spd).top < rect($('navBanner')).bottom - 0.5 && rect(spd).left < rect($('navBanner')).right,
           minFont: Math.min(...fs2), h: Math.round(rect(ns).height), r: [rect(ns).top, rect(ns).bottom].map(Math.round) }; };
       out.alert = await nsMeasure();
+      // radars ar ierobežojumu: „Vidējā ātruma kontrole” (garākais radara nosaukums) + 130
+      $('nextSignTitle').textContent = czT('Vidējā ātruma kontrole'); $('nextSignSub').textContent = ''; $('nextSignLimit').hidden = false; $('nextSignLimit').textContent = '130';
+      out.alertCam = await nsMeasure();
+      $('nextSignTitle').textContent = czT('Dzelzceļa pārbrauktuve'); $('nextSignSub').textContent = czT('Bez barjeras'); $('nextSignLimit').hidden = true;
       $('streetBox').hidden = true; $('etaBox').hidden = true; $('recenterBtn').hidden = false; $('overviewBtn').hidden = false;
       out.alertMoved = await nsMeasure();
       ns.hidden = true; navAlertsPlace();
@@ -139,7 +143,7 @@ const STYLE = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background'
     if (!(r.nav.metaRoom >= 1.2)) p.push(`„${r.nav.meta}” bez rezerves citiem fontiem (${r.nav.metaRoom} < 1,2)`);
     for (const b of r.bottom) p.push(`poga „${b.t}” nogriezta`);
     if (r.moved.overlap || r.moved.recClipped || r.moved.ovClipped || r.moved.outBar || r.moved.ovFab || r.moved.ovSpeedo) p.push(`pabīdītas kartes josla pārplīst (${JSON.stringify(r.moved)})`);
-    for (const [k, al] of [['', r.alert], [' (karte pabīdīta)', r.alertMoved]]) {
+    for (const [k, al] of [['', r.alert], [' (radars)', r.alertCam], [' (karte pabīdīta)', r.alertMoved]]) {
       const bad2 = ['bar', 'speedo', 'fab', 'ov', 'ovSpeedo', 'out', 'clipped', 'speedoBan'].filter(x => al[x]);
       if (bad2.length) p.push(`brīdinājuma josla${k} pārklājas / pārplīst: ${bad2.join(', ')} ${JSON.stringify(al)}`);
       if (al.minFont < 15) p.push(`brīdinājuma joslā burti < 15 px (${al.minFont})`);

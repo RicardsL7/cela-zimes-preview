@@ -5495,19 +5495,34 @@ testLate('5. posms: iestatījumi — saules režīms, 3D ēkas (noklusējums: ie
   ok(html.includes('id="mapSun" class="switch">') && html.includes('id="map3d" class="switch" checked>') && html.includes('id="mapClassic" class="switch">'), 'iestatījumos — trīs slēdži (3D ēkas pēc noklusējuma ieslēgtas)');
   ok(html.indexOf('mapstyle-gl.js') < html.indexOf('basemap-gl.js'), 'mapstyle-gl.js pirms basemap-gl.js');
 });
+test('sw-kill (CI 25.12): pamatkartes stila meklēšana ierīcē neizveido kešu cz-tiles-v1, ja tā nav (avārijas izslēgšana to izdzēsa)', async () => {
+  const B = require('../basemap-gl.js');
+  let opened = 0;
+  const store = { has: async () => false, open: async () => { opened++; return { match: async () => null }; } };
+  eq(await B.cachedBasemapStyle('liberty', store), null);
+  eq(opened, 0, 'keša nav — neatver (caches.open to izveidotu)');
+  const st2 = { has: async () => true, open: async () => ({ match: async () => ({ ok: true, json: async () => ({ v: 1 }) }) }) };
+  eq(JSON.stringify(await B.cachedBasemapStyle('liberty', st2)), '{"v":1}', 'kešs ir — nolasa');
+});
 // ---------- Vizuālā pārveide, 4. posms (25.12.2026): brīdinājuma josla A „Josla” ----------
 test('4. posms: brīdinājums — melna josla apakšā virs apakšējās joslas / „Centrēt”; spidometrs un „Pārskats” virs tās; ainavā augšā; DOM tikai pie izmaiņām', () => {
   const vm = require('vm'), cls = new Set(), vars = {};
   const el = (o) => Object.assign({ hidden: false, getClientRects: () => [1], getBoundingClientRect: () => ({ top: 0 }) }, o);
-  const els = { nextSign: el({ offsetHeight: 56 }), bottombar: el({ getBoundingClientRect: () => ({ top: 730 }) }), recenterPill: el({ hidden: true }) };
+  const els = { nextSign: el({ offsetHeight: 56 }), bottombar: el({ getBoundingClientRect: () => ({ top: 730, height: 90 }) }), recenterPill: el({ hidden: true }),
+    reportSheet: el({ hidden: true, getBoundingClientRect: () => ({ top: 423, height: 421 }) }), settings: el({ hidden: true, getBoundingClientRect: () => ({ top: 40, height: 804 }) }) };
   const sb = { innerHeight: 844, land: false, console,
-    document: { documentElement: { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) }, style: { setProperty: (k, v) => { vars[k] = v; }, removeProperty: k => { delete vars[k]; } } } } };
+    document: { querySelectorAll: () => [els.bottombar, els.recenterPill, els.reportSheet, els.settings], documentElement: { classList: { toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) }, style: { setProperty: (k, v) => { vars[k] = v; }, removeProperty: k => { delete vars[k]; } } } } };
   sb.$ = id => els[id]; sb.czLandscape = () => sb.land; sb.window = { addEventListener() {} };
   vm.createContext(sb);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nav-alerts.js'), 'utf8') + ';this.place = navAlertsPlace;', sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'nav-alerts.js'), 'utf8') + ';this.place = navAlertsPlace; this.navA = navA;', sb);
   sb.place();
   ok(cls.has('ns-on') && vars['--ns-b'] === '126px' && vars['--ns-h'] === '56px', 'navigācijā — 12 px virs apakšējās joslas, augstums spidometram: ' + JSON.stringify(vars));
-  els.bottombar.hidden = true; els.recenterPill.hidden = false; els.recenterPill.getBoundingClientRect = () => ({ top: 780 }); sb.place();
+  // Pārskats: atvērts „Ziņot” panelis — josla virs tā (redzama); gandrīz pilnekrāna panelis netiek ņemts vērā
+  els.reportSheet.hidden = false; sb.place(); eq(vars['--ns-b'], '433px', 'atvērts „Ziņot” — josla virs paneļa');
+  els.settings.hidden = false; sb.place(); eq(vars['--ns-b'], '433px', 'pilnekrāna panelis — neņem vērā');
+  els.reportSheet.hidden = true; els.settings.hidden = true;
+  ok(sb.navA.place.on && sb.navA.place.b === 126 || (sb.place(), sb.navA.place.b === 126), 'skaitļi kamerai (bultiņa virs joslas)');
+  els.bottombar.hidden = true; els.recenterPill.hidden = false; els.recenterPill.getBoundingClientRect = () => ({ top: 780, height: 50 }); sb.place();
   eq(vars['--ns-b'], '76px', 'bez navigācijas — virs „Centrēt” tabletes');
   els.recenterPill.hidden = true; sb.place();
   ok(!('--ns-b' in vars) && cls.has('ns-on'), 'apakšā nekā — noklusējuma vieta (CSS)');
@@ -5517,7 +5532,10 @@ test('4. posms: brīdinājums — melna josla apakšā virs apakšējās joslas 
   ok(css.includes('background: #0b0d10; color: #fff;') && css.includes('@keyframes ns-in { from { opacity: 0; transform: translate(-50%, 140%); }') && css.includes('animation: ns-in .38s cubic-bezier(.2, .8, .2, 1);'), 'melna josla, iebrauc no apakšas 380 ms');
   ok(css.includes('html.ns-on.navigating .limit-badge { bottom: calc(var(--ns-b, 120px) + var(--ns-h, 56px) + 10px); }') && css.includes('html.ns-on .overview-btn {'), 'spidometrs un „Pārskats” paceļas — nekas nepārklājas');
   ok(css.includes('.next-sign { animation: ns-fade .12s linear;') && css.includes('pointer-events: none;'), 'samazināta kustība — tikai caurspīdīgums; nekādu pieskārienu');
-  ok(na.includes("const put = (id, t) => { const el = $(id); if (el.textContent !== t) el.textContent = t; };"), 'DOM tikai, ja teksts mainās (ekrāna lasītājs)');
+  ok(na.includes("const put = (id, t) => { const el = $(id); if (el.dataset.raw !== t) { el.dataset.raw = t; el.textContent = t; } };"), 'DOM tikai, ja LV teksts mainās (EN/RU — arī pēc tulkojuma)');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), ng = fs.readFileSync(path.join(__dirname, '..', 'nav-guide.js'), 'utf8');
+  ok(html.includes('<div class="ns-dist" id="nextSignDist" aria-live="off">'), 'ekrāna lasītājs: attālumu nelasa katrās 10 m (nosaukums — jā)');
+  ok(ng.includes('const needB = pl && pl.on ? Math.max(0,') && ng.includes("opts.padding = Object.assign({}, opts.padding, { bottom: navG.padB });"), 'kamera: bultiņa virs brīdinājuma joslas');
 });
 // ---------- Vizuālā pārveide, 3. posms (25.12.2026): kartes bīdīšana un žesti ----------
 test('3. posms: žesti — atgriešanās 10 s / „Pārskats” 20 s, pārlūkošanā nekad; pirksts uz kartes — kameru neaiztiek; maiga pāreja; stāvot bez jumpTo', () => {
