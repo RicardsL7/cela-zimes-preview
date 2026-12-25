@@ -63,7 +63,8 @@ function czMapStyle(base, o = {}) {
     else if (id === 'landuse_residential') { set(l, 'fill-color', P.res); set(l, 'fill-opacity', 1); }
     else if (id === 'park') { set(l, 'fill-color', P.park); set(l, 'fill-opacity', 1); }
     else if (id === 'park_outline') set(l, 'line-opacity', 0);
-    else if (/landcover_(wood|grass|wetland)|landuse_(pitch|track|cemetery)/.test(id)) { set(l, 'fill-color', P.wood); set(l, 'fill-opacity', 0.8); }
+    else if (/landcover_(wood|grass|wetland)|landuse_(pitch|track|cemetery)/.test(id)) { set(l, 'fill-color', P.wood); set(l, 'fill-opacity', 0.8); delete l.paint['fill-pattern']; }
+    else if (/^aeroway/.test(id)) set(l, l.type === 'fill' ? 'fill-color' : 'line-color', l.type === 'fill' ? P.res : P.path);
     else if (/landuse_(school|hospital)/.test(id)) set(l, 'fill-color', P.res);
     else if (id === 'water') set(l, 'fill-color', P.water);
     else if (/^waterway/.test(id) && l.type === 'line') set(l, 'line-color', P.water);
@@ -80,7 +81,10 @@ function czMapStyle(base, o = {}) {
       set(l, 'line-color', /casing/.test(id) ? P[c + 'Case'] || P.minCase : P[c]);
       if (c !== 'path' && l.paint['line-width'] != null) l.paint['line-width'] = czScaleWidth(l.paint['line-width'], c === 'mw' ? 1.2 : 1.4);
       if (/tunnel/.test(id)) set(l, 'line-opacity', 0.5);
-    } else if (l.type === 'fill' && sl === 'transportation') set(l, 'fill-color', P.svc);
+    } else if (l.type === 'fill' && sl === 'transportation') {   // gājēju laukumi: bez gaišās svītrotās faktūras (naktī žilbina)
+      set(l, 'fill-color', /pattern|pedestrian/.test(id) ? P.path : P.svc); delete l.paint['fill-pattern'];
+      if (/pattern|pedestrian/.test(id)) set(l, 'fill-opacity', 0.6);
+    }
     else if (/^highway-name/.test(id)) { set(l, 'text-color', P.road); set(l, 'text-halo-color', P.roadHalo); set(l, 'text-halo-width', 1.6); }
     else if (/^highway-shield|road_shield/.test(id)) { /* ceļu numuri — kā liberty */ }
     else if (/^label_/.test(id)) { set(l, 'text-color', P.place); set(l, 'text-halo-color', P.labelHalo); set(l, 'text-halo-width', 1.8); }
