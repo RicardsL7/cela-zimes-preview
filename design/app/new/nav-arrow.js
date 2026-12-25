@@ -423,12 +423,6 @@ function routeRestMinusSpan(route, along, span) {
   out.push(rest);
   return out.filter(l => l.length >= 2);
 }
-// Nobrauktā daļa — līdz braucējam (bulta aiz braucēja „apēsta”, tur nekā cita nav; pirms bultas — līdz tās astei)
-function routeDoneMinusSpan(route, along, span) {
-  if (along == null || along <= 0) return [];
-  const l = routeSliceM(route, 0, along);
-  return l.length >= 2 ? l : [];
-}
 
 // ---------- Pārlūkā (app-gl.js installRouteLayers / setTurnArrow / drawRoute) ----------
 // Maršruta līnija (25.12.2026, īpašnieka pārbaude telefonā: „tumša un smagnēja — vajag gaiši zilu ar smalku, nedaudz tumšāku
@@ -573,4 +567,4 @@ function czTurnArrowSet(map, geo, route, o) {
 }
 
 if (typeof module !== 'undefined') module.exports = { arrowShape, arrowSpan, arrowMpp, routeCasingPx, arrowProj, arrowResample, arrowDP, arrowFillet,
-  arrowPolygon, arrowSelfIntersects, arrowUnloop, arrowTurnTotal, arrowUturnAxis, arrowCover, arrowStraightTail, arrowMerge, arrowInside, ROUTE_CASING_STOPS, arrowKeep, arrowStepShows, arrowTrim, arrowTrimS, czRouteZoomWatch, routeSliceM, routeRestMinusSpan, routeDoneMinusSpan, czRouteColors, CZ_ROUTE_THEMES, CZ_ROUTE_WIDTHS };
+  arrowPolygon, arrowSelfIntersects, arrowUnloop, arrowTurnTotal, arrowUturnAxis, arrowCover, arrowStraightTail, arrowMerge, arrowInside, ROUTE_CASING_STOPS, arrowKeep, arrowStepShows, arrowTrim, arrowTrimS, czRouteZoomWatch, routeSliceM, routeRestMinusSpan, czRouteColors, CZ_ROUTE_THEMES, CZ_ROUTE_WIDTHS };
