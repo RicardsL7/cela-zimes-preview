@@ -5648,12 +5648,15 @@ test('1. posms: manevra bulta — viens daudzstūris; nekrusto sevi; nosedz mar�
   const sc2 = A.arrowShape(close, close.steps[2], { zoom: 17 });
   ok(sc2 && sc2.a0 >= close.cum[1] + 4 && sc2.a1 > close.cum[2] + 12, 'otrajam pagriezienam — sava bulta (pēc pirmā)');
   // Pārbaude ar dažādiem attālumiem (12…60 m): pirmā bulta nekad nepārsniedz otro manevru, nav paškrustošanās (S)
-  for (const dLat of [0.0001, 0.0002, 0.0003, 0.0005]) {
+  for (const dLat of [0.00002, 0.00005, 0.00008, 0.0001, 0.0002, 0.0003, 0.0005]) {
     const c = { coords: [[24, 56.95], [24, 56.9509], [24 - dLat * 1.8, 56.9509], [24 - dLat * 1.8, 56.9512], [24 - dLat * 1.8, 56.952]], steps: [] };
     c.cum = [0]; for (let i = 1; i < c.coords.length; i++) c.cum.push(c.cum[i - 1] + N.metersBetween(c.coords[i - 1][1], c.coords[i - 1][0], c.coords[i][1], c.coords[i][0]));
     c.steps = [{ maneuver: { type: 'depart' }, _start: 0 }, { maneuver: { type: 'turn', modifier: 'left' }, _start: 1 }, { maneuver: { type: 'turn', modifier: 'right' }, _start: 2 }, { maneuver: { type: 'arrive' }, _start: 4 }];
     const q = A.arrowShape(c, c.steps[1], { zoom: 17 });
-    ok(q && q.ring && q.ring.length > 6 && q.a1 <= c.cum[2] - 2.5, Math.round(c.cum[2] - c.cum[1]) + ' m starp pagriezieniem — pirmā bulta beidzas pirms otrā');
+    const gap = c.cum[2] - c.cum[1], sp = A.arrowSpan(c, c.steps[1], { zoom: 17, headL: 4 });
+    ok(q && q.ring && q.ring.length > 6 && q.a1 >= c.cum[1] + 6, Math.round(gap) + ' m starp pagriezieniem — bulta ir, gals aiz pirmā pagrieziena');
+    if (gap >= 12) ok(q.a1 <= c.cum[2] - 2.5, Math.round(gap) + ' m — pirmā bulta beidzas pirms otrā');
+    else ok(q.a1 > c.cum[2] + 10 && sp.doneAt > c.cum[2], Math.round(gap) + ' m (ļoti tuvi) — viena bulta caur abiem, nav „strupuļa”');
   }
   // Aplis — līdz izbrauktuvei + 15 m
   const ro = R('rotary'), rs = ro.steps.find(x => x.maneuver.type === 'rotary'), ex = ro.steps.find(x => x.maneuver.type === 'exit rotary');
@@ -8375,7 +8378,7 @@ test('26.12.2026: vietas kartē kā Waze — navigācijā tikai daži maigi teks
   ok(M.czPoiDupIds([it(1, 1, 24.0, 56.95, 'Circle K'), it(2, 1, 24.04, 56.95, 'Circle K')]).size === 0, 'tas pats nosaukums 2 km tālāk — abi (dažādas vietas)');
   ok(M.czPoiDupIds([it(5, 2, 24, 56.95), it(5, 2, 24, 56.95)]).size === 0, 'tas pats objekts divās flīzēs — nav dublikāts');
   // Lapā: navigācijā poi_ slāņi paslēpti, cz_poi_nav redzams; dublikāti — feature-state pēc kartes „idle”
-  ok(src.includes("const want = l.id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') :") && src.includes("? (nav ? 'none' : 'visible') : null;") && src.includes("attributeFilter: ['class']") && src.includes("map.on('idle'") && src.includes("{ dup: true }"), 'navigācijas režīms un dublikātu slēpšana pieslēgti');
+  ok(src.includes("const want = id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') : (nav ? 'none' : 'visible');") && src.includes("if (!force && nav === czPoiSt.nav) return;") && src.includes("attributeFilter: ['class']") && src.includes("map.on('idle'") && src.includes("{ dup: true }"), 'navigācijas režīms un dublikātu slēpšana pieslēgti');
 });
 test('7. posms: iestatījumi — meklēšana (LV/EN/RU), grupas pēc tā, ko meklē, īsi paskaidrojumi; neviens iestatījums un id nepazūd', () => {
   const H = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), i = H.indexOf('<section id="settings"'), set = H.slice(i, H.indexOf('</section>', i));
