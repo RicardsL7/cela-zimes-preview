@@ -53,6 +53,13 @@ async function run(browser, W, H, mode, lang, reduced) {
     out.focused = document.activeElement === tgt;
     out.hit = row.classList.contains('set-hit');
     out.searchCleared = inp.value === '';
+    // Pārskats: atrod arī „Konts un dati” (galvenā lapa) un brīdinājumu kategorijas (#catList); rezultāti — pogas saraksta vienumos
+    await new Promise(r => setTimeout(r, 1)); document.getElementById('setBack').click(); await T(300);
+    out.qAcc = await type(Q.qAcc); out.qCat = await type(Q.qCat);
+    out.roles = [...document.querySelectorAll('#setResults > *')].every(li => li.getAttribute('role') === 'listitem' && li.firstElementChild.tagName === 'BUTTON' && !li.firstElementChild.hasAttribute('role'));
+    // Segmentētā vadīkla (Tumšais režīms): fokuss redzamajai pogai, ne paslēptajam <select>
+    await type(Q.qTheme); document.querySelector('#setResults .set-result').click(); await T(500);
+    const ae = document.activeElement; out.themeFocus = { tag: ae.tagName, hidden: ae.getAttribute('aria-hidden'), id: ae.id, cls: ae.className, vis: ae.getBoundingClientRect().width > 0 };
     // Atpakaļ — galvenā lapa ar grupām
     document.getElementById('setBack').click(); await T(300);
     out.back = sh.dataset.page === 'main' && !sh.querySelector('.set-groups').hidden;
@@ -67,9 +74,9 @@ async function run(browser, W, H, mode, lang, reduced) {
   return r;
 }
 const QS = {
-  lv: { q1: '3d', want1: '3D ēkas', q2: 'mph', want2: 'Mērvienības', id: 'unitsSelect', caps: ['Braucot', 'Karte un valoda', 'Konts, privātums un palīdzība'], ph: 'Meklēt iestatījumos' },
-  en: { q1: 'dark', want1: 'Dark mode', q2: 'language', want2: 'Language', id: 'langSelect', caps: ['While driving', 'Map and language', 'Account, privacy and help'], ph: 'Search settings' },
-  ru: { q1: 'пробки', want1: null, q2: 'язык', want2: 'Язык', id: 'langSelect', caps: ['В поездке', 'Карта и язык', 'Аккаунт, конфиденциальность и помощь'], ph: 'Поиск в настройках' },
+  lv: { qAcc: 'konts', wantAcc: 'Konts un dati', qCat: 'kameras', wantCat: 'Ātruma kameras', qTheme: 'tumšais', q1: '3d', want1: '3D ēkas', q2: 'mph', want2: 'Mērvienības', id: 'unitsSelect', caps: ['Braucot', 'Karte un valoda', 'Konts, privātums un palīdzība'], ph: 'Meklēt iestatījumos' },
+  en: { qAcc: 'account', wantAcc: 'Account and data', qCat: 'traffic lights', wantCat: 'Traffic lights', qTheme: 'dark mode', q1: 'dark', want1: 'Dark mode', q2: 'language', want2: 'Language', id: 'langSelect', caps: ['While driving', 'Map and language', 'Account, privacy and help'], ph: 'Search settings' },
+  ru: { qAcc: 'аккаунт', wantAcc: null, qCat: 'светофоры', wantCat: 'Светофоры', qTheme: 'тёмный', q1: 'пробки', want1: null, q2: 'язык', want2: 'Язык', id: 'langSelect', caps: ['В поездке', 'Карта и язык', 'Аккаунт, конфиденциальность и помощь'], ph: 'Поиск в настройках' },
 };
 (async () => {
   const browser = await guardedLaunch(chromium, { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -87,6 +94,10 @@ const QS = {
     if (r.q2[0] !== Q.want2) fails.push(`${tag}: „${Q.q2}” → ${JSON.stringify(r.q2)} (jābūt pirmajam ${Q.want2})`);
     if (!r.inView || !r.focused || !r.hit || !r.searchCleared) fails.push(`${tag}: rezultāts neatvēra rindu ${JSON.stringify({ page: r.page, inView: r.inView, focused: r.focused, hit: r.hit })}`);
     if (!r.back) fails.push(`${tag}: atpakaļ — nav galvenās lapas`);
+    if (!r.qAcc.length || (Q.wantAcc && !r.qAcc.includes(Q.wantAcc))) fails.push(`${tag}: „${Q.qAcc}” → ${JSON.stringify(r.qAcc)}`);
+    if (!r.qCat.includes(Q.wantCat)) fails.push(`${tag}: „${Q.qCat}” → ${JSON.stringify(r.qCat)}`);
+    if (!r.roles) fails.push(`${tag}: rezultātiem jābūt pogām saraksta vienumos`);
+    if (r.themeFocus.tag !== 'BUTTON' || r.themeFocus.hidden === 'true' || !r.themeFocus.vis) fails.push(`${tag}: tumšā režīma rinda — fokuss ${JSON.stringify(r.themeFocus)}`);
     if (r.overflow) fails.push(`${tag}: rezultāti neietilpst ekrānā`);
     if (r.errs.length) fails.push(`${tag}: lapas kļūdas ${r.errs.join(' | ')}`);
   }

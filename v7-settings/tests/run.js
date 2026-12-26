@@ -8361,6 +8361,17 @@ test('7. posms: iestatījumi — meklēšana (LV/EN/RU), grupas pēc tā, ko mek
   ok(!S.czSetMatch('Valoda', '   '), 'tukšs vaicājums — nekas');
   const items = [{ title: 'Kartes skats', sub: 'Auto — braucot 3D', extra: '', pageTitle: 'Kartes attēlojums' }, { title: '3D ēkas', sub: '', extra: '', pageTitle: 'Kartes attēlojums' }, { title: 'Valoda', sub: '', extra: '', pageTitle: 'Vispārīgi' }];
   ok(S.czSetRank(items, '3d').map(x => x.title).join('|') === '3D ēkas|Kartes skats', 'nosaukumā atrastais — pirmais');
+  // Pārskats: fokuss — redzamajai vadīklai (ne paslēptajam <select>), slēdzis pirms pogas „Parādīt”
+  const el = (tag, o = {}) => ({ tagName: tag, cls: new Set((o.cls || '').split(' ').filter(Boolean)), attrs: o.attrs || {}, kids: o.kids || [], sel: o.sel || [],
+    closest(q) { return q === '[aria-hidden="true"]' && this.attrs['aria-hidden'] === 'true' ? this : null; }, getAttribute(k) { return this.attrs[k] == null ? null : this.attrs[k]; },
+    classList: { contains(c) { return this.o.cls.has(c); } }, matches(q) { return false; }, querySelectorAll(q) { return this.kids.filter(k => k.sel.includes(q)); } });
+  const fix = e => { e.classList.o = e; e.kids.forEach(fix); return e; };
+  const hidSel = el('SELECT', { cls: 'seg-hidden', attrs: { 'aria-hidden': 'true', tabindex: '-1' }, sel: ['select, input, textarea'] }), on = el('BUTTON', { sel: ['.set-seg button.on, [role="radiogroup"] [aria-checked="true"]', 'button, a'] });
+  ok(S.czSetFocusTarget(fix(el('DIV', { kids: [hidSel, on] }))) === on, 'segmentētā vadīkla — redzamā poga, ne paslēptais <select>');
+  const test = el('BUTTON', { sel: ['button, a'] }), sw = el('INPUT', { sel: ['input.switch, input[type="checkbox"]', 'select, input, textarea'] });
+  ok(S.czSetFocusTarget(fix(el('DIV', { kids: [test, sw] }))) === sw, 'slēdzis pirms pogas');
+  const ss = fs.readFileSync(path.join(__dirname, '..', 'settings-search.js'), 'utf8');
+  ok(ss.includes("page.querySelectorAll('.row.cat')") && ss.includes("'.set-groups .set-row'") && ss.includes("li.setAttribute('role', 'listitem')") && !ss.includes("btn.setAttribute('role'"), 'atrod kategorijas un „Konts un dati”; rezultāti — pogas saraksta vienumos');
   ok(set.includes('<input id="setSearch" type="search"') && set.includes('aria-label="Meklēt iestatījumos"') && set.includes('id="setNoResults"') && H.includes('<script defer src="settings-search.js?v='), 'meklēšanas lauks, „nekas neatrasts”, skripts');
 });
 test('6. posms: kustība un dizaina sistēma — tikai transform/opacity, viens ritms (laiki no :root), sānu pogas 48 px, motion.js (FLIP)', () => {
