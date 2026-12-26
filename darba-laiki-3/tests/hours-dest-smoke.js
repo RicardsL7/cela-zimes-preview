@@ -5,6 +5,7 @@
 //   2) Kartīte: var nepaspēt (◐, „Sākt”), ierodoties slēgts (○, „Braukt tik un tā” + kad atvērs), vēl nav atvērts, nezināms → nekā.
 //   3) Ārzemēs (Berlīne): viens Overpass pieprasījums pēc ID (bez koordinātām), otrreiz — no keša; laiks vietas joslā + „vietējais laiks”.
 //   4) Krieviski 320 px; angliski ainavā 844 × 390: teksti tulkoti, nekas nepārplīst; kontrasts ≥ 4,5:1 gaišajā un tumšajā.
+//   7) 4. posms — „Tikai atvērtās” (+N bez darba laika, atceras ierīcē), „Atrast atvērtu tuvumā” (viens OSRM /table, atvērts ierodoties).
 //   6) 3. posms — navigācijā klusa rindiņa (maiņa pēc histerēzes 5 min), RU 320 px; ierodoties „Slēdzas pēc 15 min (21:00)”.
 //   Pārskata labojumi: bez GPS nekā; cita galamērķa maršruts — nekā; veci dati — bez krāsas, „Sākt”; tas pats teksts — DOM nepārbūvē.
 // Lietošana: node tests/hours-dest-smoke.js <repo mape> <izvades prefikss>
@@ -25,7 +26,9 @@ const INDEX = { v: 1, country: 'LV', cell: 0.25, osm: 'test', files: { grocery: 
 const NAMES = { v: 1, rows: [['Rimi Testa', 'grocery', 56.951, 24.106, 'N501', 'Testa iela 1'], ['Testa aptieka', 'pharmacy', 56.953, 24.104, 'N502', 'Testa iela 2'],
   ['Bez laika veikals', 'grocery', 56.952, 24.107, 'N503', '']] };
 const GROCERY = { v: 1, elements: [{ type: 'node', id: 501, lat: 56.951, lon: 24.106, tags: { shop: 'supermarket', name: 'Rimi Testa', opening_hours: 'Mo-Su 08:00-21:00' } },
-  { type: 'node', id: 503, lat: 56.952, lon: 24.107, tags: { shop: 'supermarket', name: 'Bez laika veikals' } }] };
+  { type: 'node', id: 503, lat: 56.952, lon: 24.107, tags: { shop: 'supermarket', name: 'Bez laika veikals' } },
+  { type: 'node', id: 504, lat: 56.955, lon: 24.110, tags: { shop: 'supermarket', name: 'Vēlais veikals', opening_hours: 'Mo-Su 08:00-23:00' } },
+  { type: 'node', id: 505, lat: 56.948, lon: 24.100, tags: { shop: 'supermarket', name: 'Agrais veikals', opening_hours: 'Mo-Su 07:00-18:00' } }] };
 const PHARMACY = { v: 1, elements: [{ type: 'node', id: 502, lat: 56.953, lon: 24.104, tags: { amenity: 'pharmacy', name: 'Testa aptieka', opening_hours: '24/7' } }] };
 const NOMINATIM = [{ display_name: 'Кафе Тест, Rīga, Latvija', name: 'Кафе Тест', lat: '56.954', lon: '24.108', osm_type: 'node', osm_id: 777, category: 'amenity', type: 'cafe',
   address: { city: 'Rīga' }, extratags: { opening_hours: 'Mo-Su 10:00-22:00' } }];
@@ -59,6 +62,8 @@ async function session(browser, lang, width, net, height = 760) {
       if (/^\[out:json\]\[timeout:10\];\n(node|way|relation)\(\d+\);/.test(body)) net.overpass.push(body);
       return json({ elements: /node\(900\)/.test(body) ? [{ type: 'node', id: 900, tags: { opening_hours: 'Mo-Sa 08:00-20:00', check_date: '2021-05-01' } }] : [] });
     }
+    if (/\/table\/v1\/driving\//.test(u.pathname)) { const n = u.pathname.split(';').length; net.table = (net.table || 0) + 1;
+      return json({ code: 'Ok', durations: [Array.from({ length: n }, (_, i) => i ? 540 + i * 60 : 0)] }); }
     if (/\/route\/v1\/driving\//.test(u.pathname)) { const to = u.pathname.split(';').pop().split(',').map(Number); return json(osrm(to, net.sec)); }
     return route.fulfill({ status: 503, body: '', headers: cors });
   });
@@ -217,6 +222,48 @@ async function contrast(page, theme) {
     && S.arriveLate.note === 'Slēgts no 21:00' && /st-closed/.test(S.arriveLate.cls) && S.noteGone;
   await page.clock.setFixedTime(new Date(NOW));
 
+  // 7) 4. posms — „Tikai atvērtās” (Atrast tuvumā) un „Atrast atvērtu tuvumā” (kartītē)
+  S.open = await page.evaluate(async ([lat, lng]) => {
+    map.jumpTo({ center: [lng, lat], zoom: 14 }); state.me = { lat, lng, accuracy: 8, speedKmh: 0 };
+    openPlaces(); tilePoiSnapshot = []; showPlaces('grocery');
+    const names = () => [...document.querySelectorAll('#placeList .place-item strong')].map(x => x.textContent);
+    for (let i = 0; i < 60 && names().length < 4; i++) await new Promise(r => setTimeout(r, 50));
+    const all = names(), btn = document.getElementById('placesOpenOnly');
+    btn.click(); await new Promise(r => setTimeout(r, 100));
+    const only = names(), more = document.querySelector('#placeList .pl-more'), moreText = more ? more.textContent : null, pressed = btn.getAttribute('aria-pressed'), saved = localStorage.getItem('cz.places.openOnly');
+    if (more) more.click(); await new Promise(r => setTimeout(r, 100));
+    const withUnknown = names();
+    btn.click(); await new Promise(r => setTimeout(r, 100));
+    const back = names();
+    // Filtrs ieslēgts, bet palīdzībā (112) — poga nav, saraksts nefiltrēts
+    btn.click(); renderPlaces(lastPlacesRender.places, 'crisis', lastPlacesRender.c, false);   // tā pati saraksta zīmēšana, kategorija „palīdzība”
+    const crisisBtn = btn.hidden, crisisAll = names().length === 4; btn.click(); closePlaces();
+    return { all, only, moreText, pressed, saved, withUnknown, back, savedOff: localStorage.getItem('cz.places.openOnly'), crisisBtn, crisisAll };
+  }, RIGA);
+  S.openOk = S.open.all.length === 4 && S.open.only.join() === 'Rimi Testa,Vēlais veikals' && S.open.moreText === '+1 bez darba laika — rādīt' && S.open.pressed === 'true'
+    && S.open.saved === '1' && S.open.withUnknown.includes('Bez laika veikals') && !S.open.withUnknown.includes('Agrais veikals') && S.open.back.length === 4 && S.open.savedOff === '0' && S.open.crisisBtn === true && S.open.crisisAll;
+  await search(page, 'Rimi', 1);
+  S.altCard = await pick(page, 'Rimi Testa', net, 3600 + 7);
+  S.alt = await page.evaluate(async () => {
+    const b = document.querySelector('#routeHours .rh-alt'); if (!b) return { button: false };
+    window.__altDest = state.nav.dest;
+    b.click();
+    const t0 = performance.now(); for (let i = 0; i < 400 && !document.querySelector('#placeList .place-item') && /Meklē/.test(document.getElementById('placeStatus').textContent); i++) await new Promise(r => setTimeout(r, 50));
+    const rows = [...document.querySelectorAll('#placeList .place-item')].map(x => ({ name: x.querySelector('strong').textContent, eta: (x.querySelector('.pl-eta') || {}).textContent, st: (x.querySelector('.pl-st') || {}).textContent }));
+    return { button: true, ms: Math.round(performance.now() - t0), title: document.getElementById('placesTitle').textContent, status: document.getElementById('placeStatus').textContent, rows,
+      filterHidden: document.getElementById('placesOpenOnly').hidden };
+  });
+  await page.screenshot({ path: OUT + '-alt.png' });
+  // Pārskats: pieskaras, tad uzreiz aizver — vēlais rezultāts nerāda sarakstu un nekustina karti
+  S.altRace = await page.evaluate(async () => {
+    closePlaces(); state.nav.active = false; state.nav.dest = window.__altDest;
+    czAltOpen(); const cleared = document.querySelectorAll('#placeList .place-item').length === 0; closePlaces(); await new Promise(r => setTimeout(r, 9000));
+    return { cleared, list: document.querySelectorAll('#placeList .place-item').length, sheet: !document.getElementById('placesSheet').hidden };
+  });
+  await page.evaluate(() => { closePlaces(); endNav(); });
+  S.altOk = S.alt.button && S.alt.rows.length === 1 && S.alt.rows[0].name === 'Vēlais veikals' && S.alt.rows[0].eta === 'Ieradīsies 20:51' && S.alt.rows[0].st === 'Atvērts līdz 23:00'
+    && /Atvērts ierodoties/.test(S.alt.status) && S.alt.filterHidden && net.table >= 1 && S.altRace.cleared && S.altRace.list === 0 && !S.altRace.sheet;
+
   // 3) Ārzemēs: viens Overpass pieprasījums pēc ID, otrreiz no keša
   await page.evaluate(([lat, lng]) => map.jumpTo({ center: [lng, lat], zoom: 14 }), BERLIN);
   await search(page, 'Testmarkt', 0);
@@ -268,8 +315,8 @@ async function contrast(page, theme) {
 
   res.net = { overpass: net.overpass, nom: net.nomUrls.length }; res.errors = net.errs.concat(net2.errs);
   fs.writeFileSync(OUT + '.json', JSON.stringify(res, null, 1));
-  const ok = S.listOk && S.nomOk && S.localOk && S.tightOk && S.closedOk && S.variantsOk && S.noGpsOk && S.abroadOk && S.cachedOk && S.ruOk && S.landOk && S.navOk && S.ruNavOk
+  const ok = S.listOk && S.nomOk && S.localOk && S.tightOk && S.closedOk && S.variantsOk && S.noGpsOk && S.abroadOk && S.cachedOk && S.ruOk && S.landOk && S.navOk && S.ruNavOk && S.openOk && S.altOk
     && S.lightContrast >= 4.5 && S.darkContrast >= 4.5 && !res.errors.length;
-  console.log('Darba laiki 2.–3. posms: ' + (ok ? 'viss kārtībā ' + JSON.stringify({ light: S.lightContrast, dark: S.darkContrast }) : 'KĻŪDA ' + JSON.stringify(res)));
+  console.log('Darba laiki 2.–4. posms: ' + (ok ? 'viss kārtībā ' + JSON.stringify({ light: S.lightContrast, dark: S.darkContrast }) : 'KĻŪDA ' + JSON.stringify(res)));
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

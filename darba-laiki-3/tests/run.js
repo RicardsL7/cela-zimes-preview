@@ -930,6 +930,7 @@ test('R. Darba laika statuss (hours.js): zaļš ● / oranžs ◐ / dzeltens ◔
     eq(N(W, D + '20:20' + Z), null, '40 min — nekā');
     eq(N(W, D + '21:10' + Z), 'closed | Slēgts no 21:00', 'slēdza pirms 10 min (ceļā bija „var nepaspēt”)');
     eq(N(W, D + '21:20' + Z), null, 'slēdza pirms 20 min — nekā (to rādīja ceļā)');
+    eq(N('Mo-Su 09:00-12:00,13:00-18:00', D + '12:10' + Z), 'opening | Atver pēc 50 min', 'pusdienu pārtraukums — nevis „Slēgts no 12:00”');
     eq(N('Mo-Su 08:00-24:00', D + '23:50' + Z), 'closing | Slēdzas pēc 10 min (24:00)');
     eq(N('unknown', D + '20:45' + Z), null);
     eq(N(W, D + '20:45' + Z, Object.assign({ chk: '2020-01-01' }, RG)), null, 'veci dati — nekā');
@@ -939,6 +940,31 @@ test('R. Darba laika statuss (hours.js): zaļš ● / oranžs ◐ / dzeltens ◔
     const app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     ok(app.includes("if (typeof czNavHours === 'function') czNavHours(p.timeLeft);") && app.includes("typeof czArriveHours === 'function' ? czArriveHours() : null") && app.includes("if (typeof czEtaHoursSync === 'function') czEtaHoursSync();"), 'navigācija, ierašanās un „Centrēt” saslēgti');
     ok(html.indexOf('<div class="eta-hours" id="etaHours" hidden></div>') > html.indexOf('id="endNav"') && html.indexOf('<div class="eta-hours" id="etaHours" hidden></div>') < html.indexOf('</footer>') && html.includes('<div id="etaHoursSr" class="sr-only" aria-live="polite" aria-atomic="true"></div>'), 'rindiņa joslā (visā platumā); ekrāna lasītājam atsevišķi');
+  });
+  test('Darba laiki 4. posms: „Tikai atvērtās” filtrs un „Atrast atvērtu tuvumā” — atvērts ierodoties (≥ 15 min), līdz 5, tuvākās pēc laika', () => {
+    const actx = HE.hoursEvalContext(); vm.runInContext("hoursDeviceZone = () => 'Europe/Riga';", actx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'hours-alt.js'), 'utf8').replace(/\nif \(typeof module[\s\S]*$/, '\n'), actx);
+    const G4 = n => vm.runInContext(n, actx), oa = G4('hoursOpenAt'), pick = G4('czAltPick'), filt = G4('czOpenFilter');
+    const RG = { lat: 56.95, lng: 24.1 }, T = s => Date.parse(s), D = '2027-01-13T', Z = '+02:00';
+    const O = (oh, at, p = RG) => { const r = oa(oh, p, T(at)); return r ? r.eta + ' | ' + r.text : null; };
+    eq(O('Mo-Su 08:00-23:00', D + '20:50' + Z), '20:50 | Atvērts līdz 23:00');
+    eq(O('Mo-Su 08:00-21:00', D + '20:50' + Z), null, '10 min līdz slēgšanai — nav „droši atvērts”');
+    eq(O('Mo-Su 08:00-21:00', D + '20:44' + Z), '20:44 | Atvērts līdz 21:00', 'tieši 16 min');
+    eq(O('24/7', D + '20:50:40' + Z), '20:50 | Atvērts visu diennakti');
+    eq(O('Mo-Su 08:00-23:00', D + '20:50' + Z, Object.assign({ chk: '2020-01-01' }, RG)), null, 'veci dati — nē');
+    for (const oh of ['unknown', 'Mo-Su 08:00-23:00 "x"', '']) eq(O(oh, D + '20:50' + Z), null, oh);
+    const now = T(D + '20:40' + Z), P = (name, oh) => ({ name, oh, lat: 56.95, lng: 24.1 });
+    const cands = [P('A', 'Mo-Su 08:00-23:00'), P('B', 'Mo-Su 08:00-21:00'), P('C', '24/7'), P('D', ''), P('E', 'Mo-Su 08:00-23:00'), P('F', '24/7'), P('G', '24/7'), P('H', '24/7')];
+    const got = pick(cands, [900, 300, 1200, 60, 120, null, 400, 500], now);
+    eq(got.map(p => p.name + ' ' + p.arrSt.eta).join(), 'E 20:42,G 20:46,H 20:48,A 20:55,C 21:00', 'B (var nepaspēt) un D (nezināms) prom, F bez ceļa prom, līdz 5, pēc laika');
+    eq(JSON.stringify(filt([{ state: 'open' }, null, { state: 'closed' }, { state: 'closing' }, { state: 'opening' }, null], false)), JSON.stringify({ show: [0, 3], unknown: 2 }));
+    eq(JSON.stringify(filt([{ state: 'open' }, null, { state: 'closed' }], true)), JSON.stringify({ show: [0, 1], unknown: 0 }), '„rādīt” — nezināmās beigās, slēgtās nekad');
+    eq(JSON.stringify(filt([{ state: 'open', stale: true }, { state: 'closed', stale: true }], false)), JSON.stringify({ show: [], unknown: 2 }), 'veci dati — kā nezināmi');
+    ok(['crisis', 'medical', 'parking', 'park'].every(k => G4('CZ_OPEN_NOFILTER').has(k)) && !G4('CZ_OPEN_NOFILTER').has('fuel'), 'palīdzībai, medicīnai, stāvvietām, parkiem — filtra nav');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), pl = fs.readFileSync(path.join(__dirname, '..', 'app-places-gl.js'), 'utf8');
+    ok(html.includes('<button id="placesOpenOnly" class="chip open-only" type="button" aria-pressed="false">Tikai atvērtās</button>') && html.indexOf('src="hours-alt.js') > html.indexOf('src="hours-dest.js'), 'filtra poga un ielāde');
+    ok(pl.includes('czOpenFilter(sts, czOpenShowUnknown)') && pl.includes('typeof hoursLib === \'function\' && hoursLib()'), 'filtrs tikai, kad bibliotēka ielādēta (citādi rāda visas)');
+    ok(fs.readFileSync(path.join(__dirname, '..', 'hours-dest.js'), 'utf8').includes("if (!a.stale && typeof czAltButton === 'function') czAltButton(card);"), 'poga kartītes brīdinājumā');
   });
   test('Darba laiki 2. posms: galamērķa darba laiks — Nominatim extratags (tas pats pieprasījums), Overpass tikai pēc ID, kartīte un saraksts saslēgti', () => {
     const H = require(path.join(__dirname, '..', 'hours-dest.js'));
