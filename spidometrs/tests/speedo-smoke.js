@@ -33,24 +33,32 @@ async function run(browser, W, H, mode, lang, reduced) {
   const r = await page.evaluate(async () => {
     const T = ms => new Promise(r => setTimeout(r, ms));
     const B = document.getElementById('limitBadge'), root = document.documentElement;
-    const vis = () => { const cs = getComputedStyle(B); return { off: root.classList.contains('speedo-off'), vis: cs.visibility, op: +(+cs.opacity).toFixed(2) }; };
+    const vis = () => { const cs = getComputedStyle(B); return { kmh: state.me && state.me.speedKmh, off: root.classList.contains('speedo-off'), vis: cs.visibility, op: +(+cs.opacity).toFixed(2) }; };
+    // Lēnā CI pāreja var vēl iet — gaida, līdz spidometra pāreja beigusies (izskats), lēmums — html.speedo-off
+    const settle = async () => { for (let i = 0; i < 30 && B.getAnimations().some(a => a.playState === 'running'); i++) await T(100); };
     CZ_SPEEDO_AUTO.offMs = 1500;   // 30 s → 1,5 s testam (robežas — tests/run.js)
     let lng = 24.10;
     const fix = kmh => { lng += kmh / 3.6 / 60000; onPosition({ timestamp: Date.now(), coords: { latitude: 56.95, longitude: lng, speed: kmh / 3.6, heading: 90, accuracy: 5 } }); };
     const out = {};
     fix(0); await T(500); out.stopped = vis();
     fix(30); await T(300); out.oneFix = vis();
-    fix(32); await T(1100); fix(33); await T(500); out.driving = vis();
+    fix(32); await T(1100); fix(33); await T(500); out.driving = vis(); await settle(); out.drivingLook = vis();
     for (let i = 0; i < 4; i++) { fix(7); await T(400); } out.slow = vis();          // 5–10 km/h — paliek
     fix(0); await T(700); out.stop07 = vis();                                          // vēl ne
     await T(1600); out.stop23 = vis();                                                  // bez jauniem GPS punktiem — pazūd (taimeris)
     root.classList.add('navigating'); await T(500); out.navStart = vis();             // navigācija — uzreiz, arī stāvot
     root.classList.remove('navigating'); await T(500); out.navEnd = vis();            // beigas stāvot — vēl redzams
-    await T(1700); out.navEnd2 = vis();
+    await T(1700); out.navEnd2 = vis(); await settle(); out.hiddenLook = vis();
     // Pārskats: GPS apstājas ar pēdējo ātrumu 30 km/h (daži Android stāvot nesūta punktus) — pēc 5 s + 1,5 s tomēr pazūd
     CZ_SPEEDO_AUTO.staleMs = 1000;
     fix(30); await T(1100); fix(31); await T(300); out.gpsStopA = vis();
     await T(3200); out.gpsStopB = vis();
+    // Telefons bez ātruma (speed: null): pārvietojas > 50 m 10 s laikā — parādās; stāv — pazūd
+    CZ_SPEEDO_AUTO.staleMs = 5000; CZ_SPEEDO_AUTO.moveMs = 3000; await T(1700);   // 10 s → 3 s testam
+    const fixN = dm => { lng += dm / 61000; onPosition({ timestamp: Date.now(), coords: { latitude: 56.95, longitude: lng, speed: null, heading: null, accuracy: 40 } }); };   // 40 m: lietotnes ātruma aprēķins no punktiem (≤ 30 m) nestrādā — tikai rezerve
+    out.noSpeed0 = vis();
+    for (let k = 0; k < 6; k++) { fixN(45); await T(700); } out.noSpeedMove = vis();   // 45 m / 0,7 s, bez ātruma (lietotne nobīdi mazāku par precizitāti uzskata par klīšanu)
+    for (let k = 0; k < 13; k++) { fixN(0); await T(500); } out.noSpeedStop = vis();
     // Testa režīms: viens klikšķis ar ātrumu — uzreiz
     await T(200); state.testMode = true; lng += 0.0005; onFix(56.95, lng, 55, 90, 300); await T(400); out.testOne = vis(); state.testMode = false;   // kā klikšķis kartē (app-gl.js)
     return out;
@@ -66,8 +74,9 @@ async function run(browser, W, H, mode, lang, reduced) {
   for (const [W, H, reduced] of [[390, 844, false], [844, 390, false], [390, 844, true]]) {
     const r = await run(browser, W, H, 'nav', 'lv', reduced), tag = `${W}×${H}${reduced ? ' samazināta kustība' : ''}`;
     all[tag] = r;
-    const hidden = v => v.off && v.vis === 'hidden' && v.op === 0, shown = v => !v.off && v.vis === 'visible' && v.op === 1;
-    const want = { stopped: hidden, oneFix: hidden, driving: shown, slow: shown, stop07: shown, stop23: hidden, navStart: shown, navEnd: shown, navEnd2: hidden, gpsStopA: shown, gpsStopB: hidden, testOne: shown };
+    // lēmums (klase) katrā solī; izskats (opacity / visibility) — pēc pārejas beigām
+    const hidden = v => v.off, shown = v => !v.off && v.vis === 'visible', looksHidden = v => v.off && v.vis === 'hidden' && v.op === 0, looksShown = v => !v.off && v.vis === 'visible' && v.op === 1;
+    const want = { stopped: hidden, oneFix: hidden, driving: shown, slow: shown, stop07: shown, stop23: hidden, navStart: shown, navEnd: shown, navEnd2: hidden, gpsStopA: shown, gpsStopB: hidden, noSpeed0: hidden, noSpeedMove: shown, noSpeedStop: hidden, testOne: shown, drivingLook: looksShown, hiddenLook: looksHidden };
     for (const [k, f] of Object.entries(want)) if (!f(r[k])) fails.push(`${tag} ${k}: ${JSON.stringify(r[k])}`);
     if (r.errs.length) fails.push(`${tag}: lapas kļūdas ${r.errs.join(' | ')}`);
   }

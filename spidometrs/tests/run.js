@@ -8284,12 +8284,19 @@ exit 0
   // 25.12.2026 (īpašnieks): viens ekrāns ar slēdžiem → divas lapas. Tās pašas prasības: valoda, īss teksts, nekas nav ieslēgts pirms
   // izvēles, funkcijas ieslēdz tikai pēc piekrišanas noteikumiem; plus „Nē, paldies” tikpat redzams, „Pielāgot”, „Gatavs”.
   test('26.12.2026: spidometrs kā Waze — stāvot bez navigācijas paslēpts; parādās navigācijā vai braucot ≥ 10 km/h; pazūd pēc 30 s stāvēšanas; bez mirgošanas', () => {
-  const osm = fs.readFileSync(path.join(__dirname, '..', 'app-osm-gl.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'style-gl.css'), 'utf8');
+  const appOsm = fs.readFileSync(path.join(__dirname, '..', 'app-osm-gl.js'), 'utf8'), osm = fs.readFileSync(path.join(__dirname, '..', 'speedo-auto.js'), 'utf8'), css = fs.readFileSync(path.join(__dirname, '..', 'style-gl.css'), 'utf8');
   const i = osm.indexOf('const CZ_SPEEDO_AUTO'), j = osm.indexOf('let czSpeedoSt');
   ok(i > 0 && j > i, 'czSpeedoDecide atrasts');
-  const c2 = vm.createContext({ Object, isNaN });
-  vm.runInContext(osm.slice(i, j) + '\n;globalThis.D = czSpeedoDecide; globalThis.C = CZ_SPEEDO_AUTO;', c2);
-  const D = c2.D, C = c2.C;
+  const c2 = vm.createContext({ Object, isNaN, Math });
+  vm.runInContext(osm.slice(i, j) + '\n;globalThis.D = czSpeedoDecide; globalThis.C = CZ_SPEEDO_AUTO; globalThis.MV = czSpeedoMoved;', c2);
+  const D = c2.D, C = c2.C, MV = c2.MV;
+  // Rezerve bez ātruma: > 50 m pēdējās 10 s = brauc (1° platuma ≈ 111 km → 50 m ≈ 0,00045°)
+  const trk = (dLat, dt, n) => Array.from({ length: n }, (_, k) => ({ lat: 56.95 + dLat * k, lng: 24.1, t: k * dt }));
+  ok(MV(trk(0.0001, 1000, 6), 5000), '6 s, ~55 m — brauc');
+  ok(!MV(trk(0.00004, 1000, 11), 10000), '10 s, ~44 m (iet kājām / GPS klīst) — nebrauc');
+  ok(!MV(trk(0.0001, 1000, 6), 20000), 'punkti vecāki par 10 s — neskaita');
+  ok(!MV([{ lat: 56.95, lng: 24.1, t: 0 }], 0) && !MV([], 0), 'viens punkts / nekā — nebrauc');
+  ok(osm.includes('czSpeedoMoved(czSpeedoTrack, now)) kmh = CZ_SPEEDO_AUTO.onKmh;') && C.moveM === 50 && C.moveMs === 10000, 'lapā: ātruma nav, bet pārvietojas → kā 10 km/h');
   ok(C.onKmh === 10 && C.offMs === 30000 && C.offKmh < C.onKmh, 'robežas: 10 km/h, 30 s, histerēze');
   const run = (fixes, st = null) => { for (const f of fixes) st = D(st, f); return st; };
   ok(!run([{ nav: false, kmh: 0, now: 0 }]).shown, 'stāvot bez navigācijas — paslēpts');
@@ -8313,7 +8320,7 @@ exit 0
   ok(st.shown && st.slowSince === 120000, 'navigācija beidzas stāvot — 30 s skaita no beigām');
   ok(D(st, { nav: false, kmh: 0, now: 149000 }).shown && !D(st, { nav: false, kmh: 0, now: 150000 }).shown, '…un pēc 30 s pazūd');
   // Lapā: sākumā paslēpts; maigi (dizaina sistēmas laiki); paslēpts — nav pieskarams un ekrāna lasītājam nav
-  ok(osm.includes("document.documentElement.classList.add('speedo-off');") && osm.includes('  czSpeedoAuto();   // 26.12.2026: redzams tikai navigācijā vai braucot\n  renderSpeedo(state.me.speedKmh, res, over);'), 'sākumā paslēpts; katrs GPS punkts pārbauda');
+  ok(osm.includes("document.documentElement.classList.add('speedo-off');") && appOsm.includes("  if (typeof czSpeedoAuto === 'function') czSpeedoAuto();   // 26.12.2026: redzams tikai navigācijā vai braucot (speedo-auto.js)\n  renderSpeedo(state.me.speedKmh, res, over);") && fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('<script defer src="speedo-auto.js?v='), 'sākumā paslēpts; katrs GPS punkts pārbauda');
   ok(osm.includes("attributeFilter: ['class']") && osm.includes('czSpeedoT = setTimeout(czSpeedoAuto') && osm.includes('now - czSpeedoMeAt <= CZ_SPEEDO_AUTO.staleMs ? me.speedKmh : null') && C.staleMs === 5000, 'navigācijas sākums uzreiz; 30 s — arī bez jauniem GPS punktiem; vecs punkts (> 5 s) = ātrums nav zināms');
   ok(css.includes('html.speedo-off .limit-badge { opacity: 0; transform: scale(.85); visibility: hidden; pointer-events: none;') && css.includes('visibility 0s var(--m-in); }'), 'CSS: izgaist (opacity/transform), tad visibility hidden');
 });
