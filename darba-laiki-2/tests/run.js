@@ -862,6 +862,17 @@ test('R. Darba laika statuss (hours.js): zaļš ● / oranžs ◐ / dzeltens ◔
     // Ierašanās pāri vasaras laika maiņai (Rīga 29.03.2026 03:00 → 04:00; 28.03.2027 ir Lieldienas)
     eq(A('Mo-Su 04:00-23:00', '2026-03-29T02:30' + Z, '2026-03-29T04:20+03:00'), null, 'pēc lēciena atvērts — nekā');
     eq(A('Mo-Su 05:00-23:00', '2026-03-29T02:30' + Z, '2026-03-29T04:20+03:00'), 'opens | Ieradīsies 04:20, atver 05:00', 'vietas laikā pēc lēciena');
+    // Neatkarīgais pārskats: slēdz un atkal atver pirms ierašanās — nevis vakardienas / pusdienu „slēdzas”
+    eq(A('Mo-Su 09:00-12:00,13:00-18:00', D + '11:50' + Z, D + '12:58' + Z), 'opens | Ieradīsies 12:58, atver 13:00', 'pusdienu pārtraukums');
+    eq(A('Mo-Su 09:00-18:00', D + '10:00' + Z, '2027-01-14T08:00' + Z), 'opens | Ieradīsies 08:00, atver 09:00', 'nākamajā rītā — nevis „slēdzas 18:00”');
+    eq(A('Mo-Su 09:00-18:00', D + '08:00' + Z, D + '18:02' + Z), 'tight | Var nepaspēt: ieradīsies 18:02, slēdzas 18:00', 'atver un slēdz brauciena laikā, ierašanās 2 min pēc');
+    eq(A('Mo-Su 09:00-18:00', D + '08:00' + Z, D + '18:30' + Z), 'closed | Ieradīsies 18:30 — slēgts | Slēgts · atver rīt 09:00', 'atver un slēdz brauciena laikā');
+    eq(A('Mo-Su 08:00-21:00', '2027-01-15T23:30' + Z, '2027-01-16T00:30' + Z), 'opens | Ieradīsies 00:30, atver 08:00', 'pāri pusnaktij — tās pašas dienas rīts');
+    eq(A('Mo-Fr 08:00-21:00', '2027-01-15T23:30' + Z, '2027-01-16T00:30' + Z), 'closed | Ieradīsies 00:30 — slēgts | Slēgts · atver pirmdien 08:00', '„kad atvērs” skatīts no tagad (piektdienas vakars)');
+    // Otrā pārskata kārta: „atver” tikai, ja drīz (≤ 3 h); citādi — „bet slēdzas …”; ierašanās veselā minūtē
+    eq(A('Mo-Su 20:00-02:00', D + '01:30' + Z, D + '02:10' + Z), 'closed | Ieradīsies 02:10, bet slēdzas 02:00 | Slēgts · atver 20:00', 'nakts bārs — slēdz 02:00, atver tikai vakarā');
+    eq(A('Mo-Su 08:00-24:00', D + '23:30' + Z, '2027-01-14T00:30' + Z), 'closed | Ieradīsies 00:30, bet slēdzas 24:00 | Slēgts · atver rīt 08:00', 'slēdz pusnaktī');
+    eq(A(W, D + '20:40' + Z, D + '21:05:30' + Z), 'tight | Var nepaspēt: ieradīsies 21:05, slēdzas 21:00', '21:05:30 = 21:05 (krāsa sakrīt ar rādīto laiku)');
     const st = lab(arr(W, Object.assign({ chk: '2022-01-10' }, RG), T(D + '19:00' + Z), T(D + '21:40' + Z)));
     ok(st.stale === true && st.checked === '2022', 'veci dati — kartītei „darba laiks pārbaudīts 2022”');
     // Tulkojumi: katram tekstam EN / RU (ar {*})
@@ -888,10 +899,11 @@ test('R. Darba laika statuss (hours.js): zaļš ● / oranžs ◐ / dzeltens ◔
     eq(J([it.oh, it.chk, it.osm]), J(['Mo-Su 10:00-22:00', '2023-05-01', 'N9']));
     eq(ni({ name: 'Y', lat: '1', lon: '2', display_name: 'Y', address: {} }).oh, '', 'bez extratags — tukšs');
     ok(app.includes("if (typeof czRouteHours === 'function') czRouteHours(route);") && app.includes('czOhDest(place, searchRows)') && app.includes('czResultHours(btn, it)'), 'kartīte, galamērķis un saraksts saslēgti');
+    ok(app.includes('state.nav.routeFor = dest;') && app.includes('state.nav.routeFromMe = from === state.me;'), 'kartīte — tikai šī galamērķa maršruts no tavas vietas');
     const places = fs.readFileSync(path.join(__dirname, '..', 'app-places-gl.js'), 'utf8');
     ok(places.includes("oh: p.oh ? p.oh : p.det ? '' : undefined, chk: p.chk || ''"), '„Atrast tuvumā” → galamērķim darba laiks līdzi');
     const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-    ok(html.includes('<div class="route-hours" id="routeHours" role="status" hidden></div>') && html.includes('<span class="sn-go">Sākt</span><span class="sn-any" hidden>Braukt tik un tā</span>'), 'kartītē statusa rinda un „Braukt tik un tā”');
+    ok(html.includes('<div class="route-hours" id="routeHours" role="status"></div>') && html.includes('<span class="sn-go">Sākt</span><span class="sn-any" hidden>Braukt tik un tā</span>'), 'kartītē statusa rinda un „Braukt tik un tā”');
     ok(html.indexOf('src="hours-dest.js') > html.indexOf('src="app-places-gl.js') && html.indexOf('src="hours-dest.js') > html.indexOf('src="hours.js'), 'ielādes secība');
     const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
     ok(wf.includes('node tests/hours-dest-smoke.js'), 'pārlūka tests CI');

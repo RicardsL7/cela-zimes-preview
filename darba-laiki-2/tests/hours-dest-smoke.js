@@ -4,7 +4,8 @@
 //      Nominatim (extratags=1, tas pats pieprasījums); bez darba laika — nekā. Overpass netiek jautāts.
 //   2) Kartīte: var nepaspēt (◐, „Sākt”), ierodoties slēgts (○, „Braukt tik un tā” + kad atvērs), vēl nav atvērts, nezināms → nekā.
 //   3) Ārzemēs (Berlīne): viens Overpass pieprasījums pēc ID (bez koordinātām), otrreiz — no keša; laiks vietas joslā + „vietējais laiks”.
-//   4) Krieviski 320 px: teksti tulkoti, nekas nepārplīst; kontrasts ≥ 4,5:1 gaišajā un tumšajā.
+//   4) Krieviski 320 px; angliski ainavā 844 × 390: teksti tulkoti, nekas nepārplīst; kontrasts ≥ 4,5:1 gaišajā un tumšajā.
+//   Pārskata labojumi: bez GPS nekā; cita galamērķa maršruts — nekā; veci dati — bez krāsas, „Sākt”; tas pats teksts — DOM nepārbūvē.
 // Lietošana: node tests/hours-dest-smoke.js <repo mape> <izvades prefikss>
 const { chromium } = require('playwright');
 const { guardedLaunch } = require('./prod-guard.js');   // produkcijas datubāze bloķēta
@@ -31,8 +32,8 @@ const osrm = (to, sec) => ({ code: 'Ok', routes: [{ distance: 9000, duration: se
   { geometry: { coordinates: [[RIGA[1], RIGA[0]], to] }, maneuver: { type: 'depart', location: [RIGA[1], RIGA[0]], bearing_after: 60 }, distance: 9000, duration: sec, name: 'Testa iela' },
   { geometry: { coordinates: [to, to] }, maneuver: { type: 'arrive', location: to }, distance: 0, duration: 0, name: '' }] }] }] });
 
-async function session(browser, lang, width, net) {
-  const ctx = await browser.newContext({ timezoneId: 'Europe/Riga', serviceWorkers: 'block', viewport: { width, height: 760 }, hasTouch: true, isMobile: true });
+async function session(browser, lang, width, net, height = 760) {
+  const ctx = await browser.newContext({ timezoneId: 'Europe/Riga', serviceWorkers: 'block', viewport: { width, height }, hasTouch: true, isMobile: true });
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   const v = { terms: (authSrc.match(/CZ_TERMS_VERSION = '([^']+)'/) || [])[1], privacy: (authSrc.match(/CZ_PRIVACY_VERSION = '([^']+)'/) || [])[1], lang };
   await ctx.addInitScript(v => { try { localStorage.setItem('cz.consent', JSON.stringify({ terms: v.terms, privacy: v.privacy, at: 'x' })); localStorage.setItem('cz.lang', v.lang); localStorage.setItem('cz.traffic.share', 'no'); } catch (e) {} }, v);
@@ -81,20 +82,22 @@ async function search(page, q, n) {
   }, [q, n]);
 }
 // Izvēlas rezultātu un nolasa kartīti
-async function pick(page, name, net, sec, waitFor = 'shown') {
+async function pick(page, name, net, sec, waitFor = 'shown', me = true) {
   net.sec = sec;
-  return page.evaluate(async ([name, waitFor]) => {
+  return page.evaluate(async ([name, waitFor, me]) => {
+    // Tava vieta (GPS) — kartes centrā; bez tās maršruts ir no kartes centra un kartīte neko par darba laiku nesaka
+    state.me = me ? { lat: map.getCenter().lat, lng: map.getCenter().lng, accuracy: 8, speedKmh: 0 } : null;
     const b = [...document.querySelectorAll('#results li button[data-ri]')].find(x => x.querySelector('strong').textContent === name);
     b.click();
     const box = document.getElementById('routeHours');
-    for (let i = 0; i < 80 && (document.getElementById('routeCard').hidden || (waitFor === 'shown' && box.hidden)); i++) await new Promise(r => setTimeout(r, 50));
+    for (let i = 0; i < 80 && (document.getElementById('routeCard').hidden || (waitFor === 'shown' && !box.firstChild)); i++) await new Promise(r => setTimeout(r, 50));
     await new Promise(r => setTimeout(r, 150));
-    const go = document.getElementById('startNav');
-    return { hidden: box.hidden, cls: box.className, main: box.querySelector('.rh-main') ? box.querySelector('.rh-main').textContent : '',
+    const go = document.getElementById('startNav'), inner = box.querySelector('.rh-box');
+    return { hidden: !inner, cls: inner ? inner.className : '', main: box.querySelector('.rh-main') ? box.querySelector('.rh-main').textContent : '',
       sub: box.querySelector('.rh-sub') ? box.querySelector('.rh-sub').textContent : '', role: box.getAttribute('role'),
       shape: box.querySelector('.rh-main svg path') ? 'half' : box.querySelector('.rh-main svg circle') ? 'ring' : '',
       go: [...go.querySelectorAll('span')].filter(s => !s.hidden).map(s => s.textContent).join('|'), overflow: box.scrollWidth > box.clientWidth + 1 || go.scrollWidth > go.clientWidth + 1 };
-  }, [name, waitFor]);
+  }, [name, waitFor, me]);
 }
 // Kontrasts: teksta krāsa pret kartītes fonu ar kastītes tonējumu virsū
 async function contrast(page, theme) {
@@ -104,7 +107,7 @@ async function contrast(page, theme) {
     const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
     const lum = c => [c.r, c.g, c.b].map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    const card = nums(getComputedStyle(document.getElementById('routeCard')).backgroundColor), box = document.getElementById('routeHours');
+    const card = nums(getComputedStyle(document.getElementById('routeCard')).backgroundColor), box = document.getElementById('routeHours').querySelector('.rh-box');
     const bg = over(nums(getComputedStyle(box).backgroundColor), card);
     const r = Math.min(ratio(nums(getComputedStyle(box.querySelector('.rh-main')).color), bg), ...(box.querySelector('.rh-sub') ? [ratio(nums(getComputedStyle(box.querySelector('.rh-sub')).color), bg)] : []));
     document.documentElement.dataset.theme = 'light';
@@ -141,15 +144,36 @@ async function contrast(page, theme) {
   await page.screenshot({ path: OUT + '-closed.png' });
   // Vēl nav atvērts / nezināms / viss kārtībā — tā pati kartīte, citi darba laiki (fillRouteCard kā pēc sastrēgumiem)
   S.variants = await page.evaluate(() => {
-    const out = {}, r = state.nav.route, box = document.getElementById('routeHours'), go = () => [...document.querySelectorAll('#startNav span')].filter(s => !s.hidden).map(s => s.textContent).join('|');
+    const out = {}, r = state.nav.route, wrap = document.getElementById('routeHours'), go = () => [...document.querySelectorAll('#startNav span')].filter(s => !s.hidden).map(s => s.textContent).join('|');
     for (const [k, oh] of [['opens', 'Mo-Su 21:50-23:00'], ['unknown', 'unknown'], ['fine', 'Mo-Su 08:00-23:00'], ['comment', 'Mo-Su 08:00-23:00 "pēc pieraksta"']]) {
       state.nav.dest.oh = oh; fillRouteCard(r);
-      out[k] = { hidden: box.hidden, main: box.hidden ? '' : box.querySelector('.rh-main').textContent, go: go() };
+      const box = wrap.querySelector('.rh-box');
+      out[k] = { hidden: !box, main: box ? box.querySelector('.rh-main').textContent : '', go: go() };
     }
+    // Neatkarīgais pārskats: cits galamērķis izvēlēts, bet maršruts vēl iepriekšējā — kartīte neko nesaka (nevis B darba laiks ar A laiku)
+    state.nav.dest.oh = 'Mo-Su 08:00-21:00'; fillRouteCard(r);
+    const was = !!wrap.querySelector('.rh-box');
+    state.nav.dest = { name: 'Cits', lat: 56.96, lng: 24.12, oh: 'Mo-Su 08:00-21:00' }; czRouteHours(r);
+    out.race = { was, now: !!wrap.querySelector('.rh-box'), go: go() };
+    // Tas pats teksts vēlreiz (sastrēgumi, alternatīvas) — DOM netiek pārbūvēts (ekrāna lasītājs paziņo vienreiz)
+    state.nav.dest = state.nav.routeFor; fillRouteCard(r); const n1 = wrap.firstChild; fillRouteCard(r); fillRouteCard(r);
+    out.same = n1 && wrap.firstChild === n1;
+    // Minūtes pārbaude (quiet): tā pati nozīme, cita ierašanās minūte — nekas nemainās (ekrāna lasītājs neatkārto katru minūti)
+    const t0 = wrap.querySelector('.rh-main span').textContent; r.duration += 60; czRouteHours(r, true);
+    out.quiet = wrap.firstChild === n1 && wrap.querySelector('.rh-main span').textContent === t0;
+    czRouteHours(r); out.update = wrap.firstChild === n1 && wrap.querySelector('.rh-main span').textContent !== t0;   // pēc sastrēgumiem — teksts tajā pašā mezglā
+    r.duration -= 60; czRouteHours(r);
+    out.live = wrap.getAttribute('role') === 'status' && getComputedStyle(wrap).display !== 'none';
     return out;
   });
   S.variantsOk = S.variants.opens.main === 'Ieradīsies 21:40, atver 21:50' && S.variants.opens.go === 'Braukt tik un tā'
-    && ['unknown', 'fine', 'comment'].every(k => S.variants[k].hidden && S.variants[k].go === 'Sākt');
+    && ['unknown', 'fine', 'comment'].every(k => S.variants[k].hidden && S.variants[k].go === 'Sākt')
+    && S.variants.race.was && !S.variants.race.now && S.variants.race.go === 'Sākt' && S.variants.same && S.variants.live && S.variants.quiet && S.variants.update;
+  await page.evaluate(() => endNav());
+  // Bez GPS (maršruts no kartes centra) — nekā
+  await search(page, 'Rimi', 1);
+  S.noGps = await pick(page, 'Rimi Testa', net, 3600 + 7, 'card', false);
+  S.noGpsOk = S.noGps.hidden && S.noGps.go === 'Sākt';
   await page.evaluate(() => endNav());
 
   // 3) Ārzemēs: viens Overpass pieprasījums pēc ID, otrreiz no keša
@@ -157,7 +181,9 @@ async function contrast(page, theme) {
   await search(page, 'Testmarkt', 0);
   S.abroad = await pick(page, 'Testmarkt', net, 3600);
   const q0 = net.overpass.slice();
+  // check_date 2021 (> 24 mēn.) — bez krāsas un formas, „Sākt” paliek, piezīme „darba laiks pārbaudīts 2021” (kā sarakstā)
   S.abroadOk = S.abroad.main === 'Ieradīsies 20:40, bet slēdzas 20:00' && /vietējais laiks/.test(S.abroad.sub) && /darba laiks pārbaudīts 2021/.test(S.abroad.sub)
+    && /st-stale/.test(S.abroad.cls) && S.abroad.shape === '' && S.abroad.go === 'Sākt'
     && q0.length === 1 && /node\(900\)/.test(q0[0]) && !/\d+\.\d{3}/.test(q0[0]);
   await page.evaluate(() => endNav());
   await search(page, 'Testmarkt', 0);
@@ -173,11 +199,22 @@ async function contrast(page, theme) {
   S.ruOk = S.ru.main === 'Прибудете в 21:40, а закрытие в 21:00' && S.ru.go === 'Всё равно ехать' && /Закрыто · откроется завтра в 08:00/.test(S.ru.sub) && !S.ru.overflow;
   await s2.page.screenshot({ path: OUT + '-ru-320.png' });
   await s2.ctx.close();
+  // 5) Ainava 844 × 390 — kartīte kolonnā, brīdinājums redzams, nekas nepārplīst
+  const net3 = { local: 0, nomUrls: [], overpass: [], errs: [], sec: 3600 + 7 };
+  const s3 = await session(browser, 'en', 844, net3, 390);
+  await search(s3.page, 'Rimi', 1);
+  S.land = await pick(s3.page, 'Rimi Testa', net3, 3600 + 7);
+  S.landBox = await s3.page.evaluate(() => { const c = document.getElementById('routeCard'), b = document.querySelector('#routeHours .rh-box'), r = b && b.getBoundingClientRect();
+    return { w: Math.round(c.getBoundingClientRect().width), inCard: !!r && r.left >= c.getBoundingClientRect().left - 1 && r.right <= c.getBoundingClientRect().right + 1 }; });
+  S.landOk = S.land.main === 'Arriving at 21:40, but it closes at 21:00' && S.land.go === 'Go anyway' && !S.land.overflow && S.landBox.inCard && S.landBox.w < 600;
+  await s3.page.screenshot({ path: OUT + '-landscape.png' });
+  await s3.ctx.close();
+  net2.errs.push(...net3.errs);
   await browser.close();
 
   res.net = { overpass: net.overpass, nom: net.nomUrls.length }; res.errors = net.errs.concat(net2.errs);
   fs.writeFileSync(OUT + '.json', JSON.stringify(res, null, 1));
-  const ok = S.listOk && S.nomOk && S.localOk && S.tightOk && S.closedOk && S.variantsOk && S.abroadOk && S.cachedOk && S.ruOk
+  const ok = S.listOk && S.nomOk && S.localOk && S.tightOk && S.closedOk && S.variantsOk && S.noGpsOk && S.abroadOk && S.cachedOk && S.ruOk && S.landOk
     && S.lightContrast >= 4.5 && S.darkContrast >= 4.5 && !res.errors.length;
   console.log('Darba laiki 2. posms: ' + (ok ? 'viss kārtībā ' + JSON.stringify({ light: S.lightContrast, dark: S.darkContrast }) : 'KĻŪDA ' + JSON.stringify(res)));
   process.exit(ok ? 0 : 1);
