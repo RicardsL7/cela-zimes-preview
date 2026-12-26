@@ -31,8 +31,9 @@ const CZ_MAP_PALETTES = {
 };
 // Noderīgie POI (kā Waze: veikali, degviela, stāvvietas, slimnīcas…), ne visi — karte nav pārblīvēta
 const CZ_POI_CLASSES = ['grocery', 'shop', 'fuel', 'parking', 'hospital', 'pharmacy', 'fast_food', 'restaurant', 'cafe', 'car', 'school', 'college', 'police', 'fire_station', 'town_hall', 'stadium', 'attraction', 'museum', 'theatre', 'cinema', 'lodging', 'bus', 'railway', 'charging_station'];
-// 26.12.2026 (īpašnieks, kā Waze): navigācijā vietu ikonas nerāda — tikai daži maigi teksta nosaukumi svarīgākajām vietām
-// (lielveikali, tirdzniecības centri, degviela, slimnīcas). Pārlūkojot — ikonas paliek, bet maigākas un retākas.
+// 26.12.2026 (īpašnieks, kā Waze): vietu ikonas kartes fonā NErāda nekad (arī pārlūkojot) — tikai daži maigi teksta nosaukumi
+// svarīgākajām vietām (lielveikali, tirdzniecības centri, degviela, slimnīcas): slānis cz_poi_nav. liberty poi_* slāņi paliek stilā
+// paslēpti (visibility none). Meklēšanas / „Atrast tuvumā” rezultāti, zīmes un ziņojumi — savi slāņi, tos tas neskar.
 const CZ_POI_NAV = { subclass: ['supermarket', 'mall', 'hospital'], cls: ['fuel'], minzoom: 14.5 };
 const CZ_POI_SOFT = { minzoom: { poi_r1: 15, poi_r7: 16, poi_r20: 17, poi_transit: 16 }, icon: { night: 0.7, day: 0.8 }, text: { night: 0.8, day: 0.85 } };
 const CZ_POI_DUP_M = 300;   // viens nosaukums vienai vietai: tas pats nosaukums tuvāk par 300 m — rāda vienu (svarīgāko)
@@ -101,12 +102,14 @@ function czMapStyle(base, o = {}) {
     else if (id === 'poi_transit') {   // pārskats: naktī — ne balts oreols
       set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4); czPoiSoft(l, mode);
       l.minzoom = Math.max(l.minzoom || 0, CZ_POI_SOFT.minzoom.poi_transit);
+      l.layout = Object.assign({}, l.layout, { visibility: 'none' });   // pieturas — nekad
     } else if (/^poi_/.test(id)) {
       set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); set(l, 'text-halo-width', 1.4);
       l.layout = Object.assign({}, l.layout, { 'text-font': ['Noto Sans Regular'], 'text-size': 12 });
       l.filter = ['all', l.filter || true, ['in', ['get', 'class'], ['literal', CZ_POI_CLASSES]]];
       l.minzoom = Math.max(l.minzoom || 0, CZ_POI_SOFT.minzoom[id] || 16);
       czPoiSoft(l, mode);
+      l.layout.visibility = 'none';
       if (id === 'poi_r1' && !navLayer) navLayer = czPoiNavLayer(l, P, label);
     } else if (id === 'airport') { set(l, 'text-color', P.poi); set(l, 'text-halo-color', P.poiHalo); }
     else if (/^boundary/.test(id) && l.type === 'line') set(l, 'line-color', P.rail);
@@ -121,11 +124,11 @@ function czPoiSoft(l, mode) {
   l.paint = l.paint || {};
   l.paint['icon-opacity'] = dup(CZ_POI_SOFT.icon[mode]); l.paint['text-opacity'] = dup(CZ_POI_SOFT.text[mode]);
 }
-// Navigācijas slānis: tikai teksts (bez ikonām), maigs, tikai svarīgākās vietas; sākumā paslēpts (czPoiMode)
+// Vietu slānis: tikai teksts (bez ikonām), maigs, tikai svarīgākās vietas — vienmēr (navigācijā un pārlūkojot)
 function czPoiNavLayer(src, P, label) {
   return { id: 'cz_poi_nav', type: 'symbol', source: src.source, 'source-layer': 'poi', minzoom: CZ_POI_NAV.minzoom,
     filter: ['any', ['in', ['get', 'subclass'], ['literal', CZ_POI_NAV.subclass]], ['in', ['get', 'class'], ['literal', CZ_POI_NAV.cls]]],
-    layout: { visibility: 'none', 'text-field': label, 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-max-width': 8, 'text-padding': 12, 'symbol-sort-key': ['get', 'rank'] },
+    layout: { visibility: 'visible', 'text-field': label, 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-max-width': 8, 'text-padding': 12, 'symbol-sort-key': ['get', 'rank'] },
     paint: { 'text-color': P.poi, 'text-halo-color': P.poiHalo, 'text-halo-width': 1.4, 'text-opacity': ['case', ['boolean', ['feature-state', 'dup'], false], 0, 0.75] } };
 }
 // Pure: kuri id jāpaslēpj — tas pats nosaukums tuvāk par CZ_POI_DUP_M; paliek svarīgākais (mazākais rank, tad mazākais id)
@@ -216,23 +219,24 @@ function czMapPrefsSync() {
   const p = czMapPrefs();
   for (const id of ['mapSun', 'map3d']) { const el = document.getElementById(id); if (el) { el.disabled = p.classic; const row = el.closest && el.closest('.set-row'); if (row) row.classList.toggle('set-off', p.classic); } }
 }
-// Navigācijā — tikai teksta slānis; pārlūkojot — maigās ikonas (html.navigating; pēc stila maiņas — no jauna).
+// Vietas: tikai teksta slānis, ikonas nekad (pēc stila maiņas — no jauna).
 // Slāņu saraksts — vienreiz pēc stila ielādes (map.getStyle() serializē visu stilu — ne katrā html klases maiņā)
 const czPoiSt = { layers: null, nav: null };
 function czPoiLayers() {
   if (czPoiSt.layers) return czPoiSt.layers;
-  const st = map.getStyle(); if (!st || !st.layers) return [];
+  let st = null; try { st = map.getStyle(); } catch { /* */ } if (!st || !st.layers) return [];
   czPoiSt.layers = st.layers.filter(l => /^poi_/.test(l.id) || l.id === 'cz_poi_nav').map(l => l.id);
   return czPoiSt.layers;
 }
 function czPoiMode(force) {
-  if (typeof map === 'undefined' || !map || !map.getLayer || !map.isStyleLoaded || !map.isStyleLoaded()) return;
-  const nav = document.documentElement.classList.contains('navigating');
-  if (!force && nav === czPoiSt.nav) return;                        // citas html klases (ns-on, speedo-off …) — nekā
-  if (!map.getLayer('cz_poi_nav')) { czPoiSt.nav = null; return; }  // klasiskā karte — kā agrāk
-  czPoiSt.nav = nav;
-  for (const id of czPoiLayers()) {
-    const want = id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') : (nav ? 'none' : 'visible');
+  // Pārskats: ne isStyleLoaded() (false, kamēr ielādējas flīzes) — slāņu īpašības var mainīt, tiklīdz stils apstrādāts
+  if (typeof map === 'undefined' || !map || !map.getLayer) return;
+  if (!force && czPoiSt.nav === true) return;                       // jau sakārtots šim stilam
+  let has = false; try { has = !!map.getLayer('cz_poi_nav'); } catch { /* stils vēl nav */ }
+  if (!has) { czPoiSt.nav = null; return; }                         // klasiskā karte / stils vēl nav — kā agrāk
+  czPoiSt.nav = true;
+  for (const id of czPoiLayers()) {   // ikonas — nekad; teksta nosaukumi — vienmēr (arī ja kāds stils tos atstājis citādi)
+    const want = id === 'cz_poi_nav' ? 'visible' : 'none';
     if (map.getLayoutProperty(id, 'visibility') !== want) try { map.setLayoutProperty(id, 'visibility', want); } catch { /* */ }
   }
 }
@@ -256,8 +260,7 @@ function czPoiWire() {
   map._czPoi = true;
   // jauns stils (tēma, saules režīms, 3D) — 'style.load' (ne 'styledata': tas nāk arī pie katras slāņa īpašības maiņas)
   map.on('style.load', () => { czPoiDup.ids = new Set(); czPoiSt.layers = null; czPoiSt.nav = null; setTimeout(() => czPoiMode(true), 0); });
-  map.on('idle', () => { clearTimeout(czPoiDup.t); czPoiDup.t = setTimeout(czPoiDedupe, 300); });
-  new MutationObserver(() => czPoiMode()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  map.on('idle', () => { czPoiMode(); clearTimeout(czPoiDup.t); czPoiDup.t = setTimeout(czPoiDedupe, 300); });   // drošības tīkls
   czPoiMode(true);
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
