@@ -8385,6 +8385,12 @@ test('8. posms: „Beigt” ar apstiprinājumu — nejaušs pieskāriens braucot
   const E = require('../end-confirm.js'), H = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'app-gl.js'), 'utf8');
   ok(E.czEndNeedsAsk({ active: true }) && !E.czEndNeedsAsk({ active: true, arrived: true }) && !E.czEndNeedsAsk({ active: false }) && !E.czEndNeedsAsk(null), 'jautā tikai braucot (ne pēc ierašanās, ne bez navigācijas)');
   ok(E.CZ_END_ASK.ms === 8000, 'pati aizveras pēc 8 s');
+  // Pārskats: kartīte neaizsedz spidometru un brīdinājuma joslu (virs tiem, joslas kolonnā)
+  const bar = { l: 12, r: 378, t: 730, b: 820 }, spd = { l: 14, r: 94, t: 572, b: 652 }, ns = { l: 29, r: 361, t: 662, b: 718 };
+  const pl = E.czEndPlace(bar, [spd, ns], 844);
+  ok(pl.left === 12 && pl.width === 366 && 844 - pl.bottom <= 572 - 10, 'virs spidometra un brīdinājuma (' + (844 - pl.bottom) + ' px)');
+  ok(E.czEndPlace(bar, [{ l: 500, r: 600, t: 100, b: 200 }], 844).bottom === 124, 'cits elements citā kolonnā — neietekmē');
+  ok(E.czEndPlace(null, [], 844) === null, 'nav joslas — CSS vieta');
   ok(H.includes('<div id="endConfirm" class="end-confirm" role="alertdialog"') && H.includes('<button id="endKeep" class="btn end-keep" type="button">Turpināt</button>') && H.includes('<button id="endYes" class="btn danger end-yes" type="button">Beigt</button>') && H.includes('<script defer src="end-confirm.js?v='), 'kartīte: „Beigt navigāciju?” — Turpināt / Beigt');
   ok(app.includes("$('endNav').addEventListener('click', () => (typeof czEndAsk === 'function' ? czEndAsk() : endNav()));") && app.includes('updateNav._end = setTimeout(endNav, 6000);'), '„Beigt” poga — caur jautājumu; automātiskā beigšana pēc ierašanās — kā līdz šim');
 });

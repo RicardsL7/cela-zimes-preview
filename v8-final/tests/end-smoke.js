@@ -39,21 +39,25 @@ async function run(browser, W, H, mode, lang, reduced) {
       { geometry: { coordinates: [line[line.length - 1], line[line.length - 1]] }, maneuver: { type: 'arrive', location: line[line.length - 1] }, distance: 0, duration: 0, name: '' } ] }] });
     let a = 0; const ms = 13;
     const fix = () => { const p = routePointAt(rt, a); onPosition({ timestamp: Date.now(), coords: { latitude: p.lat, longitude: p.lng, speed: ms, heading: 90, accuracy: 5 } }); };
-    const start = async () => { fix(); await T(200); state.nav.dest = { lat: LAT, lng: line[line.length - 1][0], name: 'x' }; state.nav.route = rt; signs.setRoute(rt); startNav(); for (let i = 0; i < 4; i++) { a += 30; fix(); await T(200); } };
+    const start = async () => { fix(); await T(200); addSign(LAT, LNG + (a + 300) / KX, { cat: 'camera', kind: 'camera', title: 'Ātruma kamera', camLimit: 50 }); state.nav.dest = { lat: LAT, lng: line[line.length - 1][0], name: 'x' }; state.nav.route = rt; signs.setRoute(rt); startNav(); for (let i = 0; i < 6; i++) { a += 30; fix(); await T(250); } await T(600); };
     const box = document.getElementById('endConfirm'), end = document.getElementById('endNav');
     const R = el => { const b = el.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; };
     const out = {};
     await start();
     end.click(); await T(450);
     out.ask = { shown: !box.hidden, active: state.nav.active, focus: document.activeElement && document.activeElement.id, title: document.getElementById('endConfirmT').textContent, keep: document.getElementById('endKeep').textContent, yes: document.getElementById('endYes').textContent,
-      box: R(box), bar: R(document.querySelector('.bottombar')), vw: innerWidth, vh: innerHeight, keepH: Math.round(document.getElementById('endKeep').getBoundingClientRect().height), role: box.getAttribute('role') };
+      box: R(box), bar: R(document.querySelector('.bottombar')), speedo: R(document.getElementById('limitBadge')), ns: document.getElementById('nextSign').hidden ? null : R(document.getElementById('nextSign')), endBtn: R(end), vw: innerWidth, vh: innerHeight, keepH: Math.round(document.getElementById('endKeep').getBoundingClientRect().height), role: box.getAttribute('role') };
     await new Promise(r => setTimeout(r, 0));
     document.getElementById('endKeep').click(); await T(200);
     out.keep = { shown: !box.hidden, active: state.nav.active, focus: document.activeElement && document.activeElement.id };
     end.click(); await T(200); end.click(); await T(200);
     out.twice = { shown: !box.hidden, active: state.nav.active };                         // otrs pieskāriens „Beigt” — aizver, nebeidz
     CZ_END_ASK.ms = 600; end.click(); await T(900);
-    out.timeout = { shown: !box.hidden, active: state.nav.active };
+    out.timeout = { shown: !box.hidden, active: state.nav.active, focus: document.activeElement && document.activeElement.id };
+    // Escape aizver; navigācija beidzas citādi (piem., Braucieni) — kartīte pazūd
+    CZ_END_ASK.ms = 8000; end.click(); await T(200);
+    document.getElementById('endKeep').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await T(150);
+    out.esc = { shown: !box.hidden, active: state.nav.active };
     end.click(); await T(200); document.getElementById('endYes').click(); await T(300);
     out.yes = { shown: !box.hidden, active: state.nav.active, navCls: document.documentElement.classList.contains('navigating') };
     await start(); state.nav.arrived = true; end.click(); await T(300);
@@ -75,11 +79,15 @@ const TXT = { lv: ['Beigt navigāciju?', 'Turpināt', 'Beigt'], en: ['End naviga
     if (!A.shown || !A.active || A.focus !== 'endKeep' || A.role !== 'alertdialog') fails.push(`${tag}: „Beigt” — jautājums ${JSON.stringify({ shown: A.shown, active: A.active, focus: A.focus })}`);
     if (JSON.stringify([A.title, A.keep, A.yes]) !== JSON.stringify(TXT[lang])) fails.push(`${tag}: teksti ${JSON.stringify([A.title, A.keep, A.yes])}`);
     if (A.box.l < 0 || A.box.r > A.vw || A.box.t < 0 || A.box.b > A.vh) fails.push(`${tag}: kartīte ārpus ekrāna ${JSON.stringify(A.box)}`);
-    if (W < H && A.box.b > A.bar.t) fails.push(`${tag}: kartīte pārklāj apakšējo joslu ${JSON.stringify([A.box, A.bar])}`);
+    if (A.box.b > A.bar.t) fails.push(`${tag}: kartīte pārklāj apakšējo joslu ${JSON.stringify([A.box, A.bar])}`);
     if (A.keepH < 48) fails.push(`${tag}: pogas < 48 px`);
     if (r.keep.shown || !r.keep.active || r.keep.focus !== 'endNav') fails.push(`${tag}: „Turpināt” ${JSON.stringify(r.keep)}`);
     if (r.twice.shown || !r.twice.active) fails.push(`${tag}: otrs „Beigt” pieskāriens ${JSON.stringify(r.twice)}`);
-    if (r.timeout.shown || !r.timeout.active) fails.push(`${tag}: pati neaizvērās ${JSON.stringify(r.timeout)}`);
+    if (r.timeout.shown || !r.timeout.active || r.timeout.focus !== 'endNav') fails.push(`${tag}: pati neaizvērās / fokuss ${JSON.stringify(r.timeout)}`);
+    if (r.esc.shown || !r.esc.active) fails.push(`${tag}: Escape ${JSON.stringify(r.esc)}`);
+    const ov = (a, b) => a && b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    if (ov(A.box, A.speedo) || ov(A.box, A.ns)) fails.push(`${tag}: kartīte aizsedz spidometru / brīdinājumu ${JSON.stringify([A.box, A.speedo, A.ns])}`);
+    if (A.box.l > A.endBtn.r || A.box.r < A.endBtn.l) fails.push(`${tag}: kartīte nav pie „Beigt” pogas (kolonnā) ${JSON.stringify([A.box, A.endBtn])}`);
     if (r.yes.shown || r.yes.active || r.yes.navCls) fails.push(`${tag}: „Beigt” apstiprināts — navigācija nebeidzās ${JSON.stringify(r.yes)}`);
     if (r.arrived.shown || r.arrived.active) fails.push(`${tag}: pēc ierašanās — jābeidz bez jautājuma ${JSON.stringify(r.arrived)}`);
     if (r.errs.length) fails.push(`${tag}: lapas kļūdas ${r.errs.join(' | ')}`);
