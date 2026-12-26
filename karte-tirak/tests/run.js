@@ -8354,19 +8354,20 @@ exit 0
   // Nakts un saules režīms — nemainās
   ok(M.CZ_MAP_PALETTES.a.night.bg === '#1b2638' && M.CZ_MAP_PALETTES.a.night.mw === '#8c7a4c' && M.CZ_MAP_PALETTES.c.day.pri === '#ffe98f' && M.CZ_MAP_PALETTES.c.night.pri === '#eef2f7', 'nakts karte un saules režīms — kā bija');
 });
-test('26.12.2026: vietas kartē kā Waze — navigācijā tikai daži maigi teksta nosaukumi (bez ikonām); pārlūkojot — maigākas, retākas ikonas; viens nosaukums vienai vietai', () => {
+test('26.12.2026: vietas kartē kā Waze — ikonas nekad (arī pārlūkojot), tikai daži maigi teksta nosaukumi; viens nosaukums vienai vietai', () => {
   const M = require('../mapstyle-gl.js'), src = fs.readFileSync(path.join(__dirname, '..', 'mapstyle-gl.js'), 'utf8');
   const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'map', 'liberty-layers.json'), 'utf8')).layers;
   const lib = { version: 8, sources: { openmaptiles: { type: 'vector' } }, layers: FX.map(([id, type, sl, paint, tf]) => Object.assign({ id, type, source: 'openmaptiles', paint: JSON.parse(JSON.stringify(paint)) }, sl ? { 'source-layer': sl } : {}, tf ? { layout: { 'text-field': tf } } : {})) };
   for (const mode of ['night', 'day']) {
     const st = M.czMapStyle(lib, { variant: 'a', mode, label: ['get', 'name'] }), L = id => st.layers.find(l => l.id === id);
     const nav = L('cz_poi_nav');
-    ok(nav && nav.type === 'symbol' && nav['source-layer'] === 'poi' && !nav.layout['icon-image'] && nav.layout.visibility === 'none', mode + ': navigācijas slānis — tikai teksts, sākumā paslēpts');
+    ok(nav && nav.type === 'symbol' && nav['source-layer'] === 'poi' && !nav.layout['icon-image'] && nav.layout.visibility === 'visible', mode + ': vietu slānis — tikai teksts, vienmēr redzams');
     const f = JSON.stringify(nav.filter);
     ok(['supermarket', 'mall', 'hospital', 'fuel'].every(x => f.includes('"' + x + '"')) && !['pharmacy', 'bus', 'lodging', 'school', 'cafe'].some(x => f.includes('"' + x + '"')), mode + ': navigācijā — lielveikali, degviela, slimnīcas (ne aptiekas, pieturas, viesnīcas, skolas)');
     ok(JSON.stringify(nav.paint['text-opacity']).includes('0.75') && nav.layout['text-size'] <= 12, mode + ': maigs, neuzkrītošs');
     for (const id of ['poi_r1', 'poi_r7', 'poi_r20', 'poi_transit']) {
       const l = L(id); if (!l) continue;
+      ok(l.layout && l.layout.visibility === 'none', mode + ' ' + id + ': ikonas kartes fonā — nekad (arī pārlūkojot)');
       ok(l.minzoom >= M.CZ_POI_SOFT.minzoom[id] && JSON.stringify(l.paint['icon-opacity']).includes('"dup"') && JSON.stringify(l.paint['icon-opacity']).includes(String(M.CZ_POI_SOFT.icon[mode])), mode + ' ' + id + ': retāk (z' + l.minzoom + '), maigāk, dublikāti paslēpti');
     }
     ok(L('poi_r20').minzoom >= 17 && L('poi_r1').minzoom >= 15, mode + ': mazāk svarīgās — tikai ļoti pietuvinot');
@@ -8378,7 +8379,7 @@ test('26.12.2026: vietas kartē kā Waze — navigācijā tikai daži maigi teks
   ok(M.czPoiDupIds([it(1, 1, 24.0, 56.95, 'Circle K'), it(2, 1, 24.04, 56.95, 'Circle K')]).size === 0, 'tas pats nosaukums 2 km tālāk — abi (dažādas vietas)');
   ok(M.czPoiDupIds([it(5, 2, 24, 56.95), it(5, 2, 24, 56.95)]).size === 0, 'tas pats objekts divās flīzēs — nav dublikāts');
   // Lapā: navigācijā poi_ slāņi paslēpti, cz_poi_nav redzams; dublikāti — feature-state pēc kartes „idle”
-  ok(src.includes("const want = id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') : (nav ? 'none' : 'visible');") && src.includes("if (!force && nav === czPoiSt.nav) return;") && src.includes("attributeFilter: ['class']") && src.includes("map.on('idle'") && src.includes("{ dup: true }"), 'navigācijas režīms un dublikātu slēpšana pieslēgti');
+  ok(src.includes("const want = id === 'cz_poi_nav' ? 'visible' : 'none';") && !src.includes("classList.contains('navigating')") && src.includes("map.on('idle'") && src.includes("{ dup: true }"), 'ikonas nekad (neatkarīgi no navigācijas), dublikātu slēpšana pieslēgta');
 });
 test('7. posms: iestatījumi — meklēšana (LV/EN/RU), grupas pēc tā, ko meklē, īsi paskaidrojumi; neviens iestatījums un id nepazūd', () => {
   const H = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), i = H.indexOf('<section id="settings"'), set = H.slice(i, H.indexOf('</section>', i));
