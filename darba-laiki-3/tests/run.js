@@ -941,6 +941,10 @@ test('R. Darba laika statuss (hours.js): zaļš ● / oranžs ◐ / dzeltens ◔
     ok(app.includes("if (typeof czNavHours === 'function') czNavHours(p.timeLeft);") && app.includes("typeof czArriveHours === 'function' ? czArriveHours() : null") && app.includes("if (typeof czEtaHoursSync === 'function') czEtaHoursSync();"), 'navigācija, ierašanās un „Centrēt” saslēgti');
     ok(html.indexOf('<div class="eta-hours" id="etaHours" hidden></div>') > html.indexOf('id="endNav"') && html.indexOf('<div class="eta-hours" id="etaHours" hidden></div>') < html.indexOf('</footer>') && html.includes('<div id="etaHoursSr" class="sr-only" aria-live="polite" aria-atomic="true"></div>'), 'rindiņa joslā (visā platumā); ekrāna lasītājam atsevišķi');
   });
+  test('„Beigt?” vieta — pārrēķina arī pēc spidometra / brīdinājuma pārejas beigām (CI 27.12: mērīts pārejas vidū)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'end-confirm.js'), 'utf8');
+    ok(src.includes("for (const id of ['limitBadge', 'nextSign'])") && src.includes("el.addEventListener('transitionend', () => { if (!box.hidden) czEndPlaceBox(box); })"), 'transitionend → czEndPlaceBox');
+  });
   test('Darba laiki 4. posms: „Tikai atvērtās” filtrs un „Atrast atvērtu tuvumā” — atvērts ierodoties (≥ 15 min), līdz 5, tuvākās pēc laika', () => {
     const actx = HE.hoursEvalContext(); vm.runInContext("hoursDeviceZone = () => 'Europe/Riga';", actx);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'hours-alt.js'), 'utf8').replace(/\nif \(typeof module[\s\S]*$/, '\n'), actx);
