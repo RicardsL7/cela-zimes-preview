@@ -216,25 +216,34 @@ function czMapPrefsSync() {
   const p = czMapPrefs();
   for (const id of ['mapSun', 'map3d']) { const el = document.getElementById(id); if (el) { el.disabled = p.classic; const row = el.closest && el.closest('.set-row'); if (row) row.classList.toggle('set-off', p.classic); } }
 }
-// Navigācijā — tikai teksta slānis; pārlūkojot — maigās ikonas (html.navigating; pēc stila maiņas — no jauna)
-function czPoiMode() {
-  if (typeof map === 'undefined' || !map || !map.getStyle || !map.isStyleLoaded || !map.isStyleLoaded()) return;
+// Navigācijā — tikai teksta slānis; pārlūkojot — maigās ikonas (html.navigating; pēc stila maiņas — no jauna).
+// Slāņu saraksts — vienreiz pēc stila ielādes (map.getStyle() serializē visu stilu — ne katrā html klases maiņā)
+const czPoiSt = { layers: null, nav: null };
+function czPoiLayers() {
+  if (czPoiSt.layers) return czPoiSt.layers;
+  const st = map.getStyle(); if (!st || !st.layers) return [];
+  czPoiSt.layers = st.layers.filter(l => /^poi_/.test(l.id) || l.id === 'cz_poi_nav').map(l => l.id);
+  return czPoiSt.layers;
+}
+function czPoiMode(force) {
+  if (typeof map === 'undefined' || !map || !map.getLayer || !map.isStyleLoaded || !map.isStyleLoaded()) return;
   const nav = document.documentElement.classList.contains('navigating');
-  const st = map.getStyle(); if (!st || !st.layers) return;
-  if (!st.layers.some(l => l.id === 'cz_poi_nav')) return;   // klasiskā karte — kā agrāk
-  for (const l of st.layers) {
-    const want = l.id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') : /^poi_/.test(l.id) ? (nav ? 'none' : 'visible') : null;
-    if (want && map.getLayoutProperty(l.id, 'visibility') !== want) try { map.setLayoutProperty(l.id, 'visibility', want); } catch { /* */ }
+  if (!force && nav === czPoiSt.nav) return;                        // citas html klases (ns-on, speedo-off …) — nekā
+  if (!map.getLayer('cz_poi_nav')) { czPoiSt.nav = null; return; }  // klasiskā karte — kā agrāk
+  czPoiSt.nav = nav;
+  for (const id of czPoiLayers()) {
+    const want = id === 'cz_poi_nav' ? (nav ? 'visible' : 'none') : (nav ? 'none' : 'visible');
+    if (map.getLayoutProperty(id, 'visibility') !== want) try { map.setLayoutProperty(id, 'visibility', want); } catch { /* */ }
   }
 }
 const czPoiDup = { ids: new Set(), t: 0 };
 function czPoiDedupe() {
   if (typeof map === 'undefined' || !map || !map.queryRenderedFeatures || !map.isStyleLoaded()) return;
-  const layers = (map.getStyle().layers || []).filter(l => (/^poi_/.test(l.id) || l.id === 'cz_poi_nav') && map.getLayoutProperty(l.id, 'visibility') !== 'none').map(l => l.id);
+  const layers = czPoiLayers().filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
   if (!layers.length) return;
   let feats = [];
   try { feats = map.queryRenderedFeatures({ layers }); } catch { return; }
-  const items = feats.map(f => ({ id: f.id, name: f.properties && (f.properties['name:lv'] || f.properties.name), rank: f.properties && f.properties.rank, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], src: f.source, sl: f.sourceLayer }));
+  const items = feats.filter(f => f.id != null).map(f => ({ id: f.id, name: f.properties && (f.properties['name:lv'] || f.properties.name), rank: f.properties && f.properties.rank, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], src: f.source, sl: f.sourceLayer }));
   const hide = czPoiDupIds(items), src = feats[0] ? { source: feats[0].source, sourceLayer: feats[0].sourceLayer } : null;
   if (!src) return;
   for (const id of czPoiDup.ids) if (!hide.has(id)) try { map.setFeatureState(Object.assign({ id }, src), { dup: false }); } catch { /* */ }
@@ -245,10 +254,11 @@ function czPoiWire() {
   if (typeof map === 'undefined' || !map || !map.on) { setTimeout(czPoiWire, 500); return; }
   if (map._czPoi) return;
   map._czPoi = true;
-  map.on('styledata', () => { czPoiDup.ids = new Set(); setTimeout(czPoiMode, 0); });
+  // jauns stils (tēma, saules režīms, 3D) — 'style.load' (ne 'styledata': tas nāk arī pie katras slāņa īpašības maiņas)
+  map.on('style.load', () => { czPoiDup.ids = new Set(); czPoiSt.layers = null; czPoiSt.nav = null; setTimeout(() => czPoiMode(true), 0); });
   map.on('idle', () => { clearTimeout(czPoiDup.t); czPoiDup.t = setTimeout(czPoiDedupe, 300); });
-  new MutationObserver(czPoiMode).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  czPoiMode();
+  new MutationObserver(() => czPoiMode()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  czPoiMode(true);
 }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   setTimeout(czPoiWire, 0);
