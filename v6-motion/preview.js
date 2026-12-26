@@ -30,3 +30,5 @@ window.CZ_PREVIEW = true;
   };
   if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
 })();
+
+window.CZ_PREVIEW_TESTDB = true;
