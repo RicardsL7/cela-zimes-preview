@@ -47,6 +47,12 @@ async function run(browser, W, H, mode, lang, reduced) {
     root.classList.add('navigating'); await T(500); out.navStart = vis();             // navigācija — uzreiz, arī stāvot
     root.classList.remove('navigating'); await T(500); out.navEnd = vis();            // beigas stāvot — vēl redzams
     await T(1700); out.navEnd2 = vis();
+    // Pārskats: GPS apstājas ar pēdējo ātrumu 30 km/h (daži Android stāvot nesūta punktus) — pēc 5 s + 1,5 s tomēr pazūd
+    CZ_SPEEDO_AUTO.staleMs = 1000;
+    fix(30); await T(1100); fix(31); await T(300); out.gpsStopA = vis();
+    await T(3200); out.gpsStopB = vis();
+    // Testa režīms: viens klikšķis ar ātrumu — uzreiz
+    await T(200); state.testMode = true; lng += 0.0005; onFix(56.95, lng, 55, 90, 300); await T(400); out.testOne = vis(); state.testMode = false;   // kā klikšķis kartē (app-gl.js)
     return out;
   });
   await page.screenshot({ path: `${OUT}-${W}x${H}.png` });
@@ -61,7 +67,7 @@ async function run(browser, W, H, mode, lang, reduced) {
     const r = await run(browser, W, H, 'nav', 'lv', reduced), tag = `${W}×${H}${reduced ? ' samazināta kustība' : ''}`;
     all[tag] = r;
     const hidden = v => v.off && v.vis === 'hidden' && v.op === 0, shown = v => !v.off && v.vis === 'visible' && v.op === 1;
-    const want = { stopped: hidden, oneFix: hidden, driving: shown, slow: shown, stop07: shown, stop23: hidden, navStart: shown, navEnd: shown, navEnd2: hidden };
+    const want = { stopped: hidden, oneFix: hidden, driving: shown, slow: shown, stop07: shown, stop23: hidden, navStart: shown, navEnd: shown, navEnd2: hidden, gpsStopA: shown, gpsStopB: hidden, testOne: shown };
     for (const [k, f] of Object.entries(want)) if (!f(r[k])) fails.push(`${tag} ${k}: ${JSON.stringify(r[k])}`);
     if (r.errs.length) fails.push(`${tag}: lapas kļūdas ${r.errs.join(' | ')}`);
   }

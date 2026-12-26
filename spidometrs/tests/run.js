@@ -8295,6 +8295,7 @@ exit 0
   ok(!run([{ nav: false, kmh: 0, now: 0 }]).shown, 'stāvot bez navigācijas — paslēpts');
   ok(!run([{ nav: false, kmh: null, now: 0 }, { nav: false, kmh: null, now: 60000 }]).shown, 'ātrums nav zināms — paslēpts');
   ok(!run([{ nav: false, kmh: 12, now: 0 }]).shown, 'viens GPS punkts ≥ 10 — vēl ne (troksnis)');
+  ok(run([{ nav: false, kmh: 55, now: 0, instant: true }]).shown, 'testa režīms (viens klikšķis) — uzreiz');
   let st = run([{ nav: false, kmh: 12, now: 0 }, { nav: false, kmh: 14, now: 1000 }]);
   ok(st.shown, 'brauc ≥ 10 km/h ~1 s — parādās (arī bez maršruta)');
   ok(!run([0, 11, 0, 11, 0, 11, 0, 11].map((k, n) => ({ nav: false, kmh: k, now: n * 1000 }))).shown, 'GPS troksnis stāvot (0 / 11 / 0 / 11) — neparādās');
@@ -8313,7 +8314,7 @@ exit 0
   ok(D(st, { nav: false, kmh: 0, now: 149000 }).shown && !D(st, { nav: false, kmh: 0, now: 150000 }).shown, '…un pēc 30 s pazūd');
   // Lapā: sākumā paslēpts; maigi (dizaina sistēmas laiki); paslēpts — nav pieskarams un ekrāna lasītājam nav
   ok(osm.includes("document.documentElement.classList.add('speedo-off');") && osm.includes('  czSpeedoAuto();   // 26.12.2026: redzams tikai navigācijā vai braucot\n  renderSpeedo(state.me.speedKmh, res, over);'), 'sākumā paslēpts; katrs GPS punkts pārbauda');
-  ok(osm.includes("attributeFilter: ['class']") && osm.includes('czSpeedoT = setTimeout(czSpeedoAuto'), 'navigācijas sākums uzreiz; 30 s — arī bez jauniem GPS punktiem');
+  ok(osm.includes("attributeFilter: ['class']") && osm.includes('czSpeedoT = setTimeout(czSpeedoAuto') && osm.includes('now - czSpeedoMeAt <= CZ_SPEEDO_AUTO.staleMs ? me.speedKmh : null') && C.staleMs === 5000, 'navigācijas sākums uzreiz; 30 s — arī bez jauniem GPS punktiem; vecs punkts (> 5 s) = ātrums nav zināms');
   ok(css.includes('html.speedo-off .limit-badge { opacity: 0; transform: scale(.85); visibility: hidden; pointer-events: none;') && css.includes('visibility 0s var(--m-in); }'), 'CSS: izgaist (opacity/transform), tad visibility hidden');
 });
 test('6. posms: kustība un dizaina sistēma — tikai transform/opacity, viens ritms (laiki no :root), sānu pogas 48 px, motion.js (FLIP)', () => {
