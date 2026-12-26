@@ -43,10 +43,16 @@ async function run(browser, W, H, mode, lang, reduced) {
     fix(); await T(400);
     // Izkārtojuma pārejas (top / bottom / left …) — nedrīkst būt nevienas; kustība — tikai motion.js translate / transform / opacity
     const layoutTr = [];
-    const watch = () => { for (const an of document.getAnimations()) { const p = an.transitionProperty; if (p && /^(top|bottom|left|right|width|height|max-height|min-height|margin|padding)/.test(p)) layoutTr.push(p + ' @' + (an.effect && an.effect.target && (an.effect.target.id || an.effect.target.className))); } };
-    // Ilgie uzdevumi pārejas laikā (> 50 ms)
+    const watch = () => { for (const an of document.getAnimations()) { const p = an.transitionProperty; if (p && an.effect.getTiming().duration > 0 && /^(top|bottom|left|right|width|height|max-height|min-height|margin|padding)/.test(p)) layoutTr.push(p + ' @' + (an.effect && an.effect.target && (an.effect.target.id || an.effect.target.className))); } };
+    // Ilgie uzdevumi tikai pašas kustības laikā (> 50 ms): karte mierā, maina tikai html klasi (navigācijas sākums/beigas — vietas maiņa).
+    // Navigācijas sākums pats (maršruts, zīmes, karte) CI ilgst > 1 s — tas nav kustības darbs, tāpēc mēra atsevišķi.
     const longs = []; let po = null;
     try { po = new PerformanceObserver(l => { for (const e of l.getEntries()) longs.push(Math.round(e.duration)); }); po.observe({ type: 'longtask', buffered: false }); } catch (e) {}
+    await T(300); longs.length = 0;
+    document.documentElement.classList.add('navigating'); await T(700);
+    document.documentElement.classList.remove('navigating'); await T(700);
+    if (po) po.disconnect();
+    const longsMotion = longs.slice();
     const fab = document.querySelector('.fab-stack'), spd = document.getElementById('limitBadge');
     const flipOf = el => el.getAnimations().filter(an => !an.transitionProperty && !an.animationName).map(an => { const k = an.effect.getKeyframes(); return { from: k[0] && k[0].translate, to: k[k.length - 1] && k[k.length - 1].translate, dur: an.effect.getTiming().duration }; });
     const y0 = fab.getBoundingClientRect().top;
@@ -66,8 +72,7 @@ async function run(browser, W, H, mode, lang, reduced) {
     const nsOn = document.documentElement.classList.contains('ns-on');
     // Pēc kustības — nekas nav pabīdīts (translate atpakaļ 0)
     const rest = [fab, spd].map(el => el.getAnimations().filter(an => !an.transitionProperty && !an.animationName && an.playState === 'running').length);
-    if (po) po.disconnect();
-    return { y0, yMid, y1, f1, s1, s2, nsOn, rest, layoutTr: [...new Set(layoutTr)], longs };
+    return { y0, yMid, y1, f1, s1, s2, nsOn, rest, layoutTr: [...new Set(layoutTr)], longs: longsMotion };
   });
   await page.screenshot({ path: `${OUT}-${W}x${H}-${reduced ? 'reduced' : 'motion'}.png` });
   r.errs = errs;
@@ -91,7 +96,7 @@ async function run(browser, W, H, mode, lang, reduced) {
       if (!r.nsOn && !land) fails.push(`${tag}: brīdinājuma josla neparādījās`);   // ainavā josla augšā (ns-on netiek likts)
     } else if (r.f1.length || r.s1.length || r.s2.length) fails.push(`${tag}: samazinātā kustībā nekas nedrīkst slīdēt ${JSON.stringify([r.f1, r.s1, r.s2])}`);
     if (r.rest.some(n => n)) fails.push(`${tag}: kustība nebeidzās`);
-    const big = r.longs.filter(d => d > 200);
+    const big = r.longs.filter(d => d > 50);
     if (big.length) fails.push(`${tag}: ilgi uzdevumi ${big.join(', ')} ms`);
     if (r.errs.length) fails.push(`${tag}: lapas kļūdas ${r.errs.join(' | ')}`);
   }

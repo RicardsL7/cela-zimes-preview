@@ -8292,7 +8292,7 @@ exit 0
   ok(css.includes('@media (prefers-reduced-motion: reduce) { :root { --m-in: 120ms; --m-enter: 120ms; } }'), 'samazināt kustību — visas pārejas 120 ms');
   // Pārejas: nevienas pārejas uz izkārtojuma īpašībām (top / bottom / width / height / margin …) — tikai transform / opacity / krāsa
   const decl = [...css.matchAll(/(?<![\w-])transition:\s*([^;{}]+)/g)].map(m => m[1]);
-  const layout = /(?<![\w-])(top|bottom|left|right|inset|width|height|min-height|max-height|min-width|max-width|margin(-\w+)?|padding(-\w+)?|flex-basis|gap|font-size|line-height|all)\b(?=\s+[\d.v])/;
+  const layout = /(?<![\w-])(top|bottom|left|right|inset|width|height|min-height|max-height|min-width|max-width|margin(-\w+)?|padding(-\w+)?|flex-basis|gap|font-size|line-height|all)\b(?=\s+(?!0s\b)[\d.v])/;   // „0s” — tikai lēciens pēc aiztures
   const badT = decl.filter(v => layout.test(v));
   ok(!badT.length, 'pārejas bez izkārtojuma īpašībām: ' + badT.join(' | '));
   const kf = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)];
@@ -8301,7 +8301,7 @@ exit 0
   for (const [, name, body] of kf) for (const [, p] of body.matchAll(/([\w-]+)\s*:/g)) ok(okProps.has(p), '@keyframes ' + name + ': ' + p);
   // Viens ritms: īsās pārejas un animācijas (< 0,5 s) — tikai ar laikiem no :root, līkne — --m-ease (bezgalīgas pulsācijas — savs ritms)
   const timed = [...css.matchAll(/(?<![\w-])(transition|animation|animation-duration):\s*([^;{}]+)/g)].map(m => m[2]).filter(v => !v.includes('infinite'));
-  const raw = timed.filter(v => [...v.matchAll(/(?<![\w.-])(\d*\.\d+|\d+)(m?s)\b/g)].some(([, n, u]) => { const ms = u === 's' ? +n * 1000 : +n; return ms < 500; }));
+  const raw = timed.filter(v => [...v.matchAll(/(?<![\w.-])(\d*\.\d+|\d+)(m?s)\b/g)].some(([, n, u]) => { const ms = u === 's' ? +n * 1000 : +n; return ms > 0 && ms < 500; }));   // 0s — lēciens bez kustības
   ok(!raw.length, 'īsie laiki tikai no :root (--m-fast / --m-in / --m-enter): ' + raw.join(' | '));
   ok(!timed.some(v => v.includes('cubic-bezier(')), 'viena līkne (--m-ease)');
   ok(!timed.some(v => v.split(/[\s,]+/).some(w => ['ease', 'ease-in', 'ease-out'].includes(w))), 'bez „ease” — tikai --m-ease');
@@ -8320,6 +8320,13 @@ exit 0
   ok(M.czMotionDelta({ x: 10, y: 200 }, { x: 10.2, y: 200.3 }, 600) === null, 'niecīga — bez kustības');
   ok(M.czMotionDelta(null, { x: 0, y: 0 }, 600) === null && M.czMotionDelta({ x: 0, y: 0 }, null, 600) === null, 'parādās / pazūd — bez kustības (savas animācijas)');
   ok(M.czMotionDelta({ x: 0, y: 0 }, { x: 0, y: 900 }, 600) === null, 'liels lēciens (pagriešana) — bez kustības');
+  // Neatkarīgā pārskata labojumi (26.12): josla, kurai mainās tikai izmērs (garāks teksts), nekustas; kamēr iet sava CSS animācija — vietu nemēra
+  const fake = (l, t, w, h, anims) => ({ hidden: false, getClientRects: () => [1], getAnimations: () => anims || [], getBoundingClientRect: () => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h }) });
+  ok(M.czMotionDelta(M.czMotionRect(fake(27, 662, 335, 56)), M.czMotionRect(fake(11.5, 594, 366, 124)), 600) === null, 'josla kļūst augstāka un platāka (centrēta, piesieta apakšai) — bez kustības');
+  ok(M.czMotionRect(fake(0, 0, 10, 10, [{ animationName: 'ns-in', playState: 'running' }])) === null && M.czMotionRect(fake(0, 0, 10, 10, [{ playState: 'running' }])) !== null, 'sava CSS animācija — vieta netiek pierakstīta; motion.js kustība — tiek');
+  ok(css.includes('.nav-banner.nav-pulse .nav-icon { animation: nb-pulse .9s var(--m-ease) 2, nb-big var(--m-in) var(--m-ease); }'), 'manevra ikona: pulsam beidzoties mēroga animācija neatkārtojas');
+  ok(css.includes('  .nav-icon, .nav-banner.nb-prep .nav-icon { animation: none; }'), 'samazināt kustību — arī ikonas mērogs izslēgts');
+  ok(css.includes('.cg-read .cg-hint { opacity: 0; min-height: 0; height: 0; margin: 0; transition: opacity var(--m-in), min-height 0s var(--m-in)') && css.includes('max-height 0s var(--m-in); }'), 'mājiens / attālums — vispirms izgaist, tad sakļaujas');
   ok(mo.includes("const d = reduced ? null : czMotionDelta(") && mo.includes("{ translate: 'none' }") && mo.includes("attributeFilter: ['class', 'style']") && mo.includes("addEventListener('resize'"), 'reduced → nekustas; translate (ne transform); html klases/stils; resize');
 });
 test('26.12.2026: piekrišanas teksti — 4 precizējumi un 3 labojumi (īpašnieks apstiprināja)', () => {
